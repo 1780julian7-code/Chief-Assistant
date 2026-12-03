@@ -1,0 +1,10 @@
+{
+  "name": "chief-assistant",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "CHIEF — daily operations assistant for Firehouse Movers, with a REST API",
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0"
+  }
+}

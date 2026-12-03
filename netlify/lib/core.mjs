@@ -1,0 +1,447 @@
+// Shared server code for CHIEF: storage, auth, merging, time zones, validation, notifications.
+import { getStore } from "@netlify/blobs";
+import crypto from "node:crypto";
+
+export const COLS = ["events", "reminders", "notes", "crew", "emails", "duties", "docs", "tips", "jobs"];
+export const TZ = process.env.CHIEF_TIMEZONE || "America/Chicago";
+
+export const DEFAULT_STATE = {
+  events: [], reminders: [], notes: [], crew: [], emails: [], duties: [], docs: [], tips: [], jobs: [], chat: [], tombstones: {},
+  settings: {
+    address: "Sir", business: "Firehouse Movers", voice: true, voiceName: "",
+    team: "Leon: box deliveries\nJulian & Stephen: on-site estimates and virtual surveys\nKaylin Ann: marketing, networking and LTRE",
+  },
+};
+
+/* ---------- responses ---------- */
+export const json = (data, status = 200, extra = {}) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { "content-type": "application/json", "cache-control": "no-store", ...CORS, ...extra },
+  });
+export const CORS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-headers": "content-type, x-api-key, authorization, x-chief-pass",
+  "access-control-allow-methods": "GET, POST, PATCH, PUT, DELETE, OPTIONS",
+};
+
+/* ---------- auth ---------- */
+function safeEqual(a, b) {
+  if (!a || !b) return false;
+  const x = Buffer.from(String(a)), y = Buffer.from(String(b));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+// The CHIEF web app signs in with the app password.
+export function isAppUser(req) {
+  return safeEqual(req.headers.get("x-chief-pass"), process.env.CHIEF_PASSWORD);
+}
+// Outside apps use the API key: x-api-key header, "Authorization: Bearer <key>", or ?key=<key>.
+export function isApiClient(req) {
+  const key = process.env.CHIEF_API_KEY;
+  const bearer = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  const q = new URL(req.url).searchParams.get("key");
+  return safeEqual(req.headers.get("x-api-key"), key) || safeEqual(bearer, key) || safeEqual(q, key);
+}
+
+/* ---------- storage ---------- */
+const store = () => getStore("chief");
+
+export async function loadState() {
+  const r = await store().getWithMetadata("state", { type: "json" });
+  const data = r && r.data ? r.data : null;
+  return { state: normalizeState(data), etag: r ? r.etag : undefined, rev: (data && data.rev) || 0 };
+}
+export function normalizeState(s) {
+  const out = JSON.parse(JSON.stringify(DEFAULT_STATE));
+  if (s && typeof s === "object") {
+    for (const c of COLS) if (Array.isArray(s[c])) out[c] = s[c];
+    if (Array.isArray(s.chat)) out.chat = s.chat.slice(-20);
+    if (s.tombstones && typeof s.tombstones === "object") out.tombstones = s.tombstones;
+    out.settings = { ...out.settings, ...(s.settings || {}) };
+    if (s.rev) out.rev = s.rev;
+  }
+  return out;
+}
+
+// Read-modify-write with a retry if someone else wrote in between.
+export async function updateState(fn) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const { state, etag } = await loadState();
+    const result = await fn(state);
+    state.rev = (state.rev || 0) + 1;
+    pruneTombstones(state);
+    const opts = etag ? { onlyIfMatch: etag } : { onlyIfNew: true };
+    let res;
+    try { res = await store().setJSON("state", state, opts); }
+    catch (e) { res = await store().setJSON("state", state); } // older blobs versions: no conditional writes
+    if (!res || res.modified !== false) return { state, result };
+  }
+  throw new Error("busy, try again");
+}
+
+export async function getJSON(key, fallback) {
+  const v = await store().get(key, { type: "json" });
+  return v ?? fallback;
+}
+export async function setJSON(key, value) { return store().setJSON(key, value); }
+
+/* ---------- merging (same rules as the web app) ---------- */
+// Newest updatedAt wins per item; a deletion (tombstone) removes items not edited after it.
+export function mergeStates(base, incoming) {
+  const out = normalizeState(base);
+  const inc = normalizeState(incoming);
+  out.tombstones = { ...out.tombstones };
+  for (const [id, t] of Object.entries(inc.tombstones || {})) out.tombstones[id] = Math.max(out.tombstones[id] || 0, t);
+  for (const c of COLS) {
+    const map = new Map();
+    for (const it of out[c]) if (it && it.id) map.set(it.id, it);
+    for (const it of inc[c]) {
+      if (!it || !it.id) continue;
+      const cur = map.get(it.id);
+      if (!cur || (it.updatedAt || 0) >= (cur.updatedAt || 0)) map.set(it.id, it);
+    }
+    out[c] = [...map.values()].filter((it) => !(out.tombstones[it.id] && out.tombstones[it.id] >= (it.updatedAt || 0)));
+  }
+  if ((inc.settings.updatedAt || 0) >= (out.settings.updatedAt || 0)) out.settings = inc.settings;
+  if (incoming && Array.isArray(incoming.chat)) out.chat = incoming.chat.slice(-20);
+  out.rev = Math.max(base?.rev || 0, incoming?.rev || 0);
+  return out;
+}
+function pruneTombstones(state) {
+  const cutoff = Date.now() - 60 * 864e5;
+  for (const [id, t] of Object.entries(state.tombstones || {})) if (t < cutoff) delete state.tombstones[id];
+}
+
+/* ---------- time zones ---------- */
+// CHIEF stores times as local wall-clock strings "YYYY-MM-DDTHH:mm" in CHIEF_TIMEZONE.
+function tzOffsetMs(date, tz = TZ) {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })
+      .formatToParts(date).map((x) => [x.type, x.value])
+  );
+  const asUTC = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second);
+  return asUTC - Math.floor(date.getTime() / 1000) * 1000;
+}
+export function localToDate(str, tz = TZ) {
+  const m = String(str || "").match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  if (!m) return null;
+  const guess = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+  let t = guess - tzOffsetMs(new Date(guess), tz);
+  t = guess - tzOffsetMs(new Date(t), tz); // second pass handles DST edges
+  return new Date(t);
+}
+export function dateToLocal(d, tz = TZ) {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+      .formatToParts(d).map((x) => [x.type, x.value])
+  );
+  return `${p.year}-${p.month}-${p.day}T${String(+p.hour % 24).padStart(2, "0")}:${p.minute}`;
+}
+// Accepts "2026-11-14T08:00" (already local), any ISO string with Z/offset, or "11/14/2026 8:00 AM".
+export function toLocalString(v) {
+  if (!v) return "";
+  const s = String(v).trim();
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(s)) return s.slice(0, 16);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s + "T09:00";
+  const d = new Date(s);
+  return isNaN(d) ? "" : dateToLocal(d);
+}
+export function fmtTime(local) {
+  const d = localToDate(local);
+  return d ? d.toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" }) : "";
+}
+export function fmtDay(local) {
+  const d = localToDate(local);
+  return d ? d.toLocaleDateString("en-US", { timeZone: TZ, weekday: "short", month: "short", day: "numeric" }) : "";
+}
+
+/* ---------- items ---------- */
+export const uid = () => crypto.randomBytes(6).toString("hex");
+const str = (v, max = 2000) => (v == null ? "" : String(v).slice(0, max));
+const REPEATS = ["", "daily", "weekdays", "weekly"];
+
+// Turns whatever an outside app sends into a clean CHIEF item. Returns {item} or {error}.
+export function buildItem(col, b, existing = {}) {
+  b = b || {};
+  const base = { ...existing, id: existing.id || uid(), updatedAt: Date.now() };
+  const has = (k) => b[k] !== undefined;
+  switch (col) {
+    case "events": {
+      const it = { alerted: false, ...base };
+      if (has("title")) it.title = str(b.title, 300);
+      if (has("start")) it.start = toLocalString(b.start);
+      for (const k of ["location", "kind", "owner", "customer", "phone", "email", "notes", "source"]) if (has(k)) it[k] = str(b[k], 500);
+      if (has("type")) it.kind = str(b.type, 100);
+      if (!it.title) return { error: "title is required" };
+      if (!it.start) return { error: "start is required (e.g. 2026-11-14T08:00)" };
+      if (has("start")) it.alerted = false;
+      return { item: it };
+    }
+    case "reminders": {
+      const it = { done: false, fired: false, crewName: "", repeat: "", ...base };
+      if (has("text")) it.text = str(b.text, 500);
+      if (has("due")) { it.due = toLocalString(b.due); it.fired = false; }
+      const crew = b.crewName ?? b.crew_name ?? b.crew;
+      if (crew !== undefined) it.crewName = str(crew, 100);
+      if (has("repeat")) it.repeat = REPEATS.includes(b.repeat) ? b.repeat : "";
+      if (has("done")) it.done = !!b.done;
+      if (!it.text) return { error: "text is required" };
+      if (!it.due) return { error: "due is required (e.g. 2026-11-14T16:00)" };
+      return { item: it };
+    }
+    case "notes": {
+      const it = { created: existing.created || new Date().toISOString(), ...base };
+      if (has("text")) it.text = str(b.text, 5000);
+      if (!it.text) return { error: "text is required" };
+      return { item: it };
+    }
+    case "crew": {
+      const it = { phone: "", role: "", ...base };
+      for (const k of ["name", "phone", "role", "company", "short"]) if (has(k)) it[k] = str(b[k], 200);
+      if (!it.name) return { error: "name is required" };
+      return { item: it };
+    }
+    case "emails": {
+      const it = { status: "draft", alerted: false, ...base };
+      for (const k of ["to", "subject"]) if (has(k)) it[k] = str(b[k], 500);
+      if (has("body")) it.body = str(b.body, 20000);
+      const send = b.sendAt ?? b.send_at;
+      if (send !== undefined) { it.sendAt = toLocalString(send); it.alerted = false; }
+      if (has("status")) it.status = b.status === "sent" ? "sent" : "draft";
+      if (!it.subject) return { error: "subject is required" };
+      return { item: it };
+    }
+    case "duties": {
+      const it = { lastDone: "", alertedOn: "", ...base };
+      if (has("text")) it.text = str(b.text, 300);
+      if (has("time")) it.time = /^\d{2}:\d{2}$/.test(b.time || "") ? b.time : "";
+      if (!it.text) return { error: "text is required" };
+      return { item: it };
+    }
+    case "jobs": {
+      // SmartMoving jobs: confirmation status and crew (other apps can add or update them)
+      const it = { status: "new", check: {}, movers: [], log: [], added: existing.added || Date.now(), ...base };
+      for (const k of ["smNum", "customer", "phone", "email", "date", "time", "type", "from", "to", "hours", "lead", "truck", "notes", "valuation"]) if (has(k)) it[k] = str(b[k], 400);
+      if (has("order")) it.order = [1, 2, 3].includes(+b.order) ? +b.order : "";
+      if (has("trucks")) it.trucks = Number(b.trucks) || "";
+      if (has("movers")) it.movers = Array.isArray(b.movers) ? b.movers.map((m) => str(m, 80)).filter(Boolean).slice(0, 12) : [];
+      if (has("status")) it.status = ["new", "vm", "text", "confirmed", "issue"].includes(b.status) ? b.status : "new";
+      if (!it.customer && !it.smNum) return { error: "customer or smNum is required" };
+      return { item: it };
+    }
+    case "tips": {
+      // Your own moving tips (shown on the Moving Tips page).
+      const it = { cat: "mine", why: "", added: existing.added || Date.now(), ...base };
+      if (has("text")) it.text = str(b.text, 600);
+      if (has("cat")) it.cat = str(b.cat, 40);
+      if (has("why")) it.why = str(b.why, 300);
+      if (!it.text) return { error: "text is required" };
+      return { item: it };
+    }
+    case "docs": {
+      // Through the API you can add links (files are uploaded in the CHIEF app).
+      const it = { kind: "link", added: existing.added || Date.now(), jobId: "", note: "", ...base };
+      if (it.kind === "link" && has("url")) {
+        const u = str(b.url, 2000);
+        if (!/^https?:\/\//i.test(u)) return { error: "url must start with https://" };
+        it.url = u;
+      }
+      for (const k of ["name", "note"]) if (has(k)) it[k] = str(b[k], 300);
+      const job = b.jobId ?? b.job_id ?? b.eventId;
+      if (job !== undefined) it.jobId = str(job, 100);
+      if (it.kind === "link" && !it.url) return { error: "url is required" };
+      if (!it.name) it.name = it.url || "Document";
+      return { item: it };
+    }
+  }
+  return { error: "unknown collection" };
+}
+
+/* ---------- SmartMoving ---------- */
+export function classifyJob(title) {
+  const t = String(title || "").toLowerCase();
+  if (/\bmove\b|moving|local|long distance|labor only|packing/.test(t)) return "Move";
+  if (/box deliver/.test(t)) return "Box Delivery";
+  if (/survey/.test(t)) return "Virtual Survey";
+  if (/estimate/.test(t)) return "On-Site Estimate";
+  if (/ltre/.test(t)) return "LTRE";
+  if (/marketing|content/.test(t)) return "Marketing";
+  if (/chamber|\bkw\b|keller|c21|century|network|luncheon|lunch|happy hour|potluck|fundraiser|party|realty|meeting|sponsor/.test(t)) return "Networking";
+  return "Service";
+}
+export function ownerFor(type, team) {
+  const kw = { "Box Delivery": /box/, "Virtual Survey": /survey/, "On-Site Estimate": /estimate/, LTRE: /ltre/, Networking: /network|chamber|event/, Marketing: /marketing|content/ }[type];
+  if (!kw) return "";
+  for (const line of String(team || "").split("\n")) {
+    const i = line.indexOf(":");
+    if (i > 0 && kw.test(line.slice(i + 1).toLowerCase())) return line.slice(0, i).trim();
+  }
+  return "";
+}
+function flatten(obj, prefix = "", out = {}) {
+  if (obj && typeof obj === "object") {
+    for (const [k, v] of Object.entries(obj)) {
+      const key = (prefix ? prefix + "." : "") + k;
+      if (v && typeof v === "object" && !Array.isArray(v)) flatten(v, key, out);
+      else out[key.toLowerCase()] = v;
+    }
+  }
+  return out;
+}
+function pick(flat, patterns) {
+  for (const rx of patterns) for (const [k, v] of Object.entries(flat)) if (rx.test(k) && v !== null && v !== "" && typeof v !== "object") return v;
+  return "";
+}
+// Maps a SmartMoving webhook (or a Zapier/Make payload) onto a CHIEF event. Field names vary, so this matches loosely.
+export function jobFromPayload(p) {
+  const f = flatten(p);
+  const date = pick(f, [/(servicedate|movedate|jobdate|scheduleddate|startdate|start_date|move_date|service_date|job_date)$/, /(^|\.)(start|date)$/, /date/]);
+  const time = pick(f, [/(arrivalwindowstart|arrivaltime|starttime|start_time|arrival_time)$/, /time$/]);
+  let start = toLocalString(date);
+  if (start && time && /\d/.test(String(time)) && !/T\d{2}:\d{2}/.test(String(date))) {
+    const d = new Date(`${String(date).slice(0, 10)} ${time}`);
+    if (!isNaN(d)) start = start.slice(0, 10) + "T" + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  }
+  const first = pick(f, [/customer.*first|firstname|first_name/]), last = pick(f, [/customer.*last|lastname|last_name/]);
+  const customer = String(
+    pick(f, [/customer.*(fullname|full_name)$|customername$|customer_name$|customer\.name$/]) ||
+    [first, last].filter(Boolean).join(" ") ||
+    pick(f, [/^name$|contact.*(fullname|name)$/])
+  ).trim();
+  const typeRaw = String(pick(f, [/(jobtype|servicetype|movetype|job_type|service_type|type)$/, /event$|title$/]) || "");
+  let type = typeRaw ? classifyJob(typeRaw) : "Move";
+  if (type === "Service" && typeRaw) type = typeRaw.slice(0, 60);
+  const jobId = pick(f, [/(jobnumber|job_number|jobid|job_id|opportunityid|opportunity_id|quotenumber)$/, /(^|\.)id$/]);
+  const origin = pick(f, [/origin.*(fulladdress|addressfull|address_full|full)$/, /origin.*address|pickup.*address|origin$/]);
+  const dest = pick(f, [/destination.*(fulladdress|addressfull|address_full|full)$/, /destination.*address|dropoff.*address|destination$/]);
+  return {
+    jobId: jobId ? String(jobId) : "",
+    title: `${type}${customer ? " — " + customer : ""}`,
+    type, customer, start,
+    location: [origin, dest].filter(Boolean).join(" → "),
+    phone: String(pick(f, [/(phonenumber|phone_number|mobile|cell|phone)$/]) || ""),
+    email: String(pick(f, [/email/]) || ""),
+    notes: String(pick(f, [/(crewnotes|crew_notes|notes|comments)$/]) || "").slice(0, 300),
+    crewLead: String(pick(f, [/crewlead|crew_lead|foreman|crew.*leader/]) || ""),
+  };
+}
+export function confirmationEmail(ev, business) {
+  const d = localToDate(ev.start);
+  const day = d.toLocaleDateString("en-US", { timeZone: TZ, weekday: "long", month: "long", day: "numeric" });
+  const first = (ev.customer || "").split(/\s+/)[0] || "there";
+  const what = /estimate|survey/i.test(ev.kind || "") ? "estimate" : /box/i.test(ev.kind || "") ? "box delivery" : "move";
+  const sendAt = dateToLocal(new Date(Math.max(Date.now() + 60e3, d.getTime() - 36 * 3600e3)));
+  return {
+    to: ev.email,
+    subject: `Confirming your ${what} with ${business || "our team"} on ${day}`,
+    body: `Hi ${first},\n\nThis is a quick note to confirm your ${what} with ${business || "our team"} on ${day} at ${fmtTime(ev.start)}${ev.location ? ` at ${ev.location}` : ""}.\n\nIf anything has changed or you have questions, just reply to this email or give us a call.\n\nThanks,\n`,
+    sendAt,
+  };
+}
+
+/* ---------- notifications ---------- */
+// ntfy (free push app) and/or Twilio SMS, whichever is configured.
+export async function notify({ title, message, callName, callPhone }) {
+  const sent = [];
+  const site = process.env.URL || "";
+  const topic = process.env.NTFY_TOPIC;
+  if (topic) {
+    const server = (process.env.NTFY_SERVER || "https://ntfy.sh").replace(/\/$/, "");
+    const headers = { Title: asciiHeader(title), Priority: "high", Tags: "bell" };
+    if (process.env.NTFY_TOKEN) headers.Authorization = `Bearer ${process.env.NTFY_TOKEN}`;
+    const actions = [];
+    if (callPhone) actions.push(`view, Call ${asciiHeader(callName || "")}, tel:${callPhone.replace(/[^\d+]/g, "")}`);
+    if (site) { actions.push(`view, Open CHIEF, ${site}`); headers.Click = site; }
+    if (actions.length) headers.Actions = actions.join("; ");
+    const r = await fetch(`${server}/${encodeURIComponent(topic)}`, { method: "POST", headers, body: message });
+    sent.push(`ntfy:${r.status}`);
+  }
+  const { TWILIO_ACCOUNT_SID: sid, TWILIO_AUTH_TOKEN: tok, TWILIO_FROM: from, ALERT_PHONE: to } = process.env;
+  if (sid && tok && from && to) {
+    for (const num of to.split(",").map((s) => s.trim()).filter(Boolean)) {
+      const body = new URLSearchParams({ To: num, From: from, Body: `${title}: ${message}`.slice(0, 600) });
+      const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+        method: "POST",
+        headers: { Authorization: "Basic " + Buffer.from(`${sid}:${tok}`).toString("base64"), "content-type": "application/x-www-form-urlencoded" },
+        body,
+      });
+      sent.push(`sms:${r.status}`);
+    }
+  }
+  return sent;
+}
+const asciiHeader = (s) => String(s || "").replace(/[^\x20-\x7E]/g, "").slice(0, 120);
+
+/* ---------- briefing text (used by /api/v1/briefing and Siri Shortcuts) ---------- */
+export function briefingText(state, now = new Date()) {
+  const today = dateToLocal(now).slice(0, 10);
+  const s = state.settings || {};
+  const nowLocal = dateToLocal(now);
+  const events = state.events.filter((e) => (e.start || "").slice(0, 10) === today && e.start >= nowLocal).sort((a, b) => a.start.localeCompare(b.start));
+  const rems = state.reminders.filter((r) => !r.done && r.due && r.due.slice(0, 10) <= today).sort((a, b) => a.due.localeCompare(b.due));
+  const duties = state.duties.filter((d) => d.lastDone !== today);
+  const emails = state.emails.filter((e) => e.status !== "sent");
+  const hour = Number(nowLocal.slice(11, 13));
+  const parts = [`Good ${hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening"}, ${s.address || "Sir"}.`];
+  parts.push(events.length ? `Still on today's schedule: ${events.map((e) => `${e.title} at ${fmtTime(e.start)}${e.owner ? ` (${e.owner})` : ""}`).join("; ")}.` : "Nothing else on today's schedule.");
+  if (rems.length) parts.push(`Reminders: ${rems.map((r) => `${r.text} at ${fmtTime(r.due)}`).join("; ")}.`);
+  if (duties.length) parts.push(`${duties.length} daily dut${duties.length > 1 ? "ies" : "y"} open: ${duties.map((d) => d.text).join("; ")}.`);
+  if (emails.length) parts.push(`${emails.length} email${emails.length > 1 ? "s" : ""} waiting to send.`);
+  return parts.join(" ");
+}
+
+/* ---------- Firehouse equipment app (Google Apps Script status feed) ---------- */
+// EQUIPMENT_STATUS_URL = the equipment app's web app address (…/exec). CHIEF adds ?api=status itself.
+let equipCache = { at: 0, data: null };
+export async function fetchEquipment({ maxAgeMs = 60000 } = {}) {
+  const base = (process.env.EQUIPMENT_STATUS_URL || "").trim();
+  if (!base) { const e = new Error("Add EQUIPMENT_STATUS_URL in Netlify (your equipment app's …/exec address)."); e.code = "not_configured"; throw e; }
+  if (equipCache.data && Date.now() - equipCache.at < maxAgeMs) return equipCache.data;
+  const u = new URL(base); u.searchParams.set("api", "status");
+  const r = await fetch(u.toString(), { redirect: "follow", headers: { accept: "application/json" } });
+  const text = await r.text();
+  let data; try { data = JSON.parse(text); } catch (e) {
+    const err = new Error(/<html/i.test(text) ? "The equipment app answered with a web page instead of data. In Apps Script, deploy it with “Who has access: Anyone”, and use the …/exec address." : "The equipment app's answer wasn't readable.");
+    err.code = "bad_response"; throw err;
+  }
+  if (!r.ok) { const err = new Error("Equipment app error " + r.status); err.code = "upstream"; throw err; }
+  data.checkedOut = Array.isArray(data.checkedOut) ? data.checkedOut : null; // null = older app version without the full list
+  data.appUrl = u.origin + u.pathname; // the app itself, for CHIEF's "Open app" buttons
+  equipCache = { at: Date.now(), data };
+  return data;
+}
+export function equipmentLine(eq) {
+  if (!eq) return "";
+  const parts = [`Equipment: ${eq.available ?? "?"} of ${eq.total ?? "?"} available, ${eq.out ?? 0} out`];
+  if (eq.overdue && eq.overdue.length) parts.push(`${eq.overdue.length} overdue (${eq.overdue.slice(0, 3).map(o => `${o.name} with ${o.with}, ${o.days} days`).join("; ")})`);
+  if (eq.needsRepair && eq.needsRepair.length) parts.push(`${eq.needsRepair.length} need repair`);
+  return parts.join(", ") + ".";
+}
+
+/* ---------- Firehouse Fleet App (Peter's app, on Supabase) ---------- */
+// FLEET_URL (optional, defaults to the fleet app), FLEET_ANON = public key (eyJ…), FLEET_KEY = API key (fk_…).
+// The keys stay here on the server; the CHIEF page only talks to /api/fleet.
+let fleetCache = { at: 0, what: "", data: null };
+export async function fetchFleet(what = "status", extra = {}, { maxAgeMs = 60000 } = {}) {
+  const base = (process.env.FLEET_URL || "https://qoyzbapraaeyngdoptbv.supabase.co").replace(/\/+$/, "");
+  const anon = (process.env.FLEET_ANON || "").trim(), key = (process.env.FLEET_KEY || "").trim();
+  if (!anon || !key) { const e = new Error("Add FLEET_ANON (public key) and FLEET_KEY (fk_ API key) from Peter in Netlify, then redeploy."); e.code = "not_configured"; throw e; }
+  const cacheKey = what + JSON.stringify(extra);
+  if (fleetCache.data && fleetCache.what === cacheKey && Date.now() - fleetCache.at < maxAgeMs) return fleetCache.data;
+  const r = await fetch(`${base}/rest/v1/rpc/fleet_api`, {
+    method: "POST",
+    headers: { apikey: anon, Authorization: `Bearer ${anon}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ p: { key, what, ...extra } }),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(data.message || `Fleet app error ${r.status}`); e.code = "upstream"; throw e; }
+  fleetCache = { at: Date.now(), what: cacheKey, data };
+  return data;
+}
+// Alerts the fleet app pushed to /api/fleet-webhook (newest first, last 200)
+export async function fleetEvents() { return (await getJSON("fleet-events", [])) || []; }
+export async function saveFleetEvent(ev) {
+  const list = await fleetEvents();
+  list.unshift(ev);
+  await setJSON("fleet-events", list.slice(0, 200));
+}

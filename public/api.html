@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CHIEF API</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Rajdhani:wght@500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#050102;--panel:#140305;--line:rgba(255,42,58,.25);--red:#ff2a3a;--soft:#ff9a9a;--dim:#a0666b;--text:#ffe3e5;--amber:#ffb547}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Rajdhani,system-ui,sans-serif;font-size:17px;line-height:1.5}
+.wrap{max-width:920px;margin:0 auto;padding:28px 18px 80px}
+h1{font-family:Orbitron;font-weight:900;letter-spacing:.3em;color:var(--red);margin:0 0 4px;font-size:26px}
+h2{font-family:Orbitron;font-size:15px;letter-spacing:.2em;color:var(--red);margin:38px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+h3{margin:22px 0 6px;font-size:18px}
+p,li{color:#f3d4d7}
+.sub{color:var(--dim);letter-spacing:.15em;font-size:13px;text-transform:uppercase}
+code,pre{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13.5px}
+code{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:1px 5px;color:var(--soft)}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow:auto;color:#ffd9dc}
+table{width:100%;border-collapse:collapse;margin:8px 0}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top;font-size:15px}
+th{color:var(--soft);font-weight:700}
+.m{font-family:"JetBrains Mono",monospace;font-weight:600;font-size:12px;padding:2px 6px;border-radius:4px;border:1px solid var(--line)}
+.GET{color:#5dffb0}.POST{color:var(--amber)}.PATCH{color:#9bd0ff}.DELETE{color:var(--red)}
+.note{border-left:3px solid var(--amber);background:rgba(255,181,71,.07);padding:8px 12px;border-radius:0 6px 6px 0;margin:12px 0}
+a{color:var(--soft)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>C.H.I.E.F. API</h1>
+  <div class="sub">Firehouse Movers · Daily Ops Assistant · v1</div>
+
+  <h2>BASICS</h2>
+  <p>Base URL: <code id="base">https://YOUR-SITE.netlify.app/api/v1</code></p>
+  <p>Every request needs your API key (the <code>CHIEF_API_KEY</code> you set in Netlify), sent one of three ways:</p>
+  <ul>
+    <li>Header <code>x-api-key: YOUR_KEY</code> (best)</li>
+    <li>Header <code>Authorization: Bearer YOUR_KEY</code></li>
+    <li>Query string <code>?key=YOUR_KEY</code> (for webhook tools that can't set headers)</li>
+  </ul>
+  <p>Send and receive JSON. Times are your local time (<code>CHIEF_TIMEZONE</code>, default America/Chicago) written as <code>YYYY-MM-DDTHH:mm</code>, e.g. <code>2026-11-20T08:00</code>. ISO times with <code>Z</code> or an offset are accepted and converted.</p>
+  <div class="note">Keep the API key secret: anyone with it can read and change your CHIEF data. To change it, edit <code>CHIEF_API_KEY</code> in Netlify and redeploy.</div>
+
+  <h2>ENDPOINTS</h2>
+  <table>
+    <tr><th>Method</th><th>Path</th><th>What it does</th></tr>
+    <tr><td><span class="m GET">GET</span></td><td><code>/state</code></td><td>Everything: events, reminders, notes, crew, emails, duties, docs, settings</td></tr>
+    <tr><td><span class="m GET">GET</span></td><td><code>/today</code></td><td>Today's events, due reminders, duties (with <code>doneToday</code>), emails to send</td></tr>
+    <tr><td><span class="m GET">GET</span></td><td><code>/equipment</code></td><td>Live equipment status from the Firehouse equipment app: totals, checked out (who, which trailer, days), overdue, counts, repairs</td></tr>
+    <tr><td><span class="m GET">GET</span></td><td><code>/briefing</code></td><td>Plain-text spoken-style summary of today. Add <code>?format=json</code> for <code>{"text": ...}</code></td></tr>
+    <tr><td><span class="m GET">GET</span></td><td><code>/{collection}</code></td><td>List items. Events/reminders accept <code>?since=2026-11-14</code></td></tr>
+    <tr><td><span class="m GET">GET</span></td><td><code>/{collection}/{id}</code></td><td>One item</td></tr>
+    <tr><td><span class="m POST">POST</span></td><td><code>/{collection}</code></td><td>Add one item, or an array of up to 200</td></tr>
+    <tr><td><span class="m PATCH">PATCH</span></td><td><code>/{collection}/{id}</code></td><td>Change some fields</td></tr>
+    <tr><td><span class="m DELETE">DELETE</span></td><td><code>/{collection}/{id}</code></td><td>Delete an item</td></tr>
+    <tr><td><span class="m POST">POST</span></td><td><code>/smartmoving</code></td><td>Receive SmartMoving jobs (webhook, Zapier, Make). See below</td></tr>
+    <tr><td><span class="m GET">GET</span></td><td><code>/smartmoving/last</code></td><td>The last webhook payload received (for troubleshooting)</td></tr>
+  </table>
+
+  <h2>COLLECTIONS &amp; FIELDS</h2>
+  <table>
+    <tr><th>Collection</th><th>Required</th><th>Optional</th></tr>
+    <tr><td><code>events</code></td><td>title, start</td><td>location, type, owner, customer, phone, email, notes</td></tr>
+    <tr><td><code>reminders</code></td><td>text, due</td><td>crew (a crew member's name, or <code>"crew"</code> for everyone), repeat (<code>daily</code> · <code>weekdays</code> · <code>weekly</code>), done</td></tr>
+    <tr><td><code>notes</code></td><td>text</td><td>—</td></tr>
+    <tr><td><code>crew</code></td><td>name</td><td>phone, role</td></tr>
+    <tr><td><code>emails</code></td><td>subject</td><td>to, body, sendAt (when CHIEF should remind you to send it), status (<code>draft</code> · <code>sent</code>)</td></tr>
+    <tr><td><code>duties</code></td><td>text</td><td>time (<code>HH:mm</code>, 24-hour): daily checklist item</td></tr>
+    <tr><td><code>jobs</code></td><td>customer or smNum</td><td>date (YYYY-MM-DD), order (1–3), phone, from, to, type, lead, movers (list), truck, status (new, vm, text, confirmed, issue), notes: a SmartMoving job</td></tr>
+    <tr><td><code>tips</code></td><td>text</td><td>cat (a section id, or <code>mine</code>), why: your own moving tip</td></tr>
+    <tr><td><code>docs</code></td><td>url</td><td>name, jobId (an event id), note: adds a document link, optionally to a job. Files are uploaded in the CHIEF app.</td></tr>
+  </table>
+
+  <h2>EXAMPLES</h2>
+  <h3>Add a crew-call reminder</h3>
+<pre>curl -X POST https://YOUR-SITE.netlify.app/api/v1/reminders \
+  -H "x-api-key: YOUR_KEY" -H "content-type: application/json" \
+  -d '{"text":"Call Leon about Trailer 7","due":"2026-11-14T15:00","crew":"Leon"}'</pre>
+  <h3>Add a job to the schedule</h3>
+<pre>curl -X POST https://YOUR-SITE.netlify.app/api/v1/events \
+  -H "x-api-key: YOUR_KEY" -H "content-type: application/json" \
+  -d '{"title":"On-Site Estimate — Johnson","start":"2026-11-16T13:00","type":"On-Site Estimate","owner":"Julian","location":"400 Elm Rd"}'</pre>
+  <h3>Read today</h3>
+<pre>curl https://YOUR-SITE.netlify.app/api/v1/today -H "x-api-key: YOUR_KEY"</pre>
+  <h3>Mark a reminder done</h3>
+<pre>curl -X PATCH https://YOUR-SITE.netlify.app/api/v1/reminders/REMINDER_ID \
+  -H "x-api-key: YOUR_KEY" -H "content-type: application/json" -d '{"done":true}'</pre>
+
+  <h2>SMARTMOVING</h2>
+  <p>Point a SmartMoving webhook (Open API Premium), a Zapier "Webhooks by Zapier → POST" step, or a Make HTTP module at:</p>
+<pre>https://YOUR-SITE.netlify.app/api/v1/smartmoving?key=YOUR_KEY</pre>
+  <p>Send one job as JSON, an array of jobs, or <code>{"jobs":[...]}</code>. CHIEF matches field names loosely, so SmartMoving's own payload works as-is. It looks for things like <code>serviceDate</code>/<code>moveDate</code>, <code>arrivalTime</code>, <code>jobType</code>, <code>customerName</code> or <code>firstName</code>+<code>lastName</code>, <code>phoneNumber</code>, <code>email</code>, origin/destination addresses and <code>jobNumber</code>.</p>
+  <ul>
+    <li>Jobs with a job number are <b>updated</b> instead of duplicated when they're sent again (e.g., rescheduled).</li>
+    <li>Each job gets a type and team owner from the Team assignments in CHIEF settings.</li>
+    <li>Moves get a "call the crew" reminder at 4 PM the day before. Customers with an email get a confirmation draft.</li>
+  </ul>
+<pre>{
+  "jobNumber": "150001",
+  "serviceDate": "2026-11-25",
+  "arrivalTime": "8:00 AM",
+  "jobType": "Local Move",
+  "customer": { "firstName": "Maria", "lastName": "Lopez", "phoneNumber": "555-101-2020", "email": "maria@example.com" },
+  "origin": { "fullAddress": "12 Oak St" },
+  "destination": { "fullAddress": "88 Pine Ave" }
+}</pre>
+  <p>Response: <code>{"added":1,"updated":0,"skipped":0,"reminders":1,"emails":1,"ids":[...]}</code>. If a job doesn't show up, open <code>/smartmoving/last</code> to see exactly what arrived.</p>
+
+  <h2>SIRI &amp; SHORTCUTS</h2>
+  <p>In the iPhone Shortcuts app: <b>Get Contents of URL</b> → <code>https://YOUR-SITE.netlify.app/api/v1/briefing?key=YOUR_KEY</code> → <b>Speak Text</b>. Name it "CHIEF briefing" and say "Hey Siri, CHIEF briefing".</p>
+  <p>To add a note by voice: <b>Dictate Text</b> → <b>Get Contents of URL</b> (Method POST, URL <code>.../api/v1/notes?key=YOUR_KEY</code>, Request Body JSON with <code>text</code> = Dictated Text).</p>
+
+  <h2>ERRORS</h2>
+  <table>
+    <tr><th>Status</th><th>Meaning</th></tr>
+    <tr><td>400</td><td>Missing or bad field. The body says which: <code>{"error":"due is required ..."}</code></td></tr>
+    <tr><td>401</td><td>Missing or wrong API key</td></tr>
+    <tr><td>404</td><td>Unknown path or item id</td></tr>
+    <tr><td>422</td><td>SmartMoving payload had no usable date</td></tr>
+    <tr><td>503</td><td><code>CHIEF_API_KEY</code> isn't set in Netlify</td></tr>
+  </table>
+</div>
+<script>
+  const b = location.origin + "/api/v1";
+  document.getElementById("base").textContent = b;
+  document.querySelectorAll("pre").forEach(p => p.textContent = p.textContent.replaceAll("https://YOUR-SITE.netlify.app", location.origin));
+</script>
+</body>
+</html>

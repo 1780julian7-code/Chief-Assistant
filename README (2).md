@@ -1,2 +1,0 @@
-# Chief-Assistant
-Personal Assistant
