@@ -2,17 +2,29 @@
 import {
   json, CORS, COLS, isApiClient, loadState, updateState, buildItem, briefingText,
   jobFromPayload, classifyJob, ownerFor, confirmationEmail, localToDate, dateToLocal, uid, getJSON, setJSON,
-  fetchEquipment, equipmentLine,
+  fetchEquipment, equipmentLine, isFleetReader, fleetFeed,
 } from "../lib/core.mjs";
 
 export default async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
-  if (!process.env.CHIEF_API_KEY) return json({ error: "API is off: set CHIEF_API_KEY in Netlify, then redeploy." }, 503);
-  if (!isApiClient(req)) return json({ error: "missing or wrong API key" }, 401);
-
   const url = new URL(req.url);
   const parts = url.pathname.replace(/^\/api\/v1\/?/, "").replace(/\/+$/, "").split("/").filter(Boolean);
   const [a, b] = parts;
+
+  // GET /api/v1/fleet?date=YYYY-MM-DD → crews, trucks, trailers and jobs for the Fleet App (read-only key)
+  if (a === "fleet") {
+    if (!process.env.CHIEF_FLEET_KEY && !process.env.CHIEF_API_KEY) return json({ error: "set CHIEF_FLEET_KEY in Netlify" }, 503);
+    if (!isFleetReader(req)) return json({ error: "missing or wrong API key" }, 401);
+    if (req.method !== "GET") return json({ error: "use GET" }, 405);
+    const d = url.searchParams.get("date"), day = /^\d{4}-\d{2}-\d{2}$/.test(d || "") ? d : dateToLocal(new Date()).slice(0, 10);
+    const { state } = await loadState();
+    const feed = fleetFeed(state, day);
+    if (b === "crews") return json({ ...feed, crews: feed.crews.map(({ jobs, ...c }) => ({ ...c, jobs: jobs.length })) });
+    return json(feed);
+  }
+
+  if (!process.env.CHIEF_API_KEY) return json({ error: "API is off: set CHIEF_API_KEY in Netlify, then redeploy." }, 503);
+  if (!isApiClient(req)) return json({ error: "missing or wrong API key" }, 401);
 
   try {
     // GET /api/v1 or /api/v1/state → everything

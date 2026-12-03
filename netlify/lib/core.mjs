@@ -445,3 +445,56 @@ export async function saveFleetEvent(ev) {
   list.unshift(ev);
   await setJSON("fleet-events", list.slice(0, 200));
 }
+
+/* ---------- CHIEF → Fleet App (read-only feed for Peter's app) ---------- */
+// Peter's app uses CHIEF_FLEET_KEY (read-only, only /api/v1/fleet). The main CHIEF_API_KEY also works.
+export function isFleetReader(req) {
+  const key = process.env.CHIEF_FLEET_KEY;
+  const bearer = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  const q = new URL(req.url).searchParams.get("key");
+  return safeEqual(req.headers.get("x-api-key"), key) || safeEqual(bearer, key) || safeEqual(q, key) || isApiClient(req);
+}
+// "TRK 1 / TRL 19" → ["TRK 01","TRL 19"] (same names the Fleet App uses)
+export function unitCodes(s) {
+  const out = [];
+  String(s || "").replace(/\b(TRK|TRL|TRUCK|TRAILER)\s*#?\s*0*(\d{1,3})\b/gi, (_, t, n) => {
+    const c = (/^trk|^truck/i.test(t) ? "TRK " : "TRL ") + String(n).padStart(2, "0");
+    if (!out.includes(c)) out.push(c);
+    return _;
+  });
+  return out;
+}
+const cityOf = (a) => { const p = String(a || "").split(",").map((x) => x.trim()).filter(Boolean); return p.length >= 2 ? p[p.length - 2].replace(/\d+/g, "").trim() || p[p.length - 1] : (p[0] || ""); };
+// Today's crews and jobs, shaped for the Fleet App. No customer phone numbers or emails.
+export function fleetFeed(state, day) {
+  const jobs = (state.jobs || []).filter((j) => j.date === day && (j.customer || j.smNum || j.lead || j.truck));
+  const crews = [];
+  const crewFor = (lead, units, rec) => {
+    const trailer = units.find((u) => u.startsWith("TRL")) || "", truck = units.find((u) => u.startsWith("TRK")) || "";
+    let c = crews.find((x) => (lead && x.lead === lead) || (!lead && trailer && x.trailer === trailer));
+    if (!c) { c = { lead: lead || "", members: [], truck: truck || null, trailer: trailer || null, crewTime: rec.crewTime || "", jobs: [] }; crews.push(c); }
+    if (!c.truck && truck) c.truck = truck; if (!c.trailer && trailer) c.trailer = trailer; if (!c.crewTime && rec.crewTime) c.crewTime = rec.crewTime;
+    return c;
+  };
+  for (const j of jobs) {
+    const units = unitCodes(j.truck), units2 = unitCodes(j.truck2);
+    const pairs = [{ lead: j.lead, units: j.lead2 && units.length > 1 && !units2.length ? [units[0]] : units }];
+    if (j.lead2 || units2.length) pairs.push({ lead: j.lead2 || "", units: units2.length ? units2 : units.slice(1) });
+    pairs.forEach((p, i) => {
+      if (!p.lead && !p.units.length) return;
+      const c = crewFor(p.lead, p.units, j);
+      if (i === 0) (j.movers || []).forEach((m) => { if (m && m !== c.lead && !c.members.includes(m)) c.members.push(m); });
+      if (!j.customer && !j.smNum) return;
+      if (c.jobs.some((x) => x.id === j.id || (j.smNum && x.smNum === j.smNum))) return;
+      const done = j.stage === "Done";
+      c.jobs.push({
+        id: j.id, smNum: j.smNum || "", customer: j.customer || "", arrive: j.arrive || j.time || "",
+        from: cityOf(j.from), to: cityOf(j.to), status: j.stage || "Scheduled", done,
+        onTheWayText: j.arrSms ? { at: j.arrSms.at || "", eta: j.arrSms.eta || "" } : null,
+        arrivedText: j.hereSms ? { at: j.hereSms.at || "" } : null,
+      });
+    });
+  }
+  crews.sort((a, b) => String(a.trailer || a.truck || "~").localeCompare(String(b.trailer || b.truck || "~"), undefined, { numeric: true }));
+  return { ok: true, source: "CHIEF", date: day, asOf: new Date().toISOString(), crews, jobCount: crews.reduce((n, c) => n + c.jobs.length, 0) };
+}
