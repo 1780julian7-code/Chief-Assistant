@@ -7056,7 +7056,7 @@ html body.pro header.fhhero{min-height:0!important}
   const num=t=>{ const m=String(t||"").match(/(\d+)/); return m?String(+m[1]):""; };
   const tm=iso=>{ try{ return new Date(iso).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}); }catch(e){ return ""; } };
   const LBL={unsafe:"🔴 Out of service",issues:"⚠ Inspection problems",missed:"⚠ Missed inspections",equipment:"📦 Equipment overdue",request:"🧰 Crew request",claim:"🛑 Damage reported",inspection:"✓ Inspection",test:"✅ Test from fleet app"};
-  async function load(fresh){ if(!PASS) return; try{ F=await api("/api/fleet"+(fresh?"?fresh=1":"")); err=""; code=""; }catch(e){ err=String(e.message||e); code=/FLEET_ANON|not_configured|503/.test(err)?"setup":"error"; }
+  let waitT=0; async function load(fresh){ if(!PASS){ clearTimeout(waitT); waitT=setTimeout(()=>load(true),3000); return; } try{ F=await api("/api/fleet"+(fresh?"?fresh=1":"")); err=""; code=""; }catch(e){ err=String(e.message||e); code=/FLEET_ANON|not_configured|503/.test(err)?"setup":"error"; }
     const evs=(F&&F.events)||[]; if(seen===null) seen=new Set(evs.map(x=>x.id));
     else evs.filter(x=>!seen.has(x.id)).reverse().forEach(x=>{ seen.add(x.id); if(x.event==="inspection") return; const d=x.data||{}; const t=(LBL[x.event]||x.event)+(d.unit?" · "+d.unit:"")+(d.title?": "+d.title:"");
       try{ toast(t); }catch(e){} try{ say("Fleet alert. "+t.replace(/[🔴⚠📦🧰🛑✅✓·]/g," ")); }catch(e){} });
@@ -7084,6 +7084,8 @@ html body.pro header.fhhero{min-height:0!important}
     let c=document.getElementById("fleetCard"); const html=card(); if(c) c.outerHTML=html; else body.insertAdjacentHTML("beforebegin",html); badges(); }
   const watch=()=>{ const body=document.querySelector("#pg-jobtrack .jt-body"); if(!body){ setTimeout(watch,1500); return; } new MutationObserver(()=>{ if(!body.querySelector(".jt-lab .fl")) badges(); }).observe(body,{childList:true,subtree:false}); };
   setTimeout(()=>{ load(); watch(); },2500); setInterval(()=>load(),3*60000);
+  // put the card back right away if the Job Tracker is redrawn without it
+  setInterval(()=>{ if((F||code) && !document.getElementById("fleetCard")) paint(); },2000);
   window.chiefFleetReload=()=>load(true);
 })();
 </script>
