@@ -20,6 +20,8 @@ export default async (req) => {
     const { state } = await loadState();
     const feed = fleetFeed(state, day);
     if (b === "crews") return json({ ...feed, crews: feed.crews.map(({ jobs, ...c }) => ({ ...c, jobs: jobs.length })) });
+    if (b === "jobs") { const { crews, ...head } = feed; return json({ ...head, jobs: crews.flatMap((c) => c.jobs.map((j) => ({ ...j, lead: c.lead, members: c.members, truck: c.truck, trailer: c.trailer, crewTime: c.crewTime }))) }); }
+    if (b && b !== "status") return json({ error: "use /api/v1/fleet, /api/v1/fleet/crews or /api/v1/fleet/jobs" }, 404);
     return json(feed);
   }
 
