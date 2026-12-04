@@ -7333,11 +7333,14 @@ body.pro:not(.pg-inner) header.fhhero .pro-greet p{margin-top:4px}
   const stat=(cls,t,sub)=>`<div class="st-stat"><i class="st-dot ${cls}"></i><div class="st-lab"><b>${t}</b><small>${sub}</small></div></div>`;
   function status(){
     const out=[], si=(typeof serverInfo!=="undefined"&&serverInfo)||{}, ext=typeof window.chiefExt==="function"?window.chiefExt():null, fl=typeof window.chiefFleet==="function"?window.chiefFleet():null;
-    out.push(typeof PASS!=="undefined"&&PASS?stat("ok","CHIEF server","Signed in on "+E(location.host)+". Your jobs and notes save here and sync to every device."):stat("bad","CHIEF server","Not signed in."));
+    const inClaude=typeof dbReady!=="undefined";
+    if(inClaude) out.push(dbReady?stat("ok","Saved in Claude","Your jobs and notes save to this CHIEF and sync wherever you open it."):stat("warn","Saved in Claude","Connecting…"));
+    else out.push(typeof PASS!=="undefined"&&PASS?stat("ok","CHIEF server","Signed in on "+E(location.host)+". Your jobs and notes save here and sync to every device."):stat("bad","CHIEF server","Not signed in."));
     out.push(ext&&Date.now()-ext.t<180000?stat("ok","SmartMoving extension","Version "+E(ext.v)+" · last heard "+ago(ext.t)+". Jobs, statuses and crew texts come in live."):ext?stat("warn","SmartMoving extension","Version "+E(ext.v)+" · last heard "+ago(ext.t)+". Open SmartMoving in Chrome to keep jobs updating."):stat("warn","SmartMoving extension","Not seen in this browser. Install it in Chrome and keep SmartMoving open."));
-    out.push(!fl||(!fl.F&&!fl.err)?stat("","Fleet App","Checking…"):fl.code==="setup"?stat("warn","Fleet App","Not connected. Peter's keys aren't set in Netlify."):fl.F?stat("ok","Fleet App","Connected to Peter's app · updated "+E(fl.F.asOf?new Date(fl.F.asOf).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):"")+"."):stat("bad","Fleet App","Can't reach it: "+E(fl.err)));
-    out.push(si.ai?stat("ok","AI assistant","On. Type or talk to CHIEF on the Overview page."):stat("warn","AI assistant","Off until ANTHROPIC_API_KEY is added in Netlify."));
-    out.push(si.push?stat("ok","Phone alerts","On. Reminders and fleet alerts reach your phone even when CHIEF is closed."):stat("","Phone alerts","Off. Ask Claude to set up phone alerts."));
+    out.push(!window.chiefFleet?stat("","Fleet App","On the Netlify version of CHIEF only (Peter's keys live there)."):!fl||(!fl.F&&!fl.err)?stat("","Fleet App","Checking…"):fl.code==="setup"?stat("warn","Fleet App","Not connected. Peter's keys aren't set in Netlify."):fl.F?stat("ok","Fleet App","Connected to Peter's app · updated "+E(fl.F.asOf?new Date(fl.F.asOf).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):"")+"."):stat("bad","Fleet App","Can't reach it: "+E(fl.err)));
+    const aiOn=(typeof ai!=="undefined"&&!!ai)||!!si.ai;
+    out.push(aiOn?stat("ok","AI assistant","On. Type or talk to CHIEF on the Overview page."):stat("warn","AI assistant",inClaude?"Connecting…":"Off until ANTHROPIC_API_KEY is added in Netlify. The daily briefing still works."));
+    if(!inClaude) out.push(si.push?stat("ok","Phone alerts","On. Reminders and fleet alerts reach your phone even when CHIEF is closed."):stat("","Phone alerts","Off. Ask Claude to set up phone alerts."));
     return out.join("");
   }
   function paint(){ const s=S();
@@ -7364,8 +7367,8 @@ body.pro:not(.pg-inner) header.fhhero .pro-greet p{margin-top:4px}
         ${row("Outlook account","Which Outlook opens when you write an email.",`<select data-set="outlookType"><option value="personal"${(s.outlookType||"personal")==="personal"?" selected":""}>Personal (outlook.com)</option><option value="work"${s.outlookType==="work"?" selected":""}>Work or school (Microsoft 365)</option></select>`)}
         ${row("Equipment app link","Your Google equipment app's …/exec address or web link.",`<input type="url" data-set="equipUrl" value="${E(s.equipUrl||"")}" placeholder="https://script.google.com/macros/s/…/exec">`,true)}
       </section>
-      <section class="st-card"><h3>⚙ Account</h3><p>Your password is set in Netlify (CHIEF_PASSWORD). Ask Claude to change it.</p>
-        <div class="st-btns"><button type="button" class="st-btn" data-st="clear">🧹 Clear conversation</button><a class="st-btn" href="/api.html" target="_blank" rel="noopener">📘 API docs</a><button type="button" class="st-btn red" data-st="signout">⎋ Sign out</button></div>
+      <section class="st-card"><h3>⚙ Account</h3><p>${typeof dbReady!=="undefined"?"This CHIEF lives in Claude and saves there.":"Your password is set in Netlify (CHIEF_PASSWORD). Ask Claude to change it."}</p>
+        <div class="st-btns"><button type="button" class="st-btn" data-st="clear">🧹 Clear conversation</button>${typeof dbReady!=="undefined"?"":`<a class="st-btn" href="/api.html" target="_blank" rel="noopener">📘 API docs</a><button type="button" class="st-btn red" data-st="signout">⎋ Sign out</button>`}</div>
       </section>
     </div></div>`;
   }
@@ -7490,6 +7493,12 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
     if(mine.length) out.push(`On your list: ${list(mine)}.`);
     return out.join(" ");
   };
+  // the Briefing buttons always get this dispatch briefing, with or without the AI
+  if(typeof handle==="function"){ const orig=handle;
+    handle=async function(cmd){ const c=String(cmd||"").trim();
+      if(!/^(give me )?(my )?(daily )?briefing( for today)?$/i.test(c) || (typeof busy!=="undefined"&&busy)) return orig.apply(this,arguments);
+      try{ unlockAudio(); }catch(e){} state.chat.push({role:"user",text:c}); const reply=localBriefing(); state.chat.push({role:"assistant",text:reply}); state.chat=state.chat.slice(-20);
+      try{ save(); renderLog(); }catch(e){} try{ say(reply); }catch(e){} }; }
 })();
 </script>
 </body>
