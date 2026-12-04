@@ -4080,6 +4080,7 @@ body.pro .mnav button.on,body.pro .mnav button.on span{color:#ff6b70!important}
     {id:"jobs", title:"Customer Confirmation", sub:"Every booked SmartMoving move: confirmation calls and the checklist."},
     {id:"crewjobs", title:"Crew Jobs", sub:"Each crew's jobs for the day: 1st job, 2nd job, trailer, lead and movers."},
     {id:"jobtrack", title:"Job Tracker", sub:"Every SmartMoving move for the day: the truck & crew board, times, and where each job stands."},
+    {id:"inspect", title:"Inspections", sub:"Truck and trailer inspections, units out of service, equipment and alerts from the Firehouse Fleet App."},
     {id:"schedule", title:"Schedule", sub:"Your week on a calendar, plus every upcoming job, estimate and event.", panel:"p-events"},
     {id:"calls", title:"Calls & reminders", sub:"Who you need to call and when. Overdue calls are highlighted.", panel:"p-reminders"},
     {id:"duties", title:"Daily duties", sub:"Today's SmartMoving jobs and your daily checklist.", panel:"p-duties"},
@@ -4107,7 +4108,7 @@ body.pro .mnav button.on,body.pro .mnav button.on span{color:#ff6b70!important}
   PAGES.forEach(p=>{ if(p.panel){ const w=document.createElement("div"); w.className="pg-wide"; w.appendChild($(p.panel)); sec[p.id].appendChild(w); } });
   // sidebar: one entry per page
   const nav=document.querySelector("#proSide .ps-nav");
-  const ICON={jobs:"✅",crewjobs:"🚚",jobtrack:"📡",motivation:"🔥",tips:"💡",documents:"📄",overview:"◧",schedule:"▦",calls:"☎",duties:"☑",team:"👷",inbox:"✉",equipment:"⌁",notes:"✍",music:"♫"};
+  const ICON={jobs:"✅",crewjobs:"🚚",jobtrack:"📡",inspect:"🛡",motivation:"🔥",tips:"💡",documents:"📄",overview:"◧",schedule:"▦",calls:"☎",duties:"☑",team:"👷",inbox:"✉",equipment:"⌁",notes:"✍",music:"♫"};
   const TILE={schedule:"p-events",calls:"p-reminders",duties:"p-duties",team:"p-crew",inbox:"p-inbox",equipment:"p-equip",notes:"p-notes",music:"p-music"};
   const GRP={crewjobs:"Dispatch",schedule:"Day planner",team:"People & mail",tips:"Crew corner"};
   if(nav) nav.innerHTML=PAGES.map(p=>`${GRP[p.id]?`<div class="ps-grp">${GRP[p.id]}</div>`:""}<button class="ps-item" data-pg="${p.id}"><span class="ic">${ICON[p.id]||"•"}</span>${E(p.id==="duties"?"Daily duties":p.id==="calls"?"Calls":p.title)}${TILE[p.id]?`<span class="ct" data-ct="${TILE[p.id]}"></span>`:""}</button>`).join("");
@@ -7041,51 +7042,105 @@ html body.pro header.fhhero{min-height:0!important}
   const secs=document.querySelectorAll('section[id^="pg-"]'); const mo=new MutationObserver(set); secs.forEach(x=>mo.observe(x,{attributes:true,attributeFilter:["class"]})); set(); })();
 </script>
 <style id="fleetCss">
-#fleetCard{margin:0 0 12px}
-#fleetCard .fl-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-#fleetCard .fl-ev{display:flex;gap:8px;font-size:12.5px;color:#c9d3dd;padding:5px 0;border-top:1px solid rgba(94,242,255,.08)}
-#fleetCard .fl-ev time{color:#7f8a96;min-width:62px}
-#fleetCard .fl-set{font-size:12.5px;color:#aeb8c3;line-height:1.5}
-.fl{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:1px 8px;font:700 10.5px Inter,system-ui,sans-serif;white-space:nowrap;margin:3px 4px 0 0}
-.fl.ok{background:rgba(61,220,132,.14);color:#6ee7a8}.fl.bad{background:rgba(239,68,68,.22);color:#ff6b6b}.fl.warn{background:rgba(242,178,76,.18);color:#F2B24C}.fl.info{background:rgba(94,242,255,.1);color:#7fe9ff}
+/* ===== INSPECTIONS page (Firehouse Fleet App) ===== */
+#pg-inspect .in-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+#pg-inspect .in-tile{background:rgba(7,28,43,.84);border:1px solid rgba(94,242,255,.2);border-radius:12px;padding:12px 14px}
+#pg-inspect .in-tile b{display:block;font:800 26px Inter,system-ui,sans-serif;color:#e8f6ff}
+#pg-inspect .in-tile span{font-size:12px;color:#8fb8c6}
+#pg-inspect .in-tile.bad{border-color:rgba(239,68,68,.55)} #pg-inspect .in-tile.bad b{color:#ff6b6b}
+#pg-inspect .in-tile.warn{border-color:rgba(242,178,76,.5)} #pg-inspect .in-tile.warn b{color:#F2B24C}
+#pg-inspect .in-tile.ok b{color:#6ee7a8}
+#pg-inspect .in-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:12px;align-items:start}
+#pg-inspect .in-col{display:flex;flex-direction:column;gap:12px}
+#pg-inspect .in-col,#pg-inspect .jt-card,#pg-inspect .in-body{min-width:0;max-width:100%}
+#pg-inspect .in-tbl{min-width:560px}
+@media (max-width:900px){#pg-inspect .in-grid{grid-template-columns:1fr}}
+#pg-inspect .in-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;font-size:12.5px;color:#8fb8c6}
+#pg-inspect .in-tbl{width:100%;border-collapse:collapse;font-size:13px}
+#pg-inspect .in-tbl th{text-align:left;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#7f8a96;padding:6px 8px;border-bottom:1px solid rgba(94,242,255,.15)}
+#pg-inspect .in-tbl td{padding:8px;border-bottom:1px solid rgba(94,242,255,.07);vertical-align:top;color:#d7e3ec}
+#pg-inspect .in-tbl tr.need td:first-child{box-shadow:inset 3px 0 0 #F2B24C}
+#pg-inspect .in-tbl tr.done td:first-child{box-shadow:inset 3px 0 0 #3ddc84}
+#pg-inspect .in-tbl tr.oos td:first-child{box-shadow:inset 3px 0 0 #ef4444}
+#pg-inspect .in-tbl small{display:block;color:#7f8a96;font-size:11.5px;margin-top:2px}
+#pg-inspect .in-scroll{overflow-x:auto}
+#pg-inspect .in-ev{display:flex;gap:8px;font-size:12.5px;color:#c9d3dd;padding:7px 0;border-top:1px solid rgba(94,242,255,.08)}
+#pg-inspect .in-ev:first-child{border-top:0}
+#pg-inspect .in-ev time{color:#7f8a96;min-width:62px}
+#pg-inspect .in-empty{font-size:12.5px;color:#7f8a96}
+#pg-inspect .in-set{font-size:13px;color:#aeb8c3;line-height:1.6}
+.fl{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:1px 8px;font:700 10.5px Inter,system-ui,sans-serif;white-space:nowrap;margin:2px 4px 2px 0}
+.fl.ok{background:rgba(61,220,132,.14);color:#6ee7a8}.fl.bad{background:rgba(239,68,68,.22);color:#ff6b6b}.fl.warn{background:rgba(242,178,76,.18);color:#F2B24C}.fl.info{background:rgba(94,242,255,.12);color:#5EF2FF}.fl.mute{background:rgba(127,138,150,.14);color:#9aa6b2}
+#proSide .ps-item .in-ct{margin-left:auto;background:#F2B24C;color:#1b1206;border-radius:999px;font:800 10.5px Inter,system-ui,sans-serif;padding:1px 7px}
+#proSide .ps-item .in-ct.bad{background:#ef4444;color:#fff}
 </style>
 <script>
-/* ===== FIREHOUSE FLEET APP (Peter's app) — Netlify copy only: reads /api/fleet, shows trucks, inspections and alerts on the Job Tracker ===== */
+/* ===== INSPECTIONS page — Netlify copy only. Reads /api/fleet (Peter's Fleet App) and shows crew inspections,
+   units out of service, equipment out and the alerts his app pushed. ===== */
 (()=>{ if(typeof api!=="function" || typeof PASS==="undefined") return;
-  let F=null, err="", code="", seen=null; const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  let F=null, err="", code="", seen=null, busy=false, waitT=0;
+  const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const num=t=>{ const m=String(t||"").match(/(\d+)/); return m?String(+m[1]):""; };
-  const tm=iso=>{ try{ return new Date(iso).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}); }catch(e){ return ""; } };
-  const LBL={unsafe:"🔴 Out of service",issues:"⚠ Inspection problems",missed:"⚠ Missed inspections",equipment:"📦 Equipment overdue",request:"🧰 Crew request",claim:"🛑 Damage reported",inspection:"✓ Inspection",test:"✅ Test from fleet app"};
-  let waitT=0; async function load(fresh){ if(!PASS){ clearTimeout(waitT); waitT=setTimeout(()=>load(true),3000); return; } try{ F=await api("/api/fleet"+(fresh?"?fresh=1":"")); err=""; code=""; }catch(e){ err=String(e.message||e); code=/FLEET_ANON|not_configured|503/.test(err)?"setup":"error"; }
+  const tm=iso=>{ try{ const d=new Date(iso); return isNaN(d)?"":d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}); }catch(e){ return ""; } };
+  const ago=iso=>{ const d=new Date(iso); if(isNaN(d)) return ""; const n=new Date(); return d.toDateString()===n.toDateString()?"today "+tm(iso):d.toLocaleDateString([],{month:"short",day:"numeric"}); };
+  const dkey=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  const LBL={unsafe:"🔴 Out of service",issues:"⚠ Inspection problems",missed:"⚠ Missed inspections",equipment:"📦 Equipment overdue",request:"🧰 Crew request",claim:"🛑 Damage reported",inspection:"✓ Inspection done",test:"✅ Test from fleet app"};
+  // today's first CHIEF job for a trailer, so you can see who is due out first
+  function firstJob(trl){ const n=num(trl); if(!n) return null; const k=dkey(new Date());
+    const js=((typeof state!=="undefined"&&state.jobs)||[]).filter(j=>j.date===k && (j.customer||j.smNum) && (String(j.truck||"").match(/TRL\s*0*(\d+)/gi)||[]).some(x=>num(x)===n));
+    const mins=j=>{ const m=String(j.arrive||j.time||"").match(/(\d{1,2})(?::(\d{2}))?\s*([ap])/i); if(!m) return 9999; let h=+m[1]%12; if(/p/i.test(m[3])) h+=12; return h*60+(+m[2]||0); };
+    js.sort((a,b)=>mins(a)-mins(b)); return js[0]||null; }
+  function insp(v){ return v===true?`<span class="fl ok">✓ Done</span>`:v===false?`<span class="fl warn">Not yet</span>`:`<span class="fl mute">—</span>`; }
+  function page(){
+    const sec=document.getElementById("pg-inspect"); if(!sec) return;
+    let box=sec.querySelector(".in-body"); if(!box){ sec.insertAdjacentHTML("beforeend",`<div class="in-body"></div>`); box=sec.querySelector(".in-body"); }
+    const evs=((F&&F.events)||[]);
+    if(code==="setup" && !evs.length){ box.innerHTML=`<section class="jt-card"><div class="jt-rowh"><h3>Not connected yet</h3></div><div class="in-set">CHIEF needs Peter's keys in Netlify: <b>FLEET_ANON</b>, <b>FLEET_KEY</b> and <b>FLEET_WEBHOOK_SECRET</b>.<br>Alerts address for Peter: <b>${E(location.origin)}/api/fleet-webhook</b></div></section>`; return; }
+    if(!F && !evs.length){ box.innerHTML=`<section class="jt-card"><div class="in-set">${err?"Couldn't reach the Fleet App: "+E(err):"Loading inspections…"}</div></section>`; return; }
+    const crews=((F&&F.crews)||[]).slice().sort((a,b)=>(a.sort||99)-(b.sort||99)), units=(F&&F.units)||[], hooks=(F&&F.hookups)||[];
+    const bad=units.filter(u=>u.outOfService), need=crews.filter(c=>!c.done), eq=(F&&F.equipmentOut)||[], eqLate=eq.filter(x=>x.overdue);
+    const tile=(n,t,cls)=>`<div class="in-tile ${cls}"><b>${n}</b><span>${t}</span></div>`;
+    const rows=crews.map(c=>{ const tr=units.find(u=>u.type!=="truck"&&num(u.id)===num(c.trailer)), tk=c.truck?units.find(u=>u.id===c.truck):null;
+      const oos=(tr&&tr.outOfService)||(tk&&tk.outOfService), j=firstJob(c.trailer);
+      return `<tr class="${oos?"oos":c.done?"done":"need"}"><td><b>${E(c.lead)}</b>${c.llc?` <span class="fl info">LLC</span>`:""}<small>${E((c.members||[]).join(", "))}</small></td>
+        <td>${E(c.trailer||"—")}${tr&&tr.outOfService?` <span class="fl bad">Out of service</span>`:""}<small>${insp(c.trailerInspected)}</small></td>
+        <td>${E(c.truck||(c.llc?"LLC truck":"—"))}${tk&&tk.outOfService?` <span class="fl bad">Out of service</span>`:""}<small>${insp(c.truckInspected)}</small></td>
+        <td>${c.done?`<span class="fl ok">✓ Inspected</span>`:`<span class="fl warn">⚠ Needs inspection</span>`}</td>
+        <td>${j?`${E(j.arrive||j.time||"")}<small>${E(j.customer||"#"+j.smNum)}</small>`:`<span class="in-empty">—</span>`}</td></tr>`; }).join("");
+    const unitRows=bad.map(u=>`<div class="in-ev"><span class="fl bad">🔴 ${E(u.id)}</span><span>${E((u.problems||[]).map(p=>p.item+": "+p.status+(p.note?" ("+p.note+")":"")).join("; ")||u.description||"Out of service")}${ago(typeof u.lastInspection==="object"&&u.lastInspection?(u.lastInspection.at||u.lastInspection.time||u.lastInspection.date):u.lastInspection)?`<small style="display:block;color:#7f8a96">Last inspection ${E(ago(typeof u.lastInspection==="object"?(u.lastInspection.at||u.lastInspection.time||u.lastInspection.date):u.lastInspection))}</small>`:""}</span></div>`).join("");
+    const eqRows=eq.map(x=>`<div class="in-ev"><span class="fl ${x.overdue?"warn":"mute"}">${x.overdue?"Overdue":"Out"}</span><span><b>${E(x.item||x.name||"Equipment")}</b>${x.crewLead||x.lead?" · "+E(x.crewLead||x.lead):""}${x.outAt||x.since?`<small style="display:block;color:#7f8a96">Out since ${E(ago(x.outAt||x.since))}</small>`:""}</span></div>`).join("");
+    const hookRows=hooks.filter(h=>h.trailer).map(h=>`<span class="fl info">${E(h.trailer)} → ${E(h.llc?"LLC truck":h.truck||"no truck")}</span>`).join("");
+    const evRows=evs.slice(0,15).map(x=>{ const d=x.data||{}; return `<div class="in-ev"><time>${E(tm(x.receivedAt||x.sentAt))}</time><span><b>${E(LBL[x.event]||x.event)}</b>${d.unit?" · "+E(d.unit):""}${d.title?" · "+E(d.title):""}${d.body?`<small style="display:block;color:#7f8a96">${E(String(d.body).slice(0,200))}</small>`:""}</span></div>`; }).join("");
+    box.innerHTML=`<div class="in-bar"><span>${F&&F.asOf?"From the Fleet App · updated "+E(tm(F.asOf)):err?"⚠ "+E(err):""}</span><button type="button" class="dc-btn sm" id="inRefresh">${busy?"Refreshing…":"↻ Refresh"}</button></div>
+      <div class="in-tiles">${tile(crews.length?`${crews.length-need.length}/${crews.length}`:"—","crews inspected",crews.length&&!need.length?"ok":need.length?"warn":"")}
+        ${tile(need.length,"still need inspection",need.length?"warn":"ok")}
+        ${tile(bad.length,"trucks & trailers out of service",bad.length?"bad":"ok")}
+        ${tile(eqLate.length,"equipment overdue",eqLate.length?"warn":"ok")}</div>
+      <div class="in-grid"><div class="in-col">
+        <section class="jt-card"><div class="jt-rowh"><h3>Crew inspections · today</h3><span>${need.length?need.length+" to go":"all done"}</span></div>
+          ${crews.length?`<div class="in-scroll"><table class="in-tbl"><thead><tr><th>Crew</th><th>Trailer</th><th>Truck</th><th>Inspection</th><th>First job</th></tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="in-empty">No crews in the Fleet App for today yet.</div>`}</section>
+        ${hookRows?`<section class="jt-card"><div class="jt-rowh"><h3>Hookups</h3><span>which truck pulls which trailer</span></div><div>${hookRows}</div></section>`:""}
+      </div><div class="in-col">
+        <section class="jt-card"><div class="jt-rowh"><h3>Out of service</h3><span>${bad.length||"none"}</span></div>${unitRows||`<div class="in-empty">✓ No trucks or trailers out of service.</div>`}</section>
+        <section class="jt-card"><div class="jt-rowh"><h3>Equipment out</h3><span>${eqLate.length?eqLate.length+" overdue":eq.length?eq.length+" out":"none"}</span></div>${eqRows||`<div class="in-empty">Nothing checked out.</div>`}</section>
+        <section class="jt-card"><div class="jt-rowh"><h3>Fleet alerts</h3><span>${evs.length?"latest "+Math.min(evs.length,15):"none yet"}</span></div>${evRows||`<div class="in-empty">Alerts from Peter's app show up here.</div>`}</section>
+      </div></div>`;
+  }
+  // side-menu count: crews still to inspect (red if a unit is out of service)
+  function count(){ const b=document.querySelector('#proSide [data-pg="inspect"]'); if(!b) return; let c=b.querySelector(".in-ct");
+    const need=((F&&F.crews)||[]).filter(x=>!x.done).length, oos=((F&&F.units)||[]).filter(u=>u.outOfService).length, n=oos||need;
+    if(!n){ if(c) c.remove(); return; } if(!c){ b.insertAdjacentHTML("beforeend",`<span class="in-ct"></span>`); c=b.querySelector(".in-ct"); }
+    c.textContent=n; c.classList.toggle("bad",!!oos); c.title=oos?oos+" out of service":need+" crews to inspect"; }
+  async function load(fresh){ if(!PASS){ clearTimeout(waitT); waitT=setTimeout(()=>load(true),3000); return; }
+    busy=true; try{ F=await api("/api/fleet"+(fresh?"?fresh=1":"")); err=""; code=""; }catch(e){ err=String(e.message||e); code=/FLEET_ANON|not_configured|503/.test(err)?"setup":"error"; } busy=false;
     const evs=(F&&F.events)||[]; if(seen===null) seen=new Set(evs.map(x=>x.id));
     else evs.filter(x=>!seen.has(x.id)).reverse().forEach(x=>{ seen.add(x.id); if(x.event==="inspection") return; const d=x.data||{}; const t=(LBL[x.event]||x.event)+(d.unit?" · "+d.unit:"")+(d.title?": "+d.title:"");
       try{ toast(t); }catch(e){} try{ say("Fleet alert. "+t.replace(/[🔴⚠📦🧰🛑✅✓·]/g," ")); }catch(e){} });
-    paint(); }
-  function card(){ const evs=((F&&F.events)||[]).filter(x=>x.event!=="inspection").slice(0,6);
-    if(code==="setup" && !evs.length) return `<section class="jt-card" id="fleetCard"><div class="jt-rowh"><h3>Fleet app</h3><span>Not connected yet</span></div><div class="fl-set">Waiting for Peter's keys. Add <b>FLEET_ANON</b> (public key), <b>FLEET_KEY</b> (fk_ key) and <b>FLEET_WEBHOOK_SECRET</b> in Netlify. Alerts address for Peter: <b>${E(location.origin)}/api/fleet-webhook</b></div></section>`;
-    const units=(F&&F.units)||[], bad=units.filter(u=>u.outOfService), crews=(F&&F.crews)||[], notDone=crews.filter(c=>!c.done), eq=((F&&F.equipmentOut)||[]).filter(x=>x.overdue);
-    return `<section class="jt-card" id="fleetCard"><div class="jt-rowh"><h3>Fleet app</h3><span>${F&&F.asOf?"as of "+E(tm(F.asOf)):err?E(err):""}</span></div>
-      <div class="fl-row">${bad.length?bad.map(u=>`<span class="fl bad" title="${E((u.problems||[]).map(p=>p.item+": "+p.status+(p.note?" ("+p.note+")":"")).join("; "))}">🔴 ${E(u.id)} out of service</span>`).join(""):(F?`<span class="fl ok">✓ No trucks or trailers out of service</span>`:"")}
-      ${crews.length?(notDone.length?`<span class="fl warn">⚠ ${notDone.length} crew${notDone.length>1?"s":""} still need inspections</span>`:`<span class="fl ok">✓ All ${crews.length} crews inspected</span>`):""}
-      ${eq.length?`<span class="fl warn" title="${E(eq.map(x=>x.item+" — "+x.crewLead).join("; "))}">📦 ${eq.length} equipment overdue</span>`:""}</div>
-      ${notDone.length?`<div class="fl-row">${notDone.map(c=>`<span class="fl warn">${E(c.lead)} · ${E(c.trailer||"")}${c.trailerInspected===false?" · trailer":""}${c.truckInspected===false?" · truck":""} not inspected</span>`).join("")}</div>`:""}
-      ${evs.length?`<div style="margin-top:8px">${evs.map(x=>{ const d=x.data||{}; return `<div class="fl-ev"><time>${E(tm(x.receivedAt||x.sentAt))}</time><span><b>${E(LBL[x.event]||x.event)}</b>${d.unit?" · "+E(d.unit):""}${d.title?" · "+E(d.title):""}${d.body?`<br><small style="color:#7f8a96">${E(String(d.body).slice(0,160))}</small>`:""}</span></div>`; }).join("")}</div>`:""}</section>`; }
-  // badges on each crew row of the truck & crew board, matched by trailer number
-  function badges(){ if(!F) return; const units=F.units||[], crews=F.crews||[], hooks=F.hookups||[];
-    document.querySelectorAll("#pg-jobtrack .jt-lab").forEach(lab=>{ lab.querySelectorAll(".fl").forEach(x=>x.remove());
-      const n=num((lab.querySelector("b")||lab).textContent.match(/TRL\s*\d+/i)); if(!n) return;
-      const c=crews.find(x=>num(x.trailer)===n), u=units.find(x=>x.type!=="truck" && num(x.id)===n), h=hooks.find(x=>num(x.trailer)===n);
-      const tr=h&&h.truck?units.find(x=>x.id===h.truck):null; let out="";
-      if((u&&u.outOfService)||(tr&&tr.outOfService)) out+=`<span class="fl bad">🔴 ${E((u&&u.outOfService?u.id:tr.id))} out of service</span>`;
-      if(h) out+=`<span class="fl info">🚛 ${h.llc?"LLC truck":E(h.truck||"no truck")}</span>`;
-      if(c) out+=c.done?`<span class="fl ok">✓ Inspected</span>`:`<span class="fl warn">⚠ Not inspected</span>`;
-      if(out) lab.insertAdjacentHTML("beforeend",`<div>${out}</div>`); }); }
-  function paint(){ const sec=document.getElementById("pg-jobtrack"); if(!sec) return; const body=sec.querySelector(".jt-body"); if(!body) return;
-    let c=document.getElementById("fleetCard"); const html=card(); if(c) c.outerHTML=html; else body.insertAdjacentHTML("beforebegin",html); badges(); }
-  const watch=()=>{ const body=document.querySelector("#pg-jobtrack .jt-body"); if(!body){ setTimeout(watch,1500); return; } new MutationObserver(()=>{ if(!body.querySelector(".jt-lab .fl")) badges(); }).observe(body,{childList:true,subtree:false}); };
-  setTimeout(()=>{ load(); watch(); },2500); setInterval(()=>load(),3*60000);
-  // put the card back right away if the Job Tracker is redrawn without it
-  setInterval(()=>{ if((F||code) && !document.getElementById("fleetCard")) paint(); },2000);
+    page(); count(); }
+  document.addEventListener("click",e=>{ if(e.target.closest("#inRefresh")){ e.preventDefault(); busy=true; page(); load(true); } });
+  // phone menu button
+  const mn=document.getElementById("mnav"); if(mn && !mn.querySelector('[data-pgo="inspect"]')){ const tr=mn.querySelector('[data-pgo="jobtrack"]'); const h=`<button data-pgo="inspect"><span>🛡</span>INSPECT</button>`; tr?tr.insertAdjacentHTML("afterend",h):mn.insertAdjacentHTML("beforeend",h); }
+  setTimeout(()=>{ page(); load(); },1500); setInterval(()=>load(),3*60000);
   window.chiefFleetReload=()=>load(true);
 })();
 </script>
