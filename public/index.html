@@ -6527,23 +6527,47 @@ ${text.slice(0,40000)}`;
   }
   // put a read board into CHIEF: jobs get their crew straight from the board
   const hasStreet=a=>/^\s*\d{1,6}[A-Za-z]?\s+\S/.test(String(a||""));
+  const first=x=>String(x||"").trim().split(/\s+/)[0]||"";
   function boardMerge(rd){
     let added=0, updated=0; const changes=[];
-    rd.rows.forEach(n=>{
+    // SmartMoving lists a two-truck job once under each truck: fold those into one job with truck + truck2
+    const smMin0=x=>{ const m=String(x||"").match(/@\s*(\d{1,2}):(\d{2})\s*([AP])M/i); return m?((+m[1]%12)+(/p/i.test(m[3])?12:0))*60+(+m[2]):-1; };
+    const rows=[], byNum={};
+    rd.rows.forEach(n=>{ if(!n.smNum){ rows.push(n); return; } const o=byNum[n.smNum]; if(!o){ byNum[n.smNum]=Object.assign({},n,{movers:(n.movers||[]).slice(),mv1:(n.movers||[]).slice()}); rows.push(byNum[n.smNum]); return; }
+      const have=truckCodes([o.truck,o.truck2].join(" "));
+      if(truckCodes(n.truck).some(c=>!have.includes(c)) && !o.truck2){ o.truck2=n.truck; o.lead2=n.lead||""; o.mv2=(n.movers||[]).slice(); o.trucks=Math.max(+o.trucks||0,2); }
+      o.movers=[...new Set([...(o.movers||[]),...(n.movers||[])])];
+      if(n.sm && smMin0(n.sm)>smMin0(o.sm)) o.sm=n.sm; });
+    rows.forEach(n=>{
       let j=jobs().find(x=>x.smNum===n.smNum) || jobs().find(x=>!x.smNum && x.customer && n.customer && x.customer.trim().toLowerCase()===n.customer.trim().toLowerCase() && x.date===n.date);
       if(!j){ j={id:newId(),added:Date.now(),source:"SmartMoving",status:"new",check:{},log:[],phone:"",email:""}; jobs().push(j); added++; } else updated++;
       ["smNum","customer","date","time","type","hours","arrive"].forEach(k=>{ if(n[k]) j[k]=n[k]; });
       ["from","to"].forEach(k=>{ if(!n[k]) return; if(hasStreet(j[k]) && !hasStreet(n[k])) return; j[k]=n[k]; });
-      // crews are yours: SmartMoving only fills in a crew for a job that has none yet, and never changes it after that
-      const hasCrew=!!(j.lead||j.lead2||(j.movers||[]).length);
-      const tc=x=>truckCodes(x||"").join("|"), smT=tc(n.truck);
-      if(!hasCrew){ j.trucks=n.trucks; j.truck=n.truck; j.truck2=n.truck2;
-        // the crew you already set on this trailer today (a crew card or another job) wins over SmartMoving's list
-        const codes=truckCodes(n.truck||""), dd=n.date||j.date;
-        const mine=codes.length && jobs().find(x=>x!==j && x.date===dd && truckCodes(x.truck||"").some(c=>codes.includes(c)) && (x.lead||(x.movers||[]).length) && (!x.customer&&!x.smNum || (x.log||[]).some(e=>/^Crew (edited|from Dispatch email)/.test(e.m||""))));
-        if(mine){ j.lead=mine.lead||n.lead; j.lead2=mine.lead2||""; j.movers=(mine.movers||[]).slice(); if(mine.crewTime && !j.crewTime) j.crewTime=mine.crewTime; }
-        else { j.lead=n.lead; j.lead2=n.lead2; j.movers=cleanMovers(n.lead,n.lead2,n.movers); } }
-      if(smT) j.smTruck=smT;
+      // crews stay as you set them. When SmartMoving moves the job to another truck/crew, the job moves too and takes that truck's crew.
+      const hasCrew=!!(j.lead||j.lead2||(j.movers||[]).length), dd=n.date||j.date;
+      const sig=x=>truckCodes([x.truck,x.truck2].filter(Boolean).join(" ")).sort().join("|"), smSig=sig(n);
+      // the crew already on a truck today: a crew card, or another job on that truck that SmartMoving still has there
+      const crewOn=code=>{ const x=jobs().find(y=>y!==j && y.date===dd && !y.gone && (y.lead||(y.movers||[]).length) && truckCodes([y.truck,y.truck2].filter(Boolean).join(" ")).includes(code) && ((!y.customer&&!y.smNum) || !y.smSig || y.smSig.split("|").includes(code)));
+        if(!x) return null; const two=truckCodes(x.truck2||"").includes(code)&&!truckCodes(x.truck||"").includes(code);
+        return {lead:two?(x.lead2||""):(x.lead||""), movers:two?[]:(x.movers||[]).slice(), crewTime:x.crewTime||""}; };
+      const own=code=>{ if(truckCodes(j.truck||"").includes(code) && (j.lead||(j.movers||[]).length)) return {lead:j.lead||"",movers:(j.movers||[]).slice(),crewTime:j.crewTime||""};
+        if(truckCodes(j.truck2||"").includes(code) && j.lead2) return {lead:j.lead2,movers:[],crewTime:""}; return null; };
+      const fromSm=(t,lead)=>{ const codes=truckCodes(t||""); const c=codes.length?(own(codes[0])||crewOn(codes[0])):null; return c||{lead:lead||"",movers:null}; };
+      const takeSm=()=>{ const m1=n.mv1||n.movers||[], m2=n.mv2||[];
+        const c1=fromSm(n.truck,n.lead), c2=n.truck2?fromSm(n.truck2,n.lead2):null;
+        j.trucks=n.trucks||j.trucks; j.truck=n.truck; j.truck2=n.truck2||"";
+        j.lead=c1.lead||n.lead||""; j.lead2=n.truck2?((c2&&c2.lead)||n.lead2||""):"";
+        const mv=[...(c1.movers===null?m1:c1.movers), ...(c2?(c2.movers===null?m2:c2.movers):[])];
+        j.movers=cleanMovers(j.lead,j.lead2,[...new Set(mv)]);
+        const ct=c1.crewTime||(c2&&c2.crewTime); if(ct) j.crewTime=ct; };
+      if(!hasCrew){ takeSm(); }
+      else if(smSig && j.smSig && smSig!==j.smSig && smSig!==sig(j)){
+        const was=[[j.truck,j.truck2].filter(Boolean).join(" & "),first(j.lead)].filter(Boolean).join(" ");
+        takeSm();
+        (j.log=j.log||[]).push({t:Date.now(),m:"Moved by SmartMoving: "+(was||"no truck")+" → "+[[j.truck,j.truck2].filter(Boolean).join(" & "),first(j.lead)].filter(Boolean).join(" ")});
+        try{ toast("🔁 "+(j.customer||"#"+j.smNum)+" moved to "+[j.truck,first(j.lead)].filter(Boolean).join(" ")); }catch(e){}
+      }
+      if(smSig) j.smSig=smSig;
       if(!j.order && n.order) j.order=n.order;
       j.boardAt=Date.now();
       if(n.crewTime && !j.crewTime) j.crewTime=n.crewTime; if(/\bLLC\b/i.test(n.crewLabel||"")) [n.lead,n.lead2].forEach(l=>l&&setKind(l,"llc"));
