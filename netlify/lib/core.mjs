@@ -498,3 +498,47 @@ export function fleetFeed(state, day) {
   crews.sort((a, b) => String(a.trailer || a.truck || "~").localeCompare(String(b.trailer || b.truck || "~"), undefined, { numeric: true }));
   return { ok: true, source: "CHIEF", date: day, asOf: new Date().toISOString(), crews, jobCount: crews.reduce((n, c) => n + c.jobs.length, 0) };
 }
+
+/* ---------- Field iPads from SimpleMDM (CHIEF's iPads page and the Fleet App feed) ---------- */
+// SIMPLEMDM_API_KEY = a SimpleMDM API key with read access to Devices. Only everyday fields leave this file:
+// no IMEI, ICCID, UDID, MAC or IP addresses.
+let ipadCache = { at: 0, data: null };
+// the list Julian pasted from SimpleMDM on Dec 4 at 11:41 AM, used until the API key is added
+const IPADS_PASTED = [["iPad","iPad Pro (12.9-inch) (3rd gen)","17.7.1","","F8QCQ018KC5W",1884627],["iPad (1)","iPad (A16)","27.2.1","+1 (469) 476-6677","KW32Y9T04Y",2309072],["iPad (2)","iPad (A16)","27.2.1","+1 (469) 430-7826","K7DYY3J7M9",2330401],["iPad (3)","iPad Air 11-inch (M3)","26.6.1","+1 (469) 588-5929","D19TQV0W12",2330435,"iPad #7"],["iPad # 5","iPad Air (4th gen)","26.5.2","+1 (469) 604-7621","GG7FR50CQ19C",2278778],["iPad 1","iPad (10th gen)","26.5.2","+1 (972) 565-4520","L2X273W02J",1816964],["iPad 10","iPad (6th gen)","17.7.5","+1 (469) 486-4161","GG7X18XJJF88",1821791],["iPad 11","iPad","18.5","+1 (469) 430-7826","CJ2MG9D3W3",1816797],["iPad 13","iPad (A16)","26.5","","L39Q3LCX6Y",1816840],["iPad 14","iPad (6th gen)","17.7.11","+1 (469) 768-4617","GG7X1FKMJF88",1821789],["iPad 15","iPad (10th gen)","18.7.7","+1 (469) 514-7595","T2G266R072",1816886],["iPad 16","iPad (6th gen)","17.7.11","+1 (469) 604-6464","F6QK900XJF88",1816785],["iPad 17","iPad (10th gen)","26.5","+1 (972) 565-4496","G7NDC6WYFY",1821792],["iPad 19","iPad (10th gen)","26.5","+1 (469) 971-3016","GPFX7H9JJL",1814383],["iPad 2","iPad (10th gen)","18.3.1","+1 (469) 768-4240","D74F6FJQG2",1821794],["iPad 20","iPad Air (3rd gen)","18.3.2","","F8QCQ008LMWV",1816914],["iPad 21","iPad (10th gen)","26.6.1","+1 (469) 971-8196","KX77N2X1WT",1821804],["iPad 3","iPad Air (5th gen)","26.6.1","+1 (945) 289-7191","KY7KC74M0P",1816858],["iPad 4","iPad (6th gen)","17.7.11","","GG7X15WUJF88",1816852],["iPad 6","iPad (6th gen)","17.7.11","+1 (469) 492-4034","DMPWG0STJF8D",1821784]]
+  .map((r) => ({ id: r[5], name: r[0], deviceName: r[6] || "", model: r[1], os: r[2], phone: r[3], serial: r[4], group: "Field", status: "enrolled", battery: "", capacity: null, free: null, lastSeen: "", enrolledAt: "", carrier: "" }));
+async function smGet(path, key) {
+  const r = await fetch("https://a.simplemdm.com/api/v1" + path, { headers: { Authorization: "Basic " + Buffer.from(key + ":").toString("base64") } });
+  if (r.status === 401) { const e = new Error("SimpleMDM didn't accept the API key."); e.code = "auth"; throw e; }
+  if (!r.ok) throw new Error("SimpleMDM error " + r.status);
+  return r.json();
+}
+async function smAll(path, key) {
+  const out = []; let after = "";
+  for (let i = 0; i < 20; i++) {
+    const page = await smGet(`${path}${path.includes("?") ? "&" : "?"}limit=100${after ? "&starting_after=" + after : ""}`, key);
+    out.push(...(page.data || []));
+    if (!page.has_more || !(page.data || []).length) break;
+    after = page.data[page.data.length - 1].id;
+  }
+  return out;
+}
+// { ok, source: "simplemdm" | "pasted", asOf, devices: [...] }
+export async function fetchIpads({ fresh = false } = {}) {
+  const key = (process.env.SIMPLEMDM_API_KEY || "").trim();
+  if (!key) return { ok: true, source: "pasted", asOf: "2026-12-04T17:41:00.000Z", note: "From the list pasted on Dec 4. Live once SIMPLEMDM_API_KEY is set.", devices: IPADS_PASTED };
+  if (ipadCache.data && Date.now() - ipadCache.at < (fresh ? 15000 : 90000)) return ipadCache.data;
+  const devs = await smAll("/devices", key);
+  const groups = {};
+  try { (await smAll("/device_groups", key)).forEach((g) => { groups[g.id] = (g.attributes || {}).name || ""; }); } catch (e) {}
+  const devices = devs.map((d) => {
+    const a = d.attributes || {}, g = ((d.relationships || {}).device_group || {}).data;
+    return {
+      id: d.id, name: a.name || "", deviceName: a.device_name || "", model: a.model_name || "", os: a.os_version || "",
+      phone: a.phone_number || "", battery: a.battery_level || "", capacity: a.device_capacity ?? null, free: a.available_device_capacity ?? null,
+      lastSeen: a.last_seen_at || "", status: a.status || "", serial: a.serial_number || "", enrolledAt: a.enrolled_at || "",
+      group: g ? groups[g.id] || "" : "", carrier: a.current_carrier_network || a.subscriber_carrier_network || "",
+    };
+  });
+  ipadCache = { at: Date.now(), data: { ok: true, source: "simplemdm", asOf: new Date().toISOString(), devices } };
+  return ipadCache.data;
+}

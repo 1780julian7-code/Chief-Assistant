@@ -7543,10 +7543,10 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
   const maj=v=>parseInt(String(v||"0"),10)||0;
   const pct=b=>{ const n=parseInt(String(b||""),10); return isNaN(n)?null:n; };
   const digits=p=>String(p||"").replace(/\D/g,"");
-  function list(){ return (D&&D.devices)||PASTED; }
+  function list(){ return (D&&D.source!=="pasted"&&D.devices)||PASTED; }
   function paint(){
     let box=sec.querySelector(".dv-body"); if(!box){ sec.insertAdjacentHTML("beforeend",`<div class="dv-body"></div>`); box=sec.querySelector(".dv-body"); }
-    const all=list(), live=!!(D&&Array.isArray(D.devices)), newest=Math.max(...all.map(d=>maj(d.os)));
+    const all=list(), live=!!(D&&Array.isArray(D.devices)&&D.source!=="pasted"), newest=Math.max(...all.map(d=>maj(d.os)));
     const seenH=d=>age(d.lastSeen), stale=d=>live&&seenH(d)!=null&&seenH(d)>24, recent=d=>live&&seenH(d)!=null&&seenH(d)<=1;
     const low=d=>{ const b=pct(d.battery); return b!=null&&b<20; }, behind=d=>maj(d.os)<newest;
     const dupNum={}; all.forEach(d=>{ const k=digits(d.phone); if(k) (dupNum[k]=dupNum[k]||[]).push(d.name); });
@@ -7569,7 +7569,7 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
       <div class="dv-grid">${shown.map(card).join("")||`<div style="color:#8c8580">No iPads match.</div>`}</div>`;
   }
   async function load(fresh){ if(typeof PASS==="undefined"||!PASS){ setTimeout(()=>load(true),3000); return; }
-    busy=true; try{ D=await api("/api/devices"+(fresh?"?fresh=1":"")); err=""; code=""; }catch(e){ const m=String((e&&e.message)||e); err=m; code=/not_configured|SIMPLEMDM_API_KEY/.test(m)?"setup":"error"; } busy=false;
+    busy=true; try{ D=await api("/api/devices"+(fresh?"?fresh=1":"")); err=""; code=D&&D.source==="pasted"?"setup":""; }catch(e){ const m=String((e&&e.message)||e); err=m; code=/not_configured|SIMPLEMDM_API_KEY/.test(m)?"setup":"error"; } busy=false;
     if(sec.classList.contains("on")) { const a=document.activeElement, typing=a&&a.id==="dvQ"; if(!typing) paint(); } }
   sec.addEventListener("click",e=>{ const f=e.target.closest("[data-dvf]"); if(f){ flt=f.dataset.dvf; paint(); return; } if(e.target.closest("#dvRefresh")){ busy=true; paint(); load(true); } });
   sec.addEventListener("input",e=>{ if(e.target.id==="dvQ"){ q=e.target.value.trim().toLowerCase(); const pos=e.target.selectionStart; paint(); const i=document.getElementById("dvQ"); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(x){} } } });
