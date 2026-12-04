@@ -666,7 +666,6 @@ body.bubble-mode .bubble .dot{top:calc(var(--bs,150px)*.07);right:calc(var(--bs,
 .jt-free{position:absolute;left:12px;top:36px;font-size:12px;color:#6f93a1}
 .jt-blk{position:absolute;top:8px;bottom:8px;background:linear-gradient(160deg,rgba(30,29,32,.96),rgba(16,16,18,.96));border:1px solid rgba(255,59,47,.3);border-left:4px solid var(--k);border-radius:8px;padding:7px 9px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;gap:3px}
 .jt-blk:hover{border-color:#ff3b2f;box-shadow:0 0 16px rgba(255,59,47,.2)}
-.jt-blk.s3{opacity:.6}
 .jt-blk b{font-size:13px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .jt-blk small{font-size:11.5px;color:#a8a29e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .jt-ob{position:absolute;top:6px;right:8px;font:800 10px ui-monospace,Menlo,monospace;color:#ff3b2f}
@@ -676,7 +675,7 @@ body.bubble-mode .bubble .dot{top:calc(var(--bs,150px)*.07);right:calc(var(--bs,
 .cj-job:not(.empty){padding-right:42px}.cj-job.done{opacity:.62}.cj-job.done>b{text-decoration:line-through;text-decoration-color:#3DDC84}
 .jt-ck{width:22px;height:22px;border-radius:50%;border:2px solid rgba(255,59,47,.45);background:transparent;color:transparent;font:800 12px/1 Inter,system-ui,sans-serif;cursor:pointer;padding:0;display:inline-grid;place-items:center;vertical-align:middle;margin-left:6px;flex:0 0 auto}
 .jt-ck:hover{border-color:#3DDC84;color:rgba(61,220,132,.6)}.jt-ck.on{background:#3DDC84;border-color:#3DDC84;color:#02130a}
-.jt-blk.s6{opacity:.62}.jt-blk.s6>b{text-decoration:line-through;text-decoration-color:#3DDC84}
+.jt-blk.s7{opacity:.62}.jt-blk.s7>b{text-decoration:line-through;text-decoration-color:#3DDC84}
 .lv{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:1px 8px;font:700 10.5px Inter,system-ui,sans-serif;white-space:nowrap;letter-spacing:.02em}
 .lv.ok{background:rgba(61,220,132,.16);color:#3DDC84}.lv.late{background:rgba(239,68,68,.2);color:#ff6b6b}.lv.wait{background:rgba(242,178,76,.18);color:#F2B24C}
 .cj-time{flex-wrap:wrap}.jt-lab em .lv{margin-left:6px}
@@ -690,7 +689,7 @@ body.bubble-mode .bubble .dot{top:calc(var(--bs,150px)*.07);right:calc(var(--bs,
 .eta-prev{font-size:13px;color:#d6d0cc;margin:-4px 0 10px}.eta-prev b{color:#c4b5fd}
 .jt-leave{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:13px;color:#d6d0cc}.jt-leave b{color:#fff}.jt-leave .lvx{display:flex;flex-wrap:wrap;gap:6px}
 .jt-st{border:0;border-radius:999px;padding:2px 9px;font:700 11px Inter,system-ui,sans-serif;background:color-mix(in srgb,var(--k) 22%,transparent);color:var(--k);cursor:pointer;white-space:nowrap}
-.jt-fig{grid-template-columns:repeat(7,minmax(0,1fr))}
+.jt-fig{grid-template-columns:repeat(8,minmax(0,1fr))}
 .jt-defs{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;font-size:13px;color:#efe6e3}
 .jt-defs>span{font:700 11px ui-monospace,Menlo,monospace;letter-spacing:.1em;text-transform:uppercase;color:#ff3b2f}
 .jt-defs label{display:flex;align-items:center;gap:6px}
@@ -6386,13 +6385,14 @@ ${text.slice(0,40000)}`;
 
   /* ================= SMARTMOVING BOARD READER (same reader as Firehouse Scheduler) ================= */
   // reads the text of SmartMoving Dispatch → Schedule (what the Firehouse extension sends, or Ctrl+A / Ctrl+C)
-  // SmartMoving's live job status, e.g. "En Route @ 6:44 AM", "Arrived @ 7:05 AM", "Loading @ 7:10 AM", "Unloading @ 11:20 AM", "Completed @ 1:05 PM"
-  const SMST=/^(job\s+)?(en ?route|arrived|arriving|started|starting|loading|loaded|unloading|unloaded|driving|in transit|on (the )?way|completed?|finished|done|on ?site|at (origin|destination)|picking up|delivering)\b/i;
-  const STAGES=["Scheduled","En route","Arrived","Loading","In transit","Unloading","Done"];
-  const SK=["#f3544f","#F2B24C","#e10600","#a78bfa","#f472b6","#3DDC84","#8A96A3"];
+  // SmartMoving's live job status, e.g. "En Route @ 6:44 AM", "Arrived @ 7:05 AM", "Packing @ 7:08 AM", "Loading @ 7:10 AM", "Unloading @ 11:20 AM", "Completed @ 1:05 PM"
+  const SMST=/^(job\s+)?(en ?route|arrived|arriving|packing|packed|started|starting|loading|loaded|unloading|unloaded|driving|in transit|on (the )?way|completed?|finished|done|on ?site|at (origin|destination)|picking up|delivering)\b/i;
+  const STAGES=["Scheduled","En route","Arrived","Packing","Loading","In transit","Unloading","Done"];
+  const SK=["#f3544f","#F2B24C","#e10600","#14b8a6","#a78bfa","#f472b6","#3DDC84","#8A96A3"];
   function smStage(raw){ const t=String(raw||"").trim(); if(!t) return "";
     if(/^(job\s+)?(complete|completed|done)\b|^finished(?!\s*load)/i.test(t)) return "Done";
     if(/unload|delivering/i.test(t)) return "Unloading";
+    if(/^(job\s+)?pack(ing|ed)?\b/i.test(t)) return "Packing";
     if(/driv|transit|en ?route.*(dest|drop)|finished\s*load|^loaded\b|on (the )?way to (dest|drop)/i.test(t)) return "In transit";
     if(/load|^start|picking up/i.test(t)) return "Loading";
     if(/arriv|on ?site|at (origin|destination)/i.test(t)) return "Arrived";
@@ -7217,7 +7217,7 @@ html body.pro header.fhhero{min-height:0!important}
   body.fx header.fhhero .fx-sweep{position:absolute;top:0;bottom:0;width:30%;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(255,59,47,.09),transparent);animation:fxSweep 7s ease-in-out infinite;z-index:1}
   /* live statuses shimmer so moving crews stand out */
   body.fx .cj-stp,body.fx .jt-st{background-image:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.16) 50%,transparent 65%);background-size:220% 100%;background-repeat:no-repeat;animation:fxShine 3.2s linear infinite}
-  body.fx .cj-job.done .cj-stp,body.fx .jt-blk.s6 .jt-st{animation:none;background-image:none}
+  body.fx .cj-job.done .cj-stp,body.fx .jt-blk.s7 .jt-st{animation:none;background-image:none}
   body.fx .smsx.late,body.fx .lv.late{animation:fxPulse 1.8s ease-out infinite;box-shadow:0 0 0 0 rgba(239,68,68,.5)}
   body.fx .live-dot,body.fx .hero-eye .live i,body.fx [class*="live"]>i{animation:fxPulse 1.6s ease-out infinite}
   body.fx .fx-new{animation:fxNew 1.6s ease-out}
