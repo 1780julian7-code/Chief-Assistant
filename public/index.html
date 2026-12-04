@@ -7403,5 +7403,18 @@ html body:not(#_fh) #bubbles .bubble .bn{color:var(--fh-gold)!important;text-sha
 html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
 @media (max-width:600px){html body:not(#_fh) #proHello{font-size:38px!important}}
 </style>
+<script id="autoUpdate">
+/* ===== AUTO-UPDATE: when a new CHIEF version is published, save and reload (only while you're not typing) ===== */
+(()=>{ if(location.protocol!=="https:") return; let mine=null, pending=false;
+  const sig=t=>{ let h=0; for(let i=0;i<t.length;i+=7) h=(h*31+t.charCodeAt(i))|0; return t.length+":"+h; };
+  async function check(){ try{ const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}); if(!r.ok) return; const g=sig(await r.text());
+      if(mine===null){ mine=g; return; } if(g!==mine) pending=true; }catch(e){}
+    if(pending) tryReload(); }
+  function tryReload(){ const a=document.activeElement; if(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return; if(document.querySelector("#modalBg.on")) return;
+    try{ toast("CHIEF updated, reloading…"); }catch(e){} try{ save(); }catch(e){} setTimeout(()=>location.reload(),1500); }
+  setTimeout(check,4000); setInterval(check,3*60000); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) check(); });
+  setInterval(()=>{ if(pending) tryReload(); },20000);
+})();
+</script>
 </body>
 </html>
