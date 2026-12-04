@@ -7416,5 +7416,57 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
   setInterval(()=>{ if(pending) tryReload(); },20000);
 })();
 </script>
+<script id="dispatchBrief">
+/* ===== DISPATCH BRIEFING (Dec 4): a real briefing from CHIEF's own data — jobs, crews, leave times, texts, inspections —
+   used whenever the AI isn't connected (the Netlify copy has no AI key). ===== */
+(()=>{ if(typeof localBriefing!=="function") return; const basic=localBriefing;
+  const k=()=>todayKey(), tmr=()=>{ const d=new Date(); d.setDate(d.getDate()+1); return toLocalISO(d).slice(0,10); };
+  const nowM=()=>{ const d=new Date(); return d.getHours()*60+d.getMinutes(); };
+  const hm=m=>{ const h=Math.floor(m/60), mm=m%60; return ((h%12)||12)+(mm?":"+String(mm).padStart(2,"0"):"")+(h>=12?" PM":" AM"); };
+  const first=n=>String(n||"").trim().split(/\s+/)[0]||"";
+  const list=a=>a.length<=1?a.join(""):a.slice(0,-1).join(", ")+" and "+a[a.length-1];
+  const crewKey=j=>(String(j.truck||"").match(/(TRL|TRK)\s*\d+/i)||[j.lead||j.id])[0].toUpperCase().replace(/\s+/," ");
+  localBriefing=function(){
+    const S=state.settings||{}, who=S.address||"Sir", out=[];
+    const h=new Date().getHours(); out.push(`${h<12?"Good morning":h<17?"Good afternoon":"Good evening"}, ${who}. Here's dispatch.`);
+    const jobs=(state.jobs||[]).filter(j=>j.date===k() && (j.customer||j.smNum) && !j.gone);
+    if(!jobs.length){ out.push("No SmartMoving jobs in CHIEF for today yet. Open SmartMoving so the extension can read the board."); }
+    else {
+      const st=j=>j.stage||"Scheduled", by={}; jobs.forEach(j=>{ (by[st(j)]=by[st(j)]||[]).push(j); });
+      const done=(by.Done||[]).length, crews=new Set(jobs.map(crewKey)).size;
+      out.push(`${jobs.length} job${jobs.length>1?"s":""} on ${crews} crew${crews>1?"s":""} today, ${done} done.`);
+      const live=["En route","Arrived","Packing","Loading","In transit","Unloading"].filter(s=>(by[s]||[]).length).map(s=>`${by[s].length} ${s.toLowerCase()}`);
+      if(live.length) out.push(`Right now: ${list(live)}.`);
+      // crews past their leave-the-warehouse time and still not on the road
+      const late=[]; const seen=new Set();
+      jobs.forEach(j=>{ const key=crewKey(j); if(seen.has(key)) return; const fam=jobs.filter(x=>crewKey(x)===key); seen.add(key);
+        const moving=fam.some(x=>st(x)!=="Scheduled"); if(moving) return;
+        const ct=fam.map(x=>x.crewTime||"").find(Boolean)||""; const llc=/^start/i.test(ct);
+        const m=ct.match(/(\d{1,2}):(\d{2})\s*([AP])M/i); let leave=llc?450:390;
+        if(m){ leave=((+m[1]%12)+(/p/i.test(m[3])?12:0))*60+(+m[2])+30; }
+        if(nowM()>leave) late.push(`${key}${j.lead?" "+first(j.lead):""}`); });
+      if(late.length) out.push(`Not on the road yet and past leave time: ${list(late.slice(0,5))}${late.length>5?" and "+(late.length-5)+" more":""}.`);
+      // on-the-way text sent but the ETA has passed with no arrival
+      const eta=jobs.filter(j=>j.arrSms&&j.arrSms.eta&&!j.hereSms&&["En route","Scheduled"].includes(st(j))).filter(j=>{ const m=String(j.arrSms.eta).match(/(\d{1,2}):(\d{2})\s*([AP])M/i); return m && nowM()>((+m[1]%12)+(/p/i.test(m[3])?12:0))*60+(+m[2]); });
+      if(eta.length) out.push(`ETA passed with no arrival: ${list(eta.map(j=>j.customer||"#"+j.smNum))}.`);
+      const noCrew=jobs.filter(j=>!j.lead && !(j.movers||[]).length);
+      if(noCrew.length) out.push(`${noCrew.length} job${noCrew.length>1?"s have":" has"} no crew: ${list(noCrew.slice(0,4).map(j=>j.customer||"#"+j.smNum))}.`);
+    }
+    // Fleet App: inspections and units out of service
+    try{ const f=window.chiefFleet&&window.chiefFleet(); const F=f&&f.F; if(F){ const oos=(F.units||[]).filter(u=>u.outOfService).map(u=>u.id), need=(F.crews||[]).filter(c=>!c.done);
+      if(oos.length) out.push(`Out of service: ${list(oos)}.`);
+      if((F.crews||[]).length) out.push(need.length?`${need.length} crew${need.length>1?"s":""} still need inspection.`:"All crews are inspected."); } }catch(e){}
+    // tomorrow
+    const tj=(state.jobs||[]).filter(j=>j.date===tmr() && (j.customer||j.smNum)); if(tj.length){ const nc=tj.filter(j=>!j.lead && !(j.movers||[]).length).length; out.push(`Tomorrow: ${tj.length} job${tj.length>1?"s":""}${nc?`, ${nc} without a crew yet`:""}.`); }
+    // your own list: duties, calls, emails (the old briefing, kept short)
+    const openD=(state.duties||[]).filter(d=>d.lastDone!==k()).length, now=new Date();
+    const calls=(state.reminders||[]).filter(r=>{ const d=parseLocal(r.due); return !r.done && d && (d.toDateString()===now.toDateString()||d<now); }).length;
+    const em=(state.emails||[]).filter(e=>e.status!=="sent").length;
+    const mine=[openD?`${openD} dut${openD>1?"ies":"y"} open`:"",calls?`${calls} call${calls>1?"s":""} to make`:"",em?`${em} email${em>1?"s":""} to send`:""].filter(Boolean);
+    if(mine.length) out.push(`On your list: ${list(mine)}.`);
+    return out.join(" ");
+  };
+})();
+</script>
 </body>
 </html>
