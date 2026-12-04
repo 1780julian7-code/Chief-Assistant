@@ -6551,7 +6551,12 @@ ${text.slice(0,40000)}`;
         const snap=()=>[[j.truck,j.truck2].filter(Boolean).join(" & "),j.lead||"",j.lead2||"",(j.movers||[]).join(", ")];
         const was=snap(), wasTruck=sig(j);
         if(smSig){ j.trucks=n.trucks||j.trucks; j.truck=n.truck; j.truck2=n.truck2||""; }
-        if(smCrew){ j.lead=n.lead||""; j.lead2=n.lead2||""; j.movers=cleanMovers(j.lead,j.lead2,[...new Set([...m1,...m2])]); }
+        if(smCrew){ const truckSame=!wasTruck||!smSig||smSig===wasTruck, fromPage=j.crewPageAt&&Date.now()-j.crewPageAt<45*60000&&truckSame;
+          j.lead=n.lead||j.lead||""; j.lead2=n.truck2?(n.lead2||j.lead2||""):(n.lead2||"");
+          // the board shows a truck's lead but not always its movers: keep the movers CHIEF has unless the board lists some
+          // (the Crew Confirmation page, read every few minutes, has everyone by full name and wins over the board's short names)
+          if((m1.length||m2.length) && !fromPage) j.movers=cleanMovers(j.lead,j.lead2,[...new Set([...m1,...m2])]);
+          else if(!truckSame && !(m1.length||m2.length)) j.movers=[]; }
         const now=snap();
         if(was.join("|")!==now.join("|") && (was[0]||was[1]||was[3])){
           if(smSig && wasTruck && smSig!==wasTruck){
@@ -6634,13 +6639,30 @@ ${text.slice(0,40000)}`;
     if(n){ save(); paint(); try{ toast(said.length?"📱 On-the-way text sent: "+said.join(" · "):"📍 Arrived text sent to a customer"); }catch(e){}
       try{ if(said.length) say(said.length===1?"On the way text sent to "+said[0]+".":said.length+" on the way texts sent to customers."); }catch(e){} }
     return n; }
+  // SmartMoving → Dispatch → Crew Confirmation for a day: one row per person with the truck they're on ("TRL 03 Jorge - 1").
+  // Each job that day gets everyone on its truck (minus the lead) as its crew members.
+  function takeCrewDay(date,rows){ if(!date||!Array.isArray(rows)||!rows.length) return 0;
+    const byTruck={}; rows.forEach(r=>{ const nm=String(r.name||"").replace(/^[\s*•·-]+/,"").replace(/\s*\((driver|helper|lead)\)\s*/ig," ").replace(/\s+/g," ").trim();
+      if(!nm || /^\d+\s*-|hauling\b|^name$/i.test(nm)) return; truckCodes(r.truck||"").forEach(c=>{ (byTruck[c]=byTruck[c]||[]); if(!byTruck[c].includes(nm)) byTruck[c].push(nm); }); });
+    const isLead=(nm,lead)=>{ const f=first(lead).toLowerCase(); if(!f) return false; return nm.toLowerCase().split(/\s+/).includes(f); };
+    let n=0;
+    jobs().filter(j=>j.date===date && (j.customer||j.smNum) && !j.gone).forEach(j=>{
+      const c1=truckCodes(j.truck||"")[0], c2=truckCodes(j.truck2||"")[0];
+      const ppl=[...(byTruck[c1]||[]).filter(x=>!isLead(x,j.lead)&&!isLead(x,j.lead2)), ...(c2?(byTruck[c2]||[]).filter(x=>!isLead(x,j.lead)&&!isLead(x,j.lead2)):[])];
+      if(!ppl.length) return; const list=[...new Set(ppl)];
+      j.crewPageAt=Date.now();
+      if((j.movers||[]).join("|")===list.join("|")) return;
+      j.movers=list; j.edited=Date.now(); n++;
+      (j.log=j.log||[]).push({t:Date.now(),m:"Crew from SmartMoving: "+[[j.lead,j.lead2].filter(Boolean).join(" & "),list.join(", ")].filter(Boolean).join(" · ")}); });
+    if(n){ save(); try{ paint(); }catch(e){} }
+    return n; }
   function takeCrewNames(names){ if(!Array.isArray(names)||!names.length) return; const st=state.settings||(state.settings={});
     const had=new Set((st.smPeople||[]).map(pnorm)); const fresh=names.map(pnorm).filter(p=>p&&!had.has(p)); if(!fresh.length) return;
     st.smPeople=[...had,...fresh].slice(-300); const n=mergePeople(fresh); save(); paint(); if(n) say(n+" crew name"+(n>1?"s":"")+" updated from SmartMoving"); }
   window.chiefExt=()=>extSeen; let extSeen=null; // this browser's Firehouse extension (null until it answers)
   window.addEventListener("message",e=>{ const d=e.data; if(d && d.source==="firehouse-ext" && d.type==="ext-hello" && (e.origin==="https://claude.ai"||e.origin===location.origin)){ { const vn=v=>String(v||"0").split(".").map(x=>+x||0).reduce((a,b)=>a*1000+b,0); if(!extSeen || vn(d.version)>=vn(extSeen.v)) extSeen={v:d.version,t:Date.now()}; else extSeen.t=Date.now(); } liveLine(); return; }
     if(d && d.source==="firehouse-ext" && (d.type==="sm-addr"||d.type==="sm-crew"||d.type==="sm-sms") && (e.origin==="https://claude.ai"||e.origin===location.origin)){
-      if(d.type==="sm-addr") takeAddr(d.jobs); else if(d.type==="sm-sms") takeSms(d.jobs); else takeCrewNames(d.names); return; }
+      if(d.type==="sm-addr") takeAddr(d.jobs); else if(d.type==="sm-sms") takeSms(d.jobs); else { if(d.date && d.rows) takeCrewDay(d.date,d.rows); takeCrewNames(d.names); } return; }
     if(!d || d.source!=="firehouse-ext" || d.type!=="sm-board") return;
     if(!(e.origin==="https://claude.ai" || e.origin===location.origin)) return; takeBoard(String(d.text||""),d.t,false,String(d.url||"")); });
   const hello=()=>{ const m={source:"firehouse-app",type:"ready"}; try{ if(window.top && window.top!==window) window.top.postMessage(m,"*"); }catch(x){} try{ if(window.parent && window.parent!==window) window.parent.postMessage(m,"*"); }catch(x){} try{ window.postMessage(m,location.origin==="null"?"*":location.origin); }catch(x){} };
@@ -6654,10 +6676,10 @@ ${text.slice(0,40000)}`;
     let txt, cls="";
     if(!L.on){ txt="Live sync off"; }
     else if(ago!=null && ago<=120){ txt=`Live · checked ${when(L.checked)} · updates every 30 seconds`+(L.last&&L.date===k?` · ${L.n} jobs`:"")+(extSeen?"":" · from your computer")
-      +(L.monAt && Date.now()-L.monAt<180000?" · job status on":" · ⚠ job status not coming in: update the Firehouse extension to 1.17")+(extSeen?` · extension ${extSeen.v}`:""); cls=(L.monAt && Date.now()-L.monAt<180000)?"ok":"wait"; }
+      +(L.monAt && Date.now()-L.monAt<180000?" · job status on":" · ⚠ job status not coming in: update the Firehouse extension to 1.18")+(extSeen?` · extension ${extSeen.v}`:""); cls=(L.monAt && Date.now()-L.monAt<180000)?"ok":"wait"; }
     else if(extSeen){ txt=`Extension ${extSeen.v} connected · now open SmartMoving Dispatch → Schedule in another Chrome tab`+(ago!=null?` (last board ${when(L.checked)})`:""); cls="wait"; }
     else if(Date.now()-BOOT<6000){ txt="Looking for the Firehouse extension…"; cls="wait"; }
-    else { txt=ago!=null?`No word from SmartMoving since ${when(L.checked)} · on your computer, keep CHIEF and SmartMoving open in Chrome`:"Not connected · the Firehouse extension isn't in this browser. Install extension 1.17 in Chrome on your computer, then open CHIEF there (iPad can't run extensions, but it shows the same live updates once the computer is connected)."; cls="off"; }
+    else { txt=ago!=null?`No word from SmartMoving since ${when(L.checked)} · on your computer, keep CHIEF and SmartMoving open in Chrome`:"Not connected · the Firehouse extension isn't in this browser. Install extension 1.18 in Chrome on your computer, then open CHIEF there (iPad can't run extensions, but it shows the same live updates once the computer is connected)."; cls="off"; }
     el.textContent=txt; const bar=el.parentElement; if(bar){ bar.classList.toggle("stale",cls==="wait"); bar.classList.toggle("off",cls==="off"); bar.classList.toggle("ok",cls==="ok"||bar.classList.contains("ok")&&cls!=="off"); } }
   setTimeout(liveLine,6500);
   // pasting the board into the normal import box also uses this reader
