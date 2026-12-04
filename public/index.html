@@ -1668,6 +1668,7 @@ async function importSM(d){
 }
 
 function openSettings(){
+  if(window.proRoute && document.getElementById("pg-settings")){ window.proRoute("settings"); return; }
   const s=state.settings;
   openModal("SETTINGS",[
     {name:"address",label:"CHIEF calls you",value:s.address},
@@ -4090,7 +4091,8 @@ body.pro .mnav button.on,body.pro .mnav button.on span{color:#ff6b70!important}
     {id:"documents", title:"Documents", sub:"Files and links (estimates, contracts, claims forms, photos), kept with each job."},
     {id:"tips", title:"Moving Tips", sub:"Advice from top moving companies to share with customers and crews."},
     {id:"motivation", title:"Daily Motivation", sub:"A quote, a verse, a safety tip and a customer-service tip for the crew, new every day."},
-    {id:"music", title:"Music", sub:"Spotify: what's playing, search and moods.", panel:"p-music"}
+    {id:"music", title:"Music", sub:"Spotify: what's playing, search and moods.", panel:"p-music"},
+    {id:"settings", title:"Settings", sub:"How CHIEF talks to you, what it's connected to, and your account."}
   ].filter(p=>!p.panel || $(p.panel));
   const byPanel={}; PAGES.forEach(p=>{ if(p.panel) byPanel[p.panel]=p.id; });
   const pages=document.createElement("div"); pages.id="proPages"; main.after(pages);
@@ -6620,7 +6622,7 @@ ${text.slice(0,40000)}`;
   function takeCrewNames(names){ if(!Array.isArray(names)||!names.length) return; const st=state.settings||(state.settings={});
     const had=new Set((st.smPeople||[]).map(pnorm)); const fresh=names.map(pnorm).filter(p=>p&&!had.has(p)); if(!fresh.length) return;
     st.smPeople=[...had,...fresh].slice(-300); const n=mergePeople(fresh); save(); paint(); if(n) say(n+" crew name"+(n>1?"s":"")+" updated from SmartMoving"); }
-  let extSeen=null; // this browser's Firehouse extension (null until it answers)
+  window.chiefExt=()=>extSeen; let extSeen=null; // this browser's Firehouse extension (null until it answers)
   window.addEventListener("message",e=>{ const d=e.data; if(d && d.source==="firehouse-ext" && d.type==="ext-hello" && (e.origin==="https://claude.ai"||e.origin===location.origin)){ { const vn=v=>String(v||"0").split(".").map(x=>+x||0).reduce((a,b)=>a*1000+b,0); if(!extSeen || vn(d.version)>=vn(extSeen.v)) extSeen={v:d.version,t:Date.now()}; else extSeen.t=Date.now(); } liveLine(); return; }
     if(d && d.source==="firehouse-ext" && (d.type==="sm-addr"||d.type==="sm-crew"||d.type==="sm-sms") && (e.origin==="https://claude.ai"||e.origin===location.origin)){
       if(d.type==="sm-addr") takeAddr(d.jobs); else if(d.type==="sm-sms") takeSms(d.jobs); else takeCrewNames(d.names); return; }
@@ -7188,7 +7190,7 @@ html body.pro header.fhhero{min-height:0!important}
   // phone menu button
   const mn=document.getElementById("mnav"); if(mn && !mn.querySelector('[data-pgo="inspect"]')){ const tr=mn.querySelector('[data-pgo="jobtrack"]'); const h=`<button data-pgo="inspect"><span>🛡</span>INSPECT</button>`; tr?tr.insertAdjacentHTML("afterend",h):mn.insertAdjacentHTML("beforeend",h); }
   setTimeout(()=>{ page(); load(); },1500); setInterval(()=>load(),3*60000);
-  window.chiefFleetReload=()=>load(true);
+  window.chiefFleetReload=()=>load(true); window.chiefFleet=()=>({F,err,code});
 })();
 </script>
 <style id="fxCss">
@@ -7240,7 +7242,7 @@ body.pro:not(.pg-inner) header.fhhero .pro-greet p{margin-top:4px}
   window.chiefEffects=v=>{ on=v!==false; body.classList.toggle("fx",on); try{ localStorage.setItem("chief-fx",on?"on":"off"); }catch(e){} };
   // on/off switch at the bottom of the side menu
   const foot=[...document.querySelectorAll("aside *, nav *")].find(e=>e.children.length<=1 && /All systems online/i.test(e.textContent||""));
-  if(foot && !document.getElementById("fxTog")){ foot.insertAdjacentHTML("afterend",'<button type="button" id="fxTog" style="margin:6px 0 0 12px;background:none;border:1px solid rgba(94,242,255,.25);color:#7fe9ff;border-radius:999px;padding:3px 10px;font:600 11px Inter,system-ui,sans-serif;cursor:pointer"></button>');
+  if(false && foot && !document.getElementById("fxTog")){ foot.insertAdjacentHTML("afterend",'<button type="button" id="fxTog" style="margin:6px 0 0 12px;background:none;border:1px solid rgba(94,242,255,.25);color:#7fe9ff;border-radius:999px;padding:3px 10px;font:600 11px Inter,system-ui,sans-serif;cursor:pointer"></button>');
     const t=document.getElementById("fxTog"), lab=()=>t.textContent="✨ Effects: "+(on?"On":"Off"); lab(); t.onclick=()=>{ window.chiefEffects(!on); lab(); }; }
   // header light sweep
   const hh=document.querySelector("header.fhhero"); if(hh && !hh.querySelector(".fx-sweep")) hh.insertAdjacentHTML("afterbegin",'<i class="fx-sweep"></i>');
@@ -7260,6 +7262,108 @@ body.pro:not(.pg-inner) header.fhhero .pro-greet p{margin-top:4px}
     if(b.matches(".cj-chk:not(.on),.jt-ck:not(.on)")){ const k=document.createElement("i"); k.className="fx-burst"; k.style.left=e.clientX+"px"; k.style.top=e.clientY+"px"; document.body.appendChild(k); setTimeout(()=>k.remove(),600); } },true);
   // a job whose status just changed glows once
   const prev={}; setInterval(()=>{ if(!on) return; document.querySelectorAll(".cj-job[data-job]").forEach(c=>{ const id=c.dataset.job, st=(c.querySelector(".cj-stp")||{}).textContent||""; if(prev[id]!==undefined && prev[id]!==st){ c.classList.remove("fx-new"); void c.offsetWidth; c.classList.add("fx-new"); } prev[id]=st; }); },2000);
+})();
+</script>
+<style id="setCss">
+/* ===== SETTINGS page (Dec 4): grouped cards, switches that save right away, connection status ===== */
+#proSide .ps-item[data-pg="settings"]{display:none}
+#pg-settings .st-wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+@media (max-width:900px){#pg-settings .st-wrap{grid-template-columns:1fr}}
+#pg-settings .st-col{display:flex;flex-direction:column;gap:14px;min-width:0}
+#pg-settings .st-card{border-radius:14px;background:rgba(7,28,43,.88);border:1px solid rgba(94,242,255,.16);padding:16px 18px}
+#pg-settings .st-card h3{margin:0 0 2px;font:800 12px Inter,system-ui,sans-serif!important;letter-spacing:.14em!important;text-transform:uppercase;color:#5EF2FF!important;display:flex;align-items:center;gap:8px}
+#pg-settings .st-card>p{margin:0 0 12px;font-size:12.5px;color:#8a97a3}
+#pg-settings .st-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 0;border-top:1px solid rgba(94,242,255,.07)}
+#pg-settings .st-row:first-of-type{border-top:0}
+#pg-settings .st-row.col{flex-direction:column;align-items:stretch;gap:6px}
+#pg-settings .st-lab b{display:block;font:700 13.5px Inter,system-ui,sans-serif;color:#e3edf4}
+#pg-settings .st-lab small{display:block;font-size:12px;color:#7f8a96;margin-top:2px;line-height:1.4}
+#pg-settings input[type=text],#pg-settings input[type=url],#pg-settings select,#pg-settings textarea{width:100%;box-sizing:border-box;background:rgba(0,0,0,.28);border:1px solid rgba(94,242,255,.2);border-radius:10px;color:#e8f6ff;font:500 14px Inter,system-ui,sans-serif;padding:9px 12px;outline:none}
+#pg-settings textarea{min-height:110px;resize:vertical;line-height:1.5}
+#pg-settings input:focus,#pg-settings select:focus,#pg-settings textarea:focus{border-color:#5EF2FF;box-shadow:0 0 0 3px rgba(94,242,255,.15)}
+#pg-settings .st-row select{max-width:240px}
+#pg-settings .st-sw{position:relative;width:46px;height:26px;flex:none;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.14);cursor:pointer;transition:background .2s}
+#pg-settings .st-sw:after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#cfd8df;transition:transform .2s,background .2s}
+#pg-settings .st-sw[aria-checked=true]{background:#1fb5c4;border-color:#5EF2FF}
+#pg-settings .st-sw[aria-checked=true]:after{transform:translateX(20px);background:#fff}
+#pg-settings .st-stat{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-top:1px solid rgba(94,242,255,.07)}
+#pg-settings .st-stat:first-of-type{border-top:0}
+#pg-settings .st-dot{width:10px;height:10px;border-radius:50%;margin-top:5px;flex:none;background:#7f8a96}
+#pg-settings .st-dot.ok{background:#3ddc84;box-shadow:0 0 8px rgba(61,220,132,.6)} #pg-settings .st-dot.warn{background:#F2B24C} #pg-settings .st-dot.bad{background:#ef4444}
+#pg-settings .st-stat .st-lab{flex:1}
+#pg-settings .st-btns{display:flex;flex-wrap:wrap;gap:8px}
+#pg-settings .st-btn{border-radius:10px;padding:9px 14px;font:700 13px Inter,system-ui,sans-serif;cursor:pointer;border:1px solid rgba(94,242,255,.3);background:rgba(94,242,255,.08);color:#bff8ff;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+#pg-settings .st-btn:hover{background:rgba(94,242,255,.16)}
+#pg-settings .st-btn.red{border-color:rgba(239,68,68,.5);background:rgba(239,68,68,.1);color:#ff8a8a}
+#pg-settings .st-saved{font:700 12px Inter,system-ui,sans-serif;color:#6ee7a8;opacity:0;transition:opacity .3s}
+#pg-settings .st-saved.on{opacity:1}
+#pg-settings .st-tip{font-size:12px;color:#7f8a96;margin-top:6px}
+</style>
+<script>
+/* ===== SETTINGS page — replaces the old Settings pop-up ===== */
+(()=>{ const sec=document.getElementById("pg-settings"); if(!sec || typeof state==="undefined") return;
+  const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const S=()=>state.settings||(state.settings={});
+  const fxOn=()=>{ try{ return localStorage.getItem("chief-fx")!=="off"; }catch(e){ return true; } };
+  const ago=t=>{ if(!t) return ""; const m=Math.round((Date.now()-t)/60000); return m<1?"just now":m<60?m+" min ago":Math.round(m/60)+" h ago"; };
+  const sw=(k,on)=>`<button type="button" class="st-sw" role="switch" aria-checked="${!!on}" data-sw="${k}"></button>`;
+  const row=(t,sub,ctl,col)=>`<div class="st-row${col?" col":""}"><div class="st-lab"><b>${t}</b>${sub?`<small>${sub}</small>`:""}</div>${ctl}</div>`;
+  const stat=(cls,t,sub)=>`<div class="st-stat"><i class="st-dot ${cls}"></i><div class="st-lab"><b>${t}</b><small>${sub}</small></div></div>`;
+  function status(){
+    const out=[], si=(typeof serverInfo!=="undefined"&&serverInfo)||{}, ext=typeof window.chiefExt==="function"?window.chiefExt():null, fl=typeof window.chiefFleet==="function"?window.chiefFleet():null;
+    out.push(typeof PASS!=="undefined"&&PASS?stat("ok","CHIEF server","Signed in on "+E(location.host)+". Your jobs and notes save here and sync to every device."):stat("bad","CHIEF server","Not signed in."));
+    out.push(ext&&Date.now()-ext.t<180000?stat("ok","SmartMoving extension","Version "+E(ext.v)+" · last heard "+ago(ext.t)+". Jobs, statuses and crew texts come in live."):ext?stat("warn","SmartMoving extension","Version "+E(ext.v)+" · last heard "+ago(ext.t)+". Open SmartMoving in Chrome to keep jobs updating."):stat("warn","SmartMoving extension","Not seen in this browser. Install it in Chrome and keep SmartMoving open."));
+    out.push(!fl||(!fl.F&&!fl.err)?stat("","Fleet App","Checking…"):fl.code==="setup"?stat("warn","Fleet App","Not connected. Peter's keys aren't set in Netlify."):fl.F?stat("ok","Fleet App","Connected to Peter's app · updated "+E(fl.F.asOf?new Date(fl.F.asOf).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):"")+"."):stat("bad","Fleet App","Can't reach it: "+E(fl.err)));
+    out.push(si.ai?stat("ok","AI assistant","On. Type or talk to CHIEF on the Overview page."):stat("warn","AI assistant","Off until ANTHROPIC_API_KEY is added in Netlify."));
+    out.push(si.push?stat("ok","Phone alerts","On. Reminders and fleet alerts reach your phone even when CHIEF is closed."):stat("","Phone alerts","Off. Ask Claude to set up phone alerts."));
+    return out.join("");
+  }
+  function paint(){ const s=S();
+    let body=sec.querySelector(".st-body"); if(!body){ sec.insertAdjacentHTML("beforeend",`<div class="st-body"></div>`); body=sec.querySelector(".st-body"); }
+    const act=sec.querySelector(".pg-act"); if(act) act.innerHTML=`<span class="st-saved" id="stSaved">✓ Saved</span>`;
+    body.innerHTML=`<div class="st-wrap"><div class="st-col">
+      <section class="st-card"><h3>👤 You</h3><p>How CHIEF greets you and signs things.</p>
+        ${row("CHIEF calls you","Used in greetings and spoken replies.",`<input type="text" data-set="address" value="${E(s.address||"")}" placeholder="Sir" style="max-width:240px">`)}
+        ${row("Business name","Shown in the header and in emails.",`<input type="text" data-set="business" value="${E(s.business||"")}" style="max-width:240px">`)}
+      </section>
+      <section class="st-card"><h3>🔊 Voice & sound</h3><p>What you hear and see while CHIEF works.</p>
+        ${row("Spoken replies","CHIEF reads its answers and alerts out loud.",sw("voice",s.voice))}
+        ${row("Voice","",`<select data-set="voiceName">${[["usman","American man"],["us","American (any)"],["daniel","Daniel (British man)"],["gb","Any British voice"]].map(([v,l])=>`<option value="${v}"${s.voiceName===v?" selected":""}>${l}</option>`).join("")}</select>`)}
+        ${row("Sound effects","Chimes for check-offs, alerts and reminders.",sw("sfx",s.sfx!==false))}
+        ${row("Screen effects","Glow, shimmer and animations. Turns off on its own if your device is set to reduce motion.",sw("fx",fxOn()))}
+        <div class="st-btns" style="margin-top:8px"><button type="button" class="st-btn" data-st="test">▶ Test the voice</button></div>
+      </section>
+      <section class="st-card"><h3>👥 Team assignments</h3><p>Who handles which kind of SmartMoving job. One line per person.</p>
+        <textarea data-set="team" placeholder="Leon: box deliveries">${E(s.team||"")}</textarea>
+      </section>
+    </div><div class="st-col">
+      <section class="st-card"><h3>🔌 Connections</h3><p>What CHIEF is connected to right now.</p><div id="stStatus">${status()}</div></section>
+      <section class="st-card"><h3>🔗 Accounts & links</h3><p>Where CHIEF sends you for email and equipment.</p>
+        ${row("Outlook account","Which Outlook opens when you write an email.",`<select data-set="outlookType"><option value="personal"${(s.outlookType||"personal")==="personal"?" selected":""}>Personal (outlook.com)</option><option value="work"${s.outlookType==="work"?" selected":""}>Work or school (Microsoft 365)</option></select>`)}
+        ${row("Equipment app link","Your Google equipment app's …/exec address or web link.",`<input type="url" data-set="equipUrl" value="${E(s.equipUrl||"")}" placeholder="https://script.google.com/macros/s/…/exec">`,true)}
+      </section>
+      <section class="st-card"><h3>⚙ Account</h3><p>Your password is set in Netlify (CHIEF_PASSWORD). Ask Claude to change it.</p>
+        <div class="st-btns"><button type="button" class="st-btn" data-st="clear">🧹 Clear conversation</button><a class="st-btn" href="/api.html" target="_blank" rel="noopener">📘 API docs</a><button type="button" class="st-btn red" data-st="signout">⎋ Sign out</button></div>
+      </section>
+    </div></div>`;
+  }
+  let flashT=0; function saved(){ const el=document.getElementById("stSaved"); if(!el) return; el.classList.add("on"); clearTimeout(flashT); flashT=setTimeout(()=>el.classList.remove("on"),1600); }
+  function commit(){ try{ save(); }catch(e){} try{ render(); }catch(e){} try{ renderLog(); }catch(e){} saved(); }
+  sec.addEventListener("change",e=>{ const f=e.target.closest("[data-set]"); if(!f) return; const k=f.dataset.set, s=S(); let v=f.value;
+    if(k==="address") v=v.trim()||"Sir";
+    if(k==="equipUrl"){ v=v.trim(); if(v && !/^https:\/\//.test(v)){ try{ toast("The equipment link must start with https://"); }catch(x){} f.value=s.equipUrl||""; return; } }
+    s[k]=k==="team"?v:String(v).trim(); commit(); });
+  sec.addEventListener("click",e=>{ const t=e.target.closest("[data-sw]"); if(t){ const on=t.getAttribute("aria-checked")!=="true"; t.setAttribute("aria-checked",on); const k=t.dataset.sw;
+      if(k==="fx"){ if(window.chiefEffects) window.chiefEffects(on); saved(); return; }
+      S()[k]=on; commit(); return; }
+    const b=e.target.closest("[data-st]"); if(!b) return; const a=b.dataset.st;
+    if(a==="test"){ const was=S().voice; S().voice=true; try{ say(`Hello ${S().address||"Sir"}, this is CHIEF. All systems online.`); }catch(x){} S().voice=was; }
+    if(a==="clear"){ state.chat=[]; try{ save(); renderLog(); toast("Conversation cleared"); }catch(x){} }
+    if(a==="signout"){ try{ localStorage.removeItem("chief-pass"); }catch(x){} PASS=""; try{ showLogin(); }catch(x){} } });
+  // repaint when the page opens; keep the connection lights fresh while it's open
+  let wasOn=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!wasOn) paint(); wasOn=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
+  setInterval(()=>{ if(sec.classList.contains("on")){ const st=document.getElementById("stStatus"); if(st) st.innerHTML=status(); } },15000);
+  if(sec.classList.contains("on")) paint();
 })();
 </script>
 </body>
