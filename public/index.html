@@ -6235,7 +6235,7 @@ ${text.slice(0,40000)}`;
   function merge(list){
     let added=0, updated=0;
     list.forEach(n=>{
-      if(n.fromDispatch){ const codes=truckCodes(n.truck); const allHits=jobs().filter(x=>x.date===n.date && x.customer && truckCodes(x.truck).concat(truckCodes(x.truck2)).some(c=>codes.includes(c))); const hits=allHits.filter(x=>!x.boardAt);
+      if(n.fromDispatch){ const codes=truckCodes(n.truck); const allHits=jobs().filter(x=>x.date===n.date && x.customer && truckCodes(x.truck).concat(truckCodes(x.truck2)).some(c=>codes.includes(c))); const hits=allHits.filter(x=>!x.boardAt && !(x.lead||x.lead2||(x.movers||[]).length));
         if(allHits.length && !hits.length) return;
         const crs=codes.map((c,i)=>({truck:c,lead:i===0?n.lead:(n.lead2||"")}));
         crs.forEach(c=>setKind(c.lead,/^meet/i.test(n.time||"")?"fh":"llc",true));
@@ -6248,13 +6248,13 @@ ${text.slice(0,40000)}`;
       const rec={smNum:num, customer:cust, phone:n.phone||"", email:n.email||"", date:n.date||"", order:[1,2,3].includes(+n.order)?+n.order:"", time:n.time||"", type:n.type||"Move", from:n.from||"", to:n.to||"", trucks:n.trucks||"", hours:n.hours||"", lead:n.lead||"", lead2:n.lead2||"", truck2:n.truck2||"", crewTime:n.crewTime||(n.fromDispatch?n.time||"":""), movers:Array.isArray(n.movers)?n.movers.filter(Boolean):[], truck:n.truck||"", notes:n.notes||""};
       rec.fromCity=cityOf(rec.from); rec.toCity=cityOf(rec.to);
       if(n.fromDispatch){ rec.type=j&&j.type||"Move"; rec.notes=j&&j.notes||""; }
-      if(j && j.boardAt) ["truck","truck2","lead","lead2","movers","trucks","crewTime","order"].forEach(k=>delete rec[k]); // the live SmartMoving board decides the crew
+      if(j && (j.boardAt || j.lead || j.lead2 || (j.movers||[]).length)) ["truck","truck2","lead","lead2","movers","trucks"].forEach(k=>delete rec[k]); // a job that has a crew keeps it
       if(j){ Object.keys(rec).forEach(k=>{ const v=rec[k]; if(v!==""&&!(Array.isArray(v)&&!v.length)) j[k]=v; }); if(n.status==="confirmed" && j.status!=="issue") j.status="confirmed"; j.source="SmartMoving"; j.edited=Date.now(); updated++; }
       else { jobs().push(Object.assign({id:newId(),status:n.status==="confirmed"?"confirmed":"new",check:{},log:[],source:n.fromDispatch?"Dispatch email":"SmartMoving",added:Date.now()},rec)); added++; }
     });
     // a SmartMoving job on a trailer that already has a Dispatch crew card that day gets that crew
     const used=new Set();
-    jobs().filter(x=>x.customer && x.date && x.truck && !x.boardAt).forEach(x=>{ normalize(x); const codes=truckCodes(x.truck);
+    jobs().filter(x=>x.customer && x.date && x.truck && !x.boardAt && !(x.lead||x.lead2||(x.movers||[]).length)).forEach(x=>{ normalize(x); const codes=truckCodes(x.truck);
       const card=jobs().find(c=>!c.customer && !c.smNum && c.date===x.date && truckCodes(c.truck).some(k=>codes.includes(k)));
       if(card){ applyCrew(x,crewsOf(card).map(c=>({truck:truckCodes(c.truck)[0]||c.truck,lead:c.lead})),card.movers||[],card.time); if(card.crewTime||/^(meet|start)\s*@/i.test(card.time||"")) x.crewTime=card.crewTime||card.time; used.add(card.id); } });
     if(used.size) state.jobs=jobs().filter(c=>!used.has(c.id));
@@ -6537,15 +6537,12 @@ ${text.slice(0,40000)}`;
       // crews are yours: SmartMoving only fills in a crew for a job that has none yet, and never changes it after that
       const hasCrew=!!(j.lead||j.lead2||(j.movers||[]).length);
       const tc=x=>truckCodes(x||"").join("|"), smT=tc(n.truck);
-      if(!hasCrew){ j.trucks=n.trucks; j.truck=n.truck; j.truck2=n.truck2; j.lead=n.lead; j.lead2=n.lead2; j.movers=cleanMovers(n.lead,n.lead2,n.movers); }
-      else if(smT && smT!==(j.smTruck||"") && smT!==tc(j.truck)){
-        // SmartMoving put this job on a different truck: move it there. Use the crew you set for that truck today, if any.
-        const was=[j.truck,(j.lead||"").split(" ")[0]].filter(Boolean).join(" ");
-        const mate=jobs().find(x=>x!==j && x.date===(n.date||j.date) && tc(x.truck)===smT && (x.movers||[]).length);
-        j.trucks=n.trucks||j.trucks; j.truck=n.truck; j.truck2=n.truck2||""; j.lead=n.lead||(mate&&mate.lead)||""; j.lead2=n.lead2||"";
-        j.movers=mate?mate.movers.slice():cleanMovers(n.lead,n.lead2,n.movers);
-        (j.log=j.log||[]).push({t:Date.now(),m:"Moved by SmartMoving: "+(was||"no truck")+" → "+[n.truck,(n.lead||"").split(" ")[0]].filter(Boolean).join(" ")});
-      }
+      if(!hasCrew){ j.trucks=n.trucks; j.truck=n.truck; j.truck2=n.truck2;
+        // the crew you already set on this trailer today (a crew card or another job) wins over SmartMoving's list
+        const codes=truckCodes(n.truck||""), dd=n.date||j.date;
+        const mine=codes.length && jobs().find(x=>x!==j && x.date===dd && truckCodes(x.truck||"").some(c=>codes.includes(c)) && (x.lead||(x.movers||[]).length) && (!x.customer&&!x.smNum || (x.log||[]).some(e=>/^Crew (edited|from Dispatch email)/.test(e.m||""))));
+        if(mine){ j.lead=mine.lead||n.lead; j.lead2=mine.lead2||""; j.movers=(mine.movers||[]).slice(); if(mine.crewTime && !j.crewTime) j.crewTime=mine.crewTime; }
+        else { j.lead=n.lead; j.lead2=n.lead2; j.movers=cleanMovers(n.lead,n.lead2,n.movers); } }
       if(smT) j.smTruck=smT;
       if(!j.order && n.order) j.order=n.order;
       j.boardAt=Date.now();
