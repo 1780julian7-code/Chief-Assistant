@@ -505,7 +505,7 @@ export function fleetFeed(state, day) {
 let ipadCache = { at: 0, data: null };
 // the list Julian pasted from SimpleMDM on Dec 4 at 11:41 AM, used until the API key is added
 const IPADS_PASTED = [["iPad","iPad Pro (12.9-inch) (3rd gen)","17.7.1","","F8QCQ018KC5W",1884627],["iPad (1)","iPad (A16)","27.2.1","+1 (469) 476-6677","KW32Y9T04Y",2309072],["iPad (2)","iPad (A16)","27.2.1","+1 (469) 430-7826","K7DYY3J7M9",2330401],["iPad (3)","iPad Air 11-inch (M3)","26.6.1","+1 (469) 588-5929","D19TQV0W12",2330435,"iPad #7"],["iPad # 5","iPad Air (4th gen)","26.5.2","+1 (469) 604-7621","GG7FR50CQ19C",2278778],["iPad 1","iPad (10th gen)","26.5.2","+1 (972) 565-4520","L2X273W02J",1816964],["iPad 10","iPad (6th gen)","17.7.5","+1 (469) 486-4161","GG7X18XJJF88",1821791],["iPad 11","iPad","18.5","+1 (469) 430-7826","CJ2MG9D3W3",1816797],["iPad 13","iPad (A16)","26.5","","L39Q3LCX6Y",1816840],["iPad 14","iPad (6th gen)","17.7.11","+1 (469) 768-4617","GG7X1FKMJF88",1821789],["iPad 15","iPad (10th gen)","18.7.7","+1 (469) 514-7595","T2G266R072",1816886],["iPad 16","iPad (6th gen)","17.7.11","+1 (469) 604-6464","F6QK900XJF88",1816785],["iPad 17","iPad (10th gen)","26.5","+1 (972) 565-4496","G7NDC6WYFY",1821792],["iPad 19","iPad (10th gen)","26.5","+1 (469) 971-3016","GPFX7H9JJL",1814383],["iPad 2","iPad (10th gen)","18.3.1","+1 (469) 768-4240","D74F6FJQG2",1821794],["iPad 20","iPad Air (3rd gen)","18.3.2","","F8QCQ008LMWV",1816914],["iPad 21","iPad (10th gen)","26.6.1","+1 (469) 971-8196","KX77N2X1WT",1821804],["iPad 3","iPad Air (5th gen)","26.6.1","+1 (945) 289-7191","KY7KC74M0P",1816858],["iPad 4","iPad (6th gen)","17.7.11","","GG7X15WUJF88",1816852],["iPad 6","iPad (6th gen)","17.7.11","+1 (469) 492-4034","DMPWG0STJF8D",1821784]]
-  .map((r) => ({ id: r[5], name: r[0], deviceName: r[6] || "", model: r[1], os: r[2], phone: r[3], serial: r[4], group: "Field", status: "enrolled", battery: "", capacity: null, free: null, lastSeen: "", enrolledAt: "", carrier: "" }));
+  .map((r) => ({ id: r[5], name: r[0], deviceName: r[6] || "", model: r[1], os: r[2], phone: r[3], serial: r[4], group: "Field", status: "enrolled", battery: "", capacity: null, free: null, lastSeen: "", enrolledAt: "", carrier: "", lat: null, lng: null, accuracy: null, locationAt: "" }));
 async function smGet(path, key) {
   const r = await fetch("https://a.simplemdm.com/api/v1" + path, { headers: { Authorization: "Basic " + Buffer.from(key + ":").toString("base64") } });
   if (r.status === 401) { const e = new Error("SimpleMDM didn't accept the API key."); e.code = "auth"; throw e; }
@@ -522,6 +522,18 @@ async function smAll(path, key) {
   }
   return out;
 }
+
+// "26.6.1" vs "26.10" → compare number by number
+export function cmpVersion(a, b) { const x = String(a || "0").split(".").map(Number), y = String(b || "0").split(".").map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; }
+// up to date = on the newest version any iPad of the same model in the fleet is running
+export function ipadUpdateStatus(devices) {
+  const best = {}; devices.forEach((d) => { const m = (d.model || "").toLowerCase(); if (d.os && (!best[m] || cmpVersion(d.os, best[m]) > 0)) best[m] = d.os; });
+  const top = devices.reduce((t, d) => (d.os && cmpVersion(d.os, t) > 0 ? d.os : t), "0");
+  return devices.map((d) => { const b = best[(d.model || "").toLowerCase()] || d.os;
+    const needs = d.os && cmpVersion(d.os, b) < 0;
+    return { ...d, update: needs ? "available" : (d.os && cmpVersion(d.os, top) < 0 ? "newest-for-model" : "up-to-date"), updateTo: needs ? b : "" }; });
+}
 // { ok, source: "simplemdm" | "pasted", asOf, devices: [...] }
 export async function fetchIpads({ fresh = false } = {}) {
   const key = (process.env.SIMPLEMDM_API_KEY || "").trim();
@@ -537,8 +549,20 @@ export async function fetchIpads({ fresh = false } = {}) {
       phone: a.phone_number || "", battery: a.battery_level || "", capacity: a.device_capacity ?? null, free: a.available_device_capacity ?? null,
       lastSeen: a.last_seen_at || "", status: a.status || "", serial: a.serial_number || "", enrolledAt: a.enrolled_at || "",
       group: g ? groups[g.id] || "" : "", carrier: a.current_carrier_network || a.subscriber_carrier_network || "",
+      lat: a.location_latitude != null ? +a.location_latitude : null, lng: a.location_longitude != null ? +a.location_longitude : null,
+      accuracy: a.location_accuracy != null ? +a.location_accuracy : null, locationAt: a.location_updated_at || "",
     };
   });
-  ipadCache = { at: Date.now(), data: { ok: true, source: "simplemdm", asOf: new Date().toISOString(), devices } };
+  // update history: note each iPad whose iPadOS version changed since the last check
+  let updates = [];
+  try {
+    const seen = (await getJSON("ipad-os", {})) || {}; updates = (await getJSON("ipad-updates", [])) || [];
+    let changed = false; const now = new Date().toISOString();
+    devices.forEach((d) => { const k = String(d.id); if (!d.os) return;
+      if (seen[k] && seen[k] !== d.os) { updates.unshift({ id: d.id, name: d.name, model: d.model, from: seen[k], to: d.os, at: now }); changed = true; }
+      if (seen[k] !== d.os) { seen[k] = d.os; changed = true; } });
+    if (changed) { updates = updates.slice(0, 200); await setJSON("ipad-os", seen); await setJSON("ipad-updates", updates); }
+  } catch (e) {}
+  ipadCache = { at: Date.now(), data: { ok: true, source: "simplemdm", asOf: new Date().toISOString(), devices, updates: updates.slice(0, 50) } };
   return ipadCache.data;
 }

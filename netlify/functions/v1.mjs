@@ -2,7 +2,7 @@
 import {
   json, CORS, COLS, isApiClient, loadState, updateState, buildItem, briefingText,
   jobFromPayload, classifyJob, ownerFor, confirmationEmail, localToDate, dateToLocal, uid, getJSON, setJSON,
-  fetchEquipment, equipmentLine, isFleetReader, fleetFeed, fetchIpads,
+  fetchEquipment, equipmentLine, isFleetReader, fleetFeed, fetchIpads, ipadUpdateStatus,
 } from "../lib/core.mjs";
 
 export default async (req) => {
@@ -17,7 +17,7 @@ export default async (req) => {
     if (!isFleetReader(req)) return json({ error: "missing or wrong API key" }, 401);
     if (req.method !== "GET") return json({ error: "use GET" }, 405);
     if (b === "ipads") {
-      try { const r = await fetchIpads({ fresh: url.searchParams.get("fresh") === "1" }); return json({ ...r, count: r.devices.length }); }
+      try { const r = await fetchIpads({ fresh: url.searchParams.get("fresh") === "1" }); const devices = ipadUpdateStatus(r.devices); return json({ ...r, devices, count: devices.length, needUpdate: devices.filter((d) => d.update === "available").length }); }
       catch (e) { return json({ error: String(e.message || e) }, 502); }
     }
     const d = url.searchParams.get("date"), day = /^\d{4}-\d{2}-\d{2}$/.test(d || "") ? d : dateToLocal(new Date()).slice(0, 10);
