@@ -7042,33 +7042,67 @@ html body.pro header.fhhero{min-height:0!important}
   const secs=document.querySelectorAll('section[id^="pg-"]'); const mo=new MutationObserver(set); secs.forEach(x=>mo.observe(x,{attributes:true,attributeFilter:["class"]})); set(); })();
 </script>
 <style id="fleetCss">
-/* ===== INSPECTIONS page (Firehouse Fleet App) ===== */
-#pg-inspect .in-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
-#pg-inspect .in-tile{background:rgba(7,28,43,.84);border:1px solid rgba(94,242,255,.2);border-radius:12px;padding:12px 14px}
-#pg-inspect .in-tile b{display:block;font:800 26px Inter,system-ui,sans-serif;color:#e8f6ff}
-#pg-inspect .in-tile span{font-size:12px;color:#8fb8c6}
-#pg-inspect .in-tile.bad{border-color:rgba(239,68,68,.55)} #pg-inspect .in-tile.bad b{color:#ff6b6b}
-#pg-inspect .in-tile.warn{border-color:rgba(242,178,76,.5)} #pg-inspect .in-tile.warn b{color:#F2B24C}
-#pg-inspect .in-tile.ok b{color:#6ee7a8}
-#pg-inspect .in-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:12px;align-items:start}
-#pg-inspect .in-col{display:flex;flex-direction:column;gap:12px}
-#pg-inspect .in-col,#pg-inspect .jt-card,#pg-inspect .in-body{min-width:0;max-width:100%}
-#pg-inspect .in-tbl{min-width:560px}
-@media (max-width:900px){#pg-inspect .in-grid{grid-template-columns:1fr}}
-#pg-inspect .in-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;font-size:12.5px;color:#8fb8c6}
-#pg-inspect .in-tbl{width:100%;border-collapse:collapse;font-size:13px}
-#pg-inspect .in-tbl th{text-align:left;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#7f8a96;padding:6px 8px;border-bottom:1px solid rgba(94,242,255,.15)}
-#pg-inspect .in-tbl td{padding:8px;border-bottom:1px solid rgba(94,242,255,.07);vertical-align:top;color:#d7e3ec}
-#pg-inspect .in-tbl tr.need td:first-child{box-shadow:inset 3px 0 0 #F2B24C}
-#pg-inspect .in-tbl tr.done td:first-child{box-shadow:inset 3px 0 0 #3ddc84}
-#pg-inspect .in-tbl tr.oos td:first-child{box-shadow:inset 3px 0 0 #ef4444}
-#pg-inspect .in-tbl small{display:block;color:#7f8a96;font-size:11.5px;margin-top:2px}
-#pg-inspect .in-scroll{overflow-x:auto}
-#pg-inspect .in-ev{display:flex;gap:8px;font-size:12.5px;color:#c9d3dd;padding:7px 0;border-top:1px solid rgba(94,242,255,.08)}
-#pg-inspect .in-ev:first-child{border-top:0}
-#pg-inspect .in-ev time{color:#7f8a96;min-width:62px}
-#pg-inspect .in-empty{font-size:12.5px;color:#7f8a96}
-#pg-inspect .in-set{font-size:13px;color:#aeb8c3;line-height:1.6}
+/* ===== INSPECTIONS page: pre-trip board (Firehouse Fleet App) ===== */
+#pg-inspect .in-body{min-width:0;max-width:100%}
+#pg-inspect .ix-hero{display:grid;grid-template-columns:auto 1fr auto;gap:22px;align-items:center;padding:18px 22px;border-radius:16px;margin-bottom:14px;
+  background:linear-gradient(120deg,rgba(9,40,58,.92),rgba(6,22,34,.92));border:1px solid rgba(94,242,255,.22);position:relative;overflow:hidden}
+#pg-inspect .ix-hero:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(135deg,rgba(255,255,255,.02) 0 12px,transparent 12px 24px);pointer-events:none}
+#pg-inspect .ix-ring{--p:0;width:104px;height:104px;border-radius:50%;display:grid;place-items:center;
+  background:conic-gradient(var(--rc,#3ddc84) calc(var(--p)*1%),rgba(255,255,255,.07) 0);position:relative}
+#pg-inspect .ix-ring:before{content:"";position:absolute;inset:9px;border-radius:50%;background:#071c2b}
+#pg-inspect .ix-ring b{position:relative;font:800 26px Inter,system-ui,sans-serif;color:#e8f6ff;line-height:1;text-align:center}
+#pg-inspect .ix-ring b small{display:block;font:600 10.5px Inter,system-ui,sans-serif;color:#8fb8c6;letter-spacing:.08em;margin-top:4px}
+#pg-inspect .ix-head h3{margin:0;font:800 22px Inter,system-ui,sans-serif!important;color:#e8f6ff!important;letter-spacing:.01em!important;text-transform:none!important}
+#pg-inspect .ix-head p{margin:4px 0 10px;color:#8fb8c6;font-size:13px}
+#pg-inspect .ix-chips{display:flex;flex-wrap:wrap;gap:6px}
+#pg-inspect .ix-chip{border:1px solid rgba(94,242,255,.22);border-radius:999px;padding:5px 12px;font:700 12px Inter,system-ui,sans-serif;color:#c9d3dd;background:rgba(255,255,255,.03);cursor:pointer}
+#pg-inspect .ix-chip.on{background:#5EF2FF;color:#04121c;border-color:#5EF2FF}
+#pg-inspect .ix-chip i{font-style:normal;opacity:.7;margin-left:4px}
+#pg-inspect .ix-clock{display:flex;flex-direction:column;gap:8px;min-width:190px}
+#pg-inspect .ix-out{border-radius:12px;padding:9px 12px;background:rgba(255,255,255,.04);border:1px solid rgba(94,242,255,.14)}
+#pg-inspect .ix-out span{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8fb8c6}
+#pg-inspect .ix-out b{font:800 17px Inter,system-ui,sans-serif;color:#e8f6ff}
+#pg-inspect .ix-out.late{border-color:rgba(239,68,68,.6)} #pg-inspect .ix-out.late b{color:#ff6b6b}
+#pg-inspect .ix-out.soon{border-color:rgba(242,178,76,.6)} #pg-inspect .ix-out.soon b{color:#F2B24C}
+#pg-inspect .ix-meta{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 2px 10px;font-size:12px;color:#7f8a96}
+#pg-inspect .ix-main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px;align-items:start}
+@media (max-width:1000px){#pg-inspect .ix-main{grid-template-columns:1fr} #pg-inspect .ix-hero{grid-template-columns:auto 1fr} #pg-inspect .ix-clock{grid-column:1/-1;flex-direction:row}}
+@media (max-width:520px){#pg-inspect .ix-hero{grid-template-columns:1fr;justify-items:start;padding:16px} #pg-inspect .ix-clock{flex-direction:column;width:100%}}
+#pg-inspect .ix-bays{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+#pg-inspect .ix-bay{border-radius:14px;background:rgba(7,28,43,.88);border:1px solid rgba(94,242,255,.16);overflow:hidden;display:flex;flex-direction:column}
+#pg-inspect .ix-band{display:flex;justify-content:space-between;align-items:center;padding:7px 12px;font:800 11px Inter,system-ui,sans-serif;letter-spacing:.12em}
+#pg-inspect .ix-bay.ok .ix-band{background:rgba(61,220,132,.16);color:#6ee7a8}
+#pg-inspect .ix-bay.wait .ix-band{background:rgba(242,178,76,.16);color:#F2B24C}
+#pg-inspect .ix-bay.down{border-color:rgba(239,68,68,.55)} #pg-inspect .ix-bay.down .ix-band{background:rgba(239,68,68,.22);color:#ff6b6b}
+#pg-inspect .ix-band em{font-style:normal;letter-spacing:.04em;font-weight:700;opacity:.9}
+#pg-inspect .ix-who{padding:12px 12px 4px}
+#pg-inspect .ix-who b{font:800 16px Inter,system-ui,sans-serif;color:#e8f6ff}
+#pg-inspect .ix-who small{display:block;color:#8a97a3;font-size:12px;margin-top:2px}
+#pg-inspect .ix-units{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 12px}
+#pg-inspect .ix-unit{border-radius:10px;padding:8px 10px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06)}
+#pg-inspect .ix-unit span{display:block;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:#7f8a96}
+#pg-inspect .ix-unit b{display:block;font:800 15px Inter,system-ui,sans-serif;color:#dbe7f0;margin:2px 0 4px}
+#pg-inspect .ix-unit i{font-style:normal;font:700 11px Inter,system-ui,sans-serif}
+#pg-inspect .ix-unit.y i{color:#6ee7a8} #pg-inspect .ix-unit.n i{color:#F2B24C} #pg-inspect .ix-unit.x{border-color:rgba(239,68,68,.5);background:rgba(239,68,68,.08)} #pg-inspect .ix-unit.x i{color:#ff6b6b} #pg-inspect .ix-unit.na i{color:#7f8a96}
+#pg-inspect .ix-foot{margin-top:auto;padding:9px 12px;border-top:1px solid rgba(94,242,255,.08);font-size:12px;color:#aeb8c3;display:flex;justify-content:space-between;gap:8px}
+#pg-inspect .ix-foot b{color:#e8f6ff}
+#pg-inspect .ix-rail{display:flex;flex-direction:column;gap:12px;min-width:0}
+#pg-inspect .ix-panel{border-radius:14px;background:rgba(7,28,43,.88);border:1px solid rgba(94,242,255,.16);padding:12px 14px}
+#pg-inspect .ix-panel h4{margin:0 0 8px;font:800 11px Inter,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#5EF2FF;display:flex;justify-content:space-between}
+#pg-inspect .ix-panel h4 span{color:#8fb8c6;letter-spacing:.04em;text-transform:none;font-weight:600}
+#pg-inspect .ix-panel.red{border-color:rgba(239,68,68,.55);background:linear-gradient(180deg,rgba(239,68,68,.12),rgba(7,28,43,.88))} #pg-inspect .ix-panel.red h4{color:#ff6b6b}
+#pg-inspect .ix-item{padding:7px 0;border-top:1px solid rgba(94,242,255,.07);font-size:12.5px;color:#c9d3dd}
+#pg-inspect .ix-item:first-of-type{border-top:0}
+#pg-inspect .ix-item b{color:#e8f6ff}
+#pg-inspect .ix-item small{display:block;color:#7f8a96;font-size:11.5px;margin-top:1px}
+#pg-inspect .ix-tl{position:relative;padding-left:16px}
+#pg-inspect .ix-tl:before{content:"";position:absolute;left:4px;top:4px;bottom:4px;width:2px;background:rgba(94,242,255,.15)}
+#pg-inspect .ix-tl .ix-item{position:relative;border-top:0}
+#pg-inspect .ix-tl .ix-item:before{content:"";position:absolute;left:-16px;top:11px;width:10px;height:10px;border-radius:50%;background:#5EF2FF;box-shadow:0 0 0 3px #071c2b}
+#pg-inspect .ix-tl .ix-item.r:before{background:#ef4444} #pg-inspect .ix-tl .ix-item.a:before{background:#F2B24C} #pg-inspect .ix-tl .ix-item.g:before{background:#3ddc84}
+#pg-inspect .ix-hooks{display:flex;flex-wrap:wrap;gap:6px}
+#pg-inspect .ix-empty{font-size:12.5px;color:#7f8a96;padding:6px 0}
+#pg-inspect .ix-set{font-size:13px;color:#aeb8c3;line-height:1.6}
 .fl{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:1px 8px;font:700 10.5px Inter,system-ui,sans-serif;white-space:nowrap;margin:2px 4px 2px 0}
 .fl.ok{background:rgba(61,220,132,.14);color:#6ee7a8}.fl.bad{background:rgba(239,68,68,.22);color:#ff6b6b}.fl.warn{background:rgba(242,178,76,.18);color:#F2B24C}.fl.info{background:rgba(94,242,255,.12);color:#5EF2FF}.fl.mute{background:rgba(127,138,150,.14);color:#9aa6b2}
 #proSide .ps-item .in-ct{margin-left:auto;background:#F2B24C;color:#1b1206;border-radius:999px;font:800 10.5px Inter,system-ui,sans-serif;padding:1px 7px}
@@ -7091,41 +7125,54 @@ html body.pro header.fhhero{min-height:0!important}
     const mins=j=>{ const m=String(j.arrive||j.time||"").match(/(\d{1,2})(?::(\d{2}))?\s*([ap])/i); if(!m) return 9999; let h=+m[1]%12; if(/p/i.test(m[3])) h+=12; return h*60+(+m[2]||0); };
     js.sort((a,b)=>mins(a)-mins(b)); return js[0]||null; }
   function insp(v){ return v===true?`<span class="fl ok">✓ Done</span>`:v===false?`<span class="fl warn">Not yet</span>`:`<span class="fl mute">—</span>`; }
+  let flt="all";
   function page(){
     const sec=document.getElementById("pg-inspect"); if(!sec) return;
     let box=sec.querySelector(".in-body"); if(!box){ sec.insertAdjacentHTML("beforeend",`<div class="in-body"></div>`); box=sec.querySelector(".in-body"); }
     const evs=((F&&F.events)||[]);
-    if(code==="setup" && !evs.length){ box.innerHTML=`<section class="jt-card"><div class="jt-rowh"><h3>Not connected yet</h3></div><div class="in-set">CHIEF needs Peter's keys in Netlify: <b>FLEET_ANON</b>, <b>FLEET_KEY</b> and <b>FLEET_WEBHOOK_SECRET</b>.<br>Alerts address for Peter: <b>${E(location.origin)}/api/fleet-webhook</b></div></section>`; return; }
-    if(!F && !evs.length){ box.innerHTML=`<section class="jt-card"><div class="in-set">${err?"Couldn't reach the Fleet App: "+E(err):"Loading inspections…"}</div></section>`; return; }
-    const crews=((F&&F.crews)||[]).slice().sort((a,b)=>(a.sort||99)-(b.sort||99)), units=(F&&F.units)||[], hooks=(F&&F.hookups)||[];
-    const bad=units.filter(u=>u.outOfService), need=crews.filter(c=>!c.done), eq=(F&&F.equipmentOut)||[], eqLate=eq.filter(x=>x.overdue);
-    const tile=(n,t,cls)=>`<div class="in-tile ${cls}"><b>${n}</b><span>${t}</span></div>`;
-    const rows=crews.map(c=>{ const tr=units.find(u=>u.type!=="truck"&&num(u.id)===num(c.trailer)), tk=c.truck?units.find(u=>u.id===c.truck):null;
-      const oos=(tr&&tr.outOfService)||(tk&&tk.outOfService), j=firstJob(c.trailer);
-      return `<tr class="${oos?"oos":c.done?"done":"need"}"><td><b>${E(c.lead)}</b>${c.llc?` <span class="fl info">LLC</span>`:""}<small>${E((c.members||[]).join(", "))}</small></td>
-        <td>${E(c.trailer||"—")}${tr&&tr.outOfService?` <span class="fl bad">Out of service</span>`:""}<small>${insp(c.trailerInspected)}</small></td>
-        <td>${E(c.truck||(c.llc?"LLC truck":"—"))}${tk&&tk.outOfService?` <span class="fl bad">Out of service</span>`:""}<small>${insp(c.truckInspected)}</small></td>
-        <td>${c.done?`<span class="fl ok">✓ Inspected</span>`:`<span class="fl warn">⚠ Needs inspection</span>`}</td>
-        <td>${j?`${E(j.arrive||j.time||"")}<small>${E(j.customer||"#"+j.smNum)}</small>`:`<span class="in-empty">—</span>`}</td></tr>`; }).join("");
-    const unitRows=bad.map(u=>`<div class="in-ev"><span class="fl bad">🔴 ${E(u.id)}</span><span>${E((u.problems||[]).map(p=>p.item+": "+p.status+(p.note?" ("+p.note+")":"")).join("; ")||u.description||"Out of service")}${ago(typeof u.lastInspection==="object"&&u.lastInspection?(u.lastInspection.at||u.lastInspection.time||u.lastInspection.date):u.lastInspection)?`<small style="display:block;color:#7f8a96">Last inspection ${E(ago(typeof u.lastInspection==="object"?(u.lastInspection.at||u.lastInspection.time||u.lastInspection.date):u.lastInspection))}</small>`:""}</span></div>`).join("");
-    const eqRows=eq.map(x=>`<div class="in-ev"><span class="fl ${x.overdue?"warn":"mute"}">${x.overdue?"Overdue":"Out"}</span><span><b>${E(x.item||x.name||"Equipment")}</b>${x.crewLead||x.lead?" · "+E(x.crewLead||x.lead):""}${x.outAt||x.since?`<small style="display:block;color:#7f8a96">Out since ${E(ago(x.outAt||x.since))}</small>`:""}</span></div>`).join("");
-    const hookRows=hooks.filter(h=>h.trailer).map(h=>`<span class="fl info">${E(h.trailer)} → ${E(h.llc?"LLC truck":h.truck||"no truck")}</span>`).join("");
-    const evRows=evs.slice(0,15).map(x=>{ const d=x.data||{}; return `<div class="in-ev"><time>${E(tm(x.receivedAt||x.sentAt))}</time><span><b>${E(LBL[x.event]||x.event)}</b>${d.unit?" · "+E(d.unit):""}${d.title?" · "+E(d.title):""}${d.body?`<small style="display:block;color:#7f8a96">${E(String(d.body).slice(0,200))}</small>`:""}</span></div>`; }).join("");
-    box.innerHTML=`<div class="in-bar"><span>${F&&F.asOf?"From the Fleet App · updated "+E(tm(F.asOf)):err?"⚠ "+E(err):""}</span><button type="button" class="dc-btn sm" id="inRefresh">${busy?"Refreshing…":"↻ Refresh"}</button></div>
-      <div class="in-tiles">${tile(crews.length?`${crews.length-need.length}/${crews.length}`:"—","crews inspected",crews.length&&!need.length?"ok":need.length?"warn":"")}
-        ${tile(need.length,"still need inspection",need.length?"warn":"ok")}
-        ${tile(bad.length,"trucks & trailers out of service",bad.length?"bad":"ok")}
-        ${tile(eqLate.length,"equipment overdue",eqLate.length?"warn":"ok")}</div>
-      <div class="in-grid"><div class="in-col">
-        <section class="jt-card"><div class="jt-rowh"><h3>Crew inspections · today</h3><span>${need.length?need.length+" to go":"all done"}</span></div>
-          ${crews.length?`<div class="in-scroll"><table class="in-tbl"><thead><tr><th>Crew</th><th>Trailer</th><th>Truck</th><th>Inspection</th><th>First job</th></tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="in-empty">No crews in the Fleet App for today yet.</div>`}</section>
-        ${hookRows?`<section class="jt-card"><div class="jt-rowh"><h3>Hookups</h3><span>which truck pulls which trailer</span></div><div>${hookRows}</div></section>`:""}
-      </div><div class="in-col">
-        <section class="jt-card"><div class="jt-rowh"><h3>Out of service</h3><span>${bad.length||"none"}</span></div>${unitRows||`<div class="in-empty">✓ No trucks or trailers out of service.</div>`}</section>
-        <section class="jt-card"><div class="jt-rowh"><h3>Equipment out</h3><span>${eqLate.length?eqLate.length+" overdue":eq.length?eq.length+" out":"none"}</span></div>${eqRows||`<div class="in-empty">Nothing checked out.</div>`}</section>
-        <section class="jt-card"><div class="jt-rowh"><h3>Fleet alerts</h3><span>${evs.length?"latest "+Math.min(evs.length,15):"none yet"}</span></div>${evRows||`<div class="in-empty">Alerts from Peter's app show up here.</div>`}</section>
-      </div></div>`;
+    if(code==="setup" && !evs.length){ box.innerHTML=`<div class="ix-panel"><h4>Not connected yet</h4><div class="ix-set">CHIEF needs Peter's keys in Netlify: <b>FLEET_ANON</b>, <b>FLEET_KEY</b> and <b>FLEET_WEBHOOK_SECRET</b>.<br>Alerts address for Peter: <b>${E(location.origin)}/api/fleet-webhook</b></div></div>`; return; }
+    if(!F && !evs.length){ box.innerHTML=`<div class="ix-panel"><div class="ix-set">${err?"Couldn't reach the Fleet App: "+E(err):"Loading inspections…"}</div></div>`; return; }
+    const crews=(F&&F.crews)||[], units=(F&&F.units)||[], hooks=(F&&F.hookups)||[], eq=(F&&F.equipmentOut)||[];
+    const bad=units.filter(u=>u.outOfService), eqLate=eq.filter(x=>x.overdue);
+    // each crew: cleared, waiting or grounded (a unit out of service)
+    const list=crews.map(c=>{ const tr=units.find(u=>u.type!=="truck"&&num(u.id)===num(c.trailer)), tk=c.truck?units.find(u=>u.id===c.truck):null;
+      const down=!!((tr&&tr.outOfService)||(tk&&tk.outOfService)); return {c,tr,tk,down,st:down?"down":c.done?"ok":"wait",j:firstJob(c.trailer)}; })
+      .sort((a,b)=>({down:0,wait:1,ok:2}[a.st]-{down:0,wait:1,ok:2}[b.st]) || (a.c.sort||99)-(b.c.sort||99));
+    const n={all:list.length,wait:list.filter(x=>x.st==="wait").length,down:list.filter(x=>x.st==="down").length,ok:list.filter(x=>x.st==="ok").length};
+    const pct=list.length?Math.round(n.ok/list.length*100):0, rc=n.down?"#ef4444":pct===100?"#3ddc84":"#F2B24C";
+    // leave-the-warehouse clocks: Firehouse crews out by 6:30, LLC crews by 7:30
+    const nowM=(()=>{ const d=new Date(); return d.getHours()*60+d.getMinutes(); })();
+    const clock=(lbl,at,llc)=>{ const left=list.filter(x=>!!x.c.llc===llc && x.st!=="ok").length, d=at-nowM;
+      const cls=left&&d<0?"late":left&&d<=20?"soon":""; const when=d>0?(d>=60?Math.floor(d/60)+" h "+(d%60)+" min":d+" min"):"time's up";
+      return `<div class="ix-out ${cls}"><span>${lbl} out by ${at===390?"6:30":"7:30"}</span><b>${left?`${left} not cleared · ${when}`:"✓ all cleared"}</b></div>`; };
+    const show=list.filter(x=>flt==="all"||x.st===flt);
+    const unit=(label,id,ins,u,llc)=>{ const x=u&&u.outOfService, cls=x?"x":ins===true?"y":ins===false?"n":"na";
+      return `<div class="ix-unit ${cls}"><span>${label}</span><b>${E(id||(llc?"LLC truck":"—"))}</b><i>${x?"⛔ Out of service":ins===true?"✓ Inspected":ins===false?"○ Not inspected":"No inspection needed"}</i></div>`; };
+    const bays=show.map(x=>{ const c=x.c, j=x.j;
+      return `<article class="ix-bay ${x.st}"><div class="ix-band">${x.st==="down"?"⛔ GROUNDED":x.st==="ok"?"✓ CLEARED":"● WAITING"}<em>${c.llc?"LLC":"Firehouse"}</em></div>
+        <div class="ix-who"><b>${E(c.lead)}</b><small>${E((c.members||[]).join(" · ")||"No movers listed")}</small></div>
+        <div class="ix-units">${unit("Trailer",c.trailer,c.trailerInspected,x.tr,false)}${unit("Truck",c.truck,c.truckInspected,x.tk,c.llc)}</div>
+        <div class="ix-foot">${j?`<span>First job <b>${E(j.arrive||j.time||"")}</b></span><span>${E(j.customer||"#"+j.smNum)}</span>`:`<span>No job in CHIEF today</span>`}</div></article>`; }).join("");
+    const tone=e=>({unsafe:"r",claim:"r",issues:"a",missed:"a",equipment:"a",request:"a",test:"g",inspection:"g"}[e]||"");
+    const evRows=evs.slice(0,12).map(x=>{ const d=x.data||{}; return `<div class="ix-item ${tone(x.event)}"><b>${E(LBL[x.event]||x.event)}</b>${d.unit?" · "+E(d.unit):""}<small>${E(tm(x.receivedAt||x.sentAt))}${d.title?" · "+E(d.title):""}</small>${d.body?`<small>${E(String(d.body).slice(0,160))}</small>`:""}</div>`; }).join("");
+    const li=u=>typeof u.lastInspection==="object"&&u.lastInspection?(u.lastInspection.at||u.lastInspection.time||u.lastInspection.date):u.lastInspection;
+    const chip=(k,t)=>`<button type="button" class="ix-chip ${flt===k?"on":""}" data-ixf="${k}">${t}<i>${n[k]}</i></button>`;
+    box.innerHTML=`<section class="ix-hero"><div class="ix-ring" style="--p:${pct};--rc:${rc}"><b>${n.ok}/${list.length||0}<small>CLEARED</small></b></div>
+        <div class="ix-head"><h3>${!list.length?"No crews in the Fleet App yet":n.down?`${n.down} crew${n.down>1?"s":""} grounded`:n.wait?`${n.wait} crew${n.wait>1?"s":""} still need inspection`:"Every crew is cleared to roll"}</h3>
+          <p>${bad.length?`${bad.length} unit${bad.length>1?"s":""} out of service`:"No units out of service"} · ${eqLate.length?`${eqLate.length} equipment overdue`:"no equipment overdue"}</p>
+          <div class="ix-chips">${chip("all","All")}${chip("wait","Waiting")}${chip("down","Grounded")}${chip("ok","Cleared")}</div></div>
+        <div class="ix-clock">${clock("Firehouse",390,false)}${clock("LLC",450,true)}</div></section>
+      <div class="ix-meta"><span>${F&&F.asOf?"Fleet App · updated "+E(tm(F.asOf)):err?"⚠ "+E(err):""}</span><button type="button" class="dc-btn sm" id="inRefresh">${busy?"Refreshing…":"↻ Refresh"}</button></div>
+      <div class="ix-main"><div class="ix-bays">${bays||`<div class="ix-empty">No crews here.</div>`}</div>
+        <aside class="ix-rail">
+          <div class="ix-panel ${bad.length?"red":""}"><h4>Out of service <span>${bad.length||"none"}</span></h4>${bad.map(u=>`<div class="ix-item"><b>⛔ ${E(u.id)}</b><small>${E((u.problems||[]).map(p=>p.item+": "+p.status+(p.note?" ("+p.note+")":"")).join("; ")||u.description||"Out of service")}</small>${ago(li(u))?`<small>Last inspection ${E(ago(li(u)))}</small>`:""}</div>`).join("")||`<div class="ix-empty">✓ All trucks and trailers good to go.</div>`}</div>
+          <div class="ix-panel"><h4>Equipment out <span>${eqLate.length?eqLate.length+" overdue":eq.length?eq.length+" out":"none"}</span></h4>${eq.map(x=>`<div class="ix-item"><span class="fl ${x.overdue?"warn":"mute"}">${x.overdue?"Overdue":"Out"}</span><b>${E(x.item||x.name||"Equipment")}</b>${x.crewLead||x.lead?" · "+E(x.crewLead||x.lead):""}${ago(x.outAt||x.since)?`<small>Out since ${E(ago(x.outAt||x.since))}</small>`:""}</div>`).join("")||`<div class="ix-empty">Nothing checked out.</div>`}</div>
+          ${hooks.some(h=>h.trailer)?`<div class="ix-panel"><h4>Hookups <span>truck → trailer</span></h4><div class="ix-hooks">${hooks.filter(h=>h.trailer).map(h=>`<span class="fl info">${E(h.trailer)} ← ${E(h.llc?"LLC truck":h.truck||"no truck")}</span>`).join("")}</div></div>`:""}
+          <div class="ix-panel"><h4>Fleet alerts <span>${evs.length?"latest "+Math.min(evs.length,12):"none yet"}</span></h4>${evRows?`<div class="ix-tl">${evRows}</div>`:`<div class="ix-empty">Alerts from Peter's app show up here.</div>`}</div>
+        </aside></div>`;
   }
+  document.addEventListener("click",e=>{ const f=e.target.closest("[data-ixf]"); if(f){ e.preventDefault(); flt=f.dataset.ixf; page(); } });
+  setInterval(()=>{ const s=document.getElementById("pg-inspect"); if(s&&s.classList.contains("on")) page(); },60000);
   // side-menu count: crews still to inspect (red if a unit is out of service)
   function count(){ const b=document.querySelector('#proSide [data-pg="inspect"]'); if(!b) return; let c=b.querySelector(".in-ct");
     const need=((F&&F.crews)||[]).filter(x=>!x.done).length, oos=((F&&F.units)||[]).filter(u=>u.outOfService).length, n=oos||need;
