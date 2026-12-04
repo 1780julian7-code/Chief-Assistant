@@ -4081,6 +4081,7 @@ body.pro .mnav button.on,body.pro .mnav button.on span{color:#ff6b70!important}
     {id:"jobs", title:"Customer Confirmation", sub:"Every booked SmartMoving move: confirmation calls and the checklist."},
     {id:"crewjobs", title:"Crew Jobs", sub:"Each crew's jobs for the day: 1st job, 2nd job, trailer, lead and movers."},
     {id:"jobtrack", title:"Job Tracker", sub:"Every SmartMoving move for the day: the truck & crew board, times, and where each job stands."},
+    {id:"devices", title:"iPads", sub:"Your Field iPads from SimpleMDM: who's checked in, battery, iPadOS and phone numbers. Kept up to date on its own."},
     {id:"inspect", title:"Inspections", sub:"Truck and trailer inspections, units out of service, equipment and alerts from the Firehouse Fleet App."},
     {id:"schedule", title:"Schedule", sub:"Your week on a calendar, plus every upcoming job, estimate and event.", panel:"p-events"},
     {id:"calls", title:"Calls & reminders", sub:"Who you need to call and when. Overdue calls are highlighted.", panel:"p-reminders"},
@@ -4110,7 +4111,7 @@ body.pro .mnav button.on,body.pro .mnav button.on span{color:#ff6b70!important}
   PAGES.forEach(p=>{ if(p.panel){ const w=document.createElement("div"); w.className="pg-wide"; w.appendChild($(p.panel)); sec[p.id].appendChild(w); } });
   // sidebar: one entry per page
   const nav=document.querySelector("#proSide .ps-nav");
-  const ICON={jobs:"✅",crewjobs:"🚚",jobtrack:"📡",inspect:"🛡",motivation:"🔥",tips:"💡",documents:"📄",overview:"◧",schedule:"▦",calls:"☎",duties:"☑",team:"👷",inbox:"✉",equipment:"⌁",notes:"✍",music:"♫"};
+  const ICON={jobs:"✅",crewjobs:"🚚",jobtrack:"📡",inspect:"🛡",devices:"📱",motivation:"🔥",tips:"💡",documents:"📄",overview:"◧",schedule:"▦",calls:"☎",duties:"☑",team:"👷",inbox:"✉",equipment:"⌁",notes:"✍",music:"♫"};
   const TILE={schedule:"p-events",calls:"p-reminders",duties:"p-duties",team:"p-crew",inbox:"p-inbox",equipment:"p-equip",notes:"p-notes",music:"p-music"};
   const GRP={crewjobs:"Dispatch",schedule:"Day planner",team:"People & mail",tips:"Crew corner"};
   if(nav) nav.innerHTML=PAGES.map(p=>`${GRP[p.id]?`<div class="ps-grp">${GRP[p.id]}</div>`:""}<button class="ps-item" data-pg="${p.id}"><span class="ic">${ICON[p.id]||"•"}</span>${E(p.id==="duties"?"Daily duties":p.id==="calls"?"Calls":p.title)}${TILE[p.id]?`<span class="ct" data-ct="${TILE[p.id]}"></span>`:""}</button>`).join("");
@@ -7499,6 +7500,82 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
       if(!/^(give me )?(my )?(daily )?briefing( for today)?$/i.test(c) || (typeof busy!=="undefined"&&busy)) return orig.apply(this,arguments);
       try{ unlockAudio(); }catch(e){} state.chat.push({role:"user",text:c}); const reply=localBriefing(); state.chat.push({role:"assistant",text:reply}); state.chat=state.chat.slice(-20);
       try{ save(); renderLog(); }catch(e){} try{ say(reply); }catch(e){} }; }
+})();
+</script>
+<style id="devCss">
+/* ===== iPADS page (SimpleMDM) ===== */
+#pg-devices .dv-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+#pg-devices .dv-tile{border-radius:12px;background:linear-gradient(180deg,#1f1f22,#18181a);border:1px solid rgba(255,255,255,.08);border-top:2px solid #E10600;padding:12px 14px}
+#pg-devices .dv-tile b{display:block;font:800 26px Inter,system-ui,sans-serif;color:#F5B301}
+#pg-devices .dv-tile span{font-size:12px;color:#a8a29e}
+#pg-devices .dv-tile.bad b{color:#ff6b6b} #pg-devices .dv-tile.ok b{color:#6ee7a8}
+#pg-devices .dv-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+#pg-devices .dv-bar input{flex:1;min-width:200px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.14);border-radius:10px;color:#f5f1ef;font:500 14px Inter,system-ui,sans-serif;padding:9px 12px}
+#pg-devices .dv-chip{border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:5px 12px;font:700 12px Inter,system-ui,sans-serif;color:#d6d0cc;background:rgba(255,255,255,.03);cursor:pointer}
+#pg-devices .dv-chip.on{background:#E10600;border-color:#E10600;color:#fff}
+#pg-devices .dv-meta{font-size:12px;color:#8c8580;margin:0 0 10px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#pg-devices .dv-note{border-radius:12px;border:1px solid rgba(245,179,1,.4);background:rgba(245,179,1,.07);color:#f1ece9;font-size:13px;line-height:1.55;padding:12px 14px;margin-bottom:12px}
+#pg-devices .dv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
+#pg-devices .dv-card{border-radius:12px;background:linear-gradient(180deg,#1f1f22,#18181a);border:1px solid rgba(255,255,255,.08);padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+#pg-devices .dv-card.stale{border-color:rgba(239,68,68,.5)}
+#pg-devices .dv-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+#pg-devices .dv-top b{font:800 16px Inter,system-ui,sans-serif;color:#fff}
+#pg-devices .dv-top small{display:block;color:#8c8580;font-size:11.5px;margin-top:2px}
+#pg-devices .dv-row{display:flex;flex-wrap:wrap;gap:6px;font-size:12.5px;color:#d6d0cc}
+#pg-devices .dv-row a{color:#F5B301;text-decoration:none;font-weight:700}
+#pg-devices .dv-batt{display:inline-flex;align-items:center;gap:5px}
+#pg-devices .dv-batt i{display:inline-block;width:30px;height:9px;border-radius:2px;border:1px solid rgba(255,255,255,.35);position:relative;overflow:hidden}
+#pg-devices .dv-batt i:after{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--b,0%);background:var(--bc,#3ddc84)}
+#pg-devices .dv-foot{display:flex;justify-content:space-between;font-size:11.5px;color:#8c8580;border-top:1px solid rgba(255,255,255,.06);padding-top:6px;margin-top:2px}
+#pg-devices .dv-foot a{color:#ff6a5f;text-decoration:none;white-space:nowrap;flex:none}
+#pg-devices .dv-foot{gap:8px}
+</style>
+<script id="devPage">
+/* ===== iPADS page: the Field iPads from SimpleMDM, refreshed every 2 minutes ===== */
+(()=>{ const sec=document.getElementById("pg-devices"); if(!sec || typeof api!=="function") return;
+  const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  // the list you pasted from SimpleMDM on Dec 4 (shown until the SimpleMDM key is added)
+  const PASTED=[["iPad","iPad Pro (12.9-inch) (3rd gen)","17.7.1","","F8QCQ018KC5W","2 years ago",1884627],["iPad (1)","iPad (A16)","27.2.1","+1 (469) 476-6677","KW32Y9T04Y","4 days ago",2309072],["iPad (2)","iPad (A16)","27.2.1","+1 (469) 430-7826","K7DYY3J7M9","16 minutes ago",2330401],["iPad (3)","iPad Air 11-inch (M3)","26.6.1","+1 (469) 588-5929","D19TQV0W12","a few seconds ago",2330435,"iPad #7"],["iPad # 5","iPad Air (4th gen)","26.5.2","+1 (469) 604-7621","GG7FR50CQ19C","an hour ago",2278778],["iPad 1","iPad (10th gen)","26.5.2","+1 (972) 565-4520","L2X273W02J","4 months ago",1816964],["iPad 10","iPad (6th gen)","17.7.5","+1 (469) 486-4161","GG7X18XJJF88","9 months ago",1821791],["iPad 11","iPad","18.5","+1 (469) 430-7826","CJ2MG9D3W3","a year ago",1816797],["iPad 13","iPad (A16)","26.5","","L39Q3LCX6Y","6 months ago",1816840],["iPad 14","iPad (6th gen)","17.7.11","+1 (469) 768-4617","GG7X1FKMJF88","10 minutes ago",1821789],["iPad 15","iPad (10th gen)","18.7.7","+1 (469) 514-7595","T2G266R072","34 minutes ago",1816886],["iPad 16","iPad (6th gen)","17.7.11","+1 (469) 604-6464","F6QK900XJF88","14 days ago",1816785],["iPad 17","iPad (10th gen)","26.5","+1 (972) 565-4496","G7NDC6WYFY","10 minutes ago",1821792],["iPad 19","iPad (10th gen)","26.5","+1 (469) 971-3016","GPFX7H9JJL","5 months ago",1814383],["iPad 2","iPad (10th gen)","18.3.1","+1 (469) 768-4240","D74F6FJQG2","10 minutes ago",1821794],["iPad 20","iPad Air (3rd gen)","18.3.2","","F8QCQ008LMWV","a year ago",1816914],["iPad 21","iPad (10th gen)","26.6.1","+1 (469) 971-8196","KX77N2X1WT","9 minutes ago",1821804],["iPad 3","iPad Air (5th gen)","26.6.1","+1 (945) 289-7191","KY7KC74M0P","35 minutes ago",1816858],["iPad 4","iPad (6th gen)","17.7.11","","GG7X15WUJF88","35 minutes ago",1816852],["iPad 6","iPad (6th gen)","17.7.11","+1 (469) 492-4034","DMPWG0STJF8D","3 months ago",1821784]]
+    .map(r=>({id:r[6],name:r[0],model:r[1],os:r[2],phone:r[3],serial:r[4],enrolledAgo:r[5],deviceName:r[7]||"",group:"Field",status:"enrolled",lastSeen:"",battery:""}));
+  let D=null, err="", code="", flt="all", q="", busy=false;
+  const ago=iso=>{ const t=Date.parse(iso); if(!t) return ""; const m=Math.round((Date.now()-t)/60000); if(m<1) return "just now"; if(m<60) return m+" min ago"; const h=Math.round(m/60); if(h<48) return h+" h ago"; return Math.round(h/24)+" days ago"; };
+  const age=iso=>{ const t=Date.parse(iso); return t?(Date.now()-t)/3600000:null; };
+  const maj=v=>parseInt(String(v||"0"),10)||0;
+  const pct=b=>{ const n=parseInt(String(b||""),10); return isNaN(n)?null:n; };
+  const digits=p=>String(p||"").replace(/\D/g,"");
+  function list(){ return (D&&D.devices)||PASTED; }
+  function paint(){
+    let box=sec.querySelector(".dv-body"); if(!box){ sec.insertAdjacentHTML("beforeend",`<div class="dv-body"></div>`); box=sec.querySelector(".dv-body"); }
+    const all=list(), live=!!(D&&Array.isArray(D.devices)), newest=Math.max(...all.map(d=>maj(d.os)));
+    const seenH=d=>age(d.lastSeen), stale=d=>live&&seenH(d)!=null&&seenH(d)>24, recent=d=>live&&seenH(d)!=null&&seenH(d)<=1;
+    const low=d=>{ const b=pct(d.battery); return b!=null&&b<20; }, behind=d=>maj(d.os)<newest;
+    const dupNum={}; all.forEach(d=>{ const k=digits(d.phone); if(k) (dupNum[k]=dupNum[k]||[]).push(d.name); });
+    const shown=all.filter(d=>(flt==="all")||(flt==="stale"&&stale(d))||(flt==="low"&&low(d))||(flt==="old"&&behind(d))||(flt==="nophone"&&!d.phone))
+      .filter(d=>!q||[d.name,d.deviceName,d.model,d.phone,d.serial,d.os].join(" ").toLowerCase().includes(q))
+      .sort((a,b)=>String(a.name).localeCompare(String(b.name),undefined,{numeric:true}));
+    const n={all:all.length,stale:all.filter(stale).length,low:all.filter(low).length,old:all.filter(behind).length,nophone:all.filter(d=>!d.phone).length,recent:all.filter(recent).length};
+    const tile=(v,t,c)=>`<div class="dv-tile ${c||""}"><b>${v}</b><span>${t}</span></div>`;
+    const chip=(k,t)=>`<button type="button" class="dv-chip ${flt===k?"on":""}" data-dvf="${k}">${t} ${n[k]}</button>`;
+    const card=d=>{ const b=pct(d.battery), bc=b==null?"#8c8580":b<20?"#ef4444":b<50?"#F5B301":"#3ddc84", dup=(dupNum[digits(d.phone)]||[]).filter(x=>x!==d.name);
+      return `<div class="dv-card ${stale(d)?"stale":""}"><div class="dv-top"><div><b>${E(d.name)}</b><small>${E(d.model)}${d.deviceName&&d.deviceName!==d.name?" · shows as “"+E(d.deviceName)+"”":""}</small></div>
+        ${live?(stale(d)?`<span class="fl bad">Not seen ${E(ago(d.lastSeen))}</span>`:recent(d)?`<span class="fl ok">● Online</span>`:`<span class="fl mute">${E(ago(d.lastSeen))}</span>`):""}</div>
+        <div class="dv-row"><span class="fl ${maj(d.os)>=newest?"ok":maj(d.os)<18?"bad":"warn"}">iPadOS ${E(d.os||"?")}</span>${b!=null?`<span class="dv-batt"><i style="--b:${b}%;--bc:${bc}"></i>${b}%</span>`:""}${d.free!=null&&d.capacity?`<span>${Math.round(d.free)} of ${Math.round(d.capacity)} GB free</span>`:""}</div>
+        <div class="dv-row">${d.phone?`📞 <a href="tel:${digits(d.phone)}">${E(d.phone)}</a> <a href="sms:${digits(d.phone)}">Text</a>`:`<span style="color:#8c8580">No phone number</span>`}${dup.length?` <span class="fl warn">Same number as ${E(dup.join(", "))}</span>`:""}</div>
+        <div class="dv-foot"><span>${E(d.serial)}${live?"":d.enrolledAgo?" · enrolled "+E(d.enrolledAgo):""}</span><a href="https://a.simplemdm.com/admin/devices/${E(d.id)}" target="_blank" rel="noopener">Open in SimpleMDM ↗</a></div></div>`; };
+    box.innerHTML=`${live?"":`<div class="dv-note">${code==="setup"?`Showing the list you pasted at 11:41 AM. To keep it up to date on its own, CHIEF needs a SimpleMDM API key: in SimpleMDM go to <b>Settings → API</b>, add a key with read access to Devices, and send it to Claude.`:`Showing the list you pasted at 11:41 AM. ${err?"Couldn't reach SimpleMDM: "+E(err):"Connecting to SimpleMDM…"}`}</div>`}
+      <div class="dv-tiles">${tile(all.length,"Field iPads")}${live?tile(n.recent,"checked in the last hour","ok")+tile(n.stale,"not seen in a day",n.stale?"bad":"ok")+tile(n.low,"battery under 20%",n.low?"bad":"ok"):""}${tile(n.old,"not on iPadOS "+newest,n.old?"":"ok")}${tile(n.nophone,"without a phone number",n.nophone?"":"ok")}</div>
+      <div class="dv-bar"><input type="search" id="dvQ" placeholder="Find an iPad by name, number, serial or model" value="${E(q)}">${chip("all","All")}${live?chip("stale","Not seen")+chip("low","Low battery"):""}${chip("old","Older iPadOS")}${chip("nophone","No number")}</div>
+      <div class="dv-meta"><span>${live?"From SimpleMDM · updated "+E(new Date(D.asOf).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}))+" · refreshes every 2 minutes":"From your pasted list"}</span>${live?`<button type="button" class="dc-btn sm" id="dvRefresh">${busy?"Refreshing…":"↻ Refresh"}</button>`:""}</div>
+      <div class="dv-grid">${shown.map(card).join("")||`<div style="color:#8c8580">No iPads match.</div>`}</div>`;
+  }
+  async function load(fresh){ if(typeof PASS==="undefined"||!PASS){ setTimeout(()=>load(true),3000); return; }
+    busy=true; try{ D=await api("/api/devices"+(fresh?"?fresh=1":"")); err=""; code=""; }catch(e){ const m=String((e&&e.message)||e); err=m; code=/not_configured|SIMPLEMDM_API_KEY/.test(m)?"setup":"error"; } busy=false;
+    if(sec.classList.contains("on")) { const a=document.activeElement, typing=a&&a.id==="dvQ"; if(!typing) paint(); } }
+  sec.addEventListener("click",e=>{ const f=e.target.closest("[data-dvf]"); if(f){ flt=f.dataset.dvf; paint(); return; } if(e.target.closest("#dvRefresh")){ busy=true; paint(); load(true); } });
+  sec.addEventListener("input",e=>{ if(e.target.id==="dvQ"){ q=e.target.value.trim().toLowerCase(); const pos=e.target.selectionStart; paint(); const i=document.getElementById("dvQ"); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(x){} } } });
+  let wasOn=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!wasOn) paint(); wasOn=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
+  setTimeout(()=>load(),2000); setInterval(()=>load(),2*60000);
+  if(sec.classList.contains("on")) paint();
 })();
 </script>
 </body>
