@@ -6544,34 +6544,26 @@ ${text.slice(0,40000)}`;
       if(!j){ j={id:newId(),added:Date.now(),source:"SmartMoving",status:"new",check:{},log:[],phone:"",email:""}; jobs().push(j); added++; } else updated++;
       ["smNum","customer","date","time","type","hours","arrive"].forEach(k=>{ if(n[k]) j[k]=n[k]; });
       ["from","to"].forEach(k=>{ if(!n[k]) return; if(hasStreet(j[k]) && !hasStreet(n[k])) return; j[k]=n[k]; });
-      // crews stay as you set them. When SmartMoving moves the job to another truck/crew, the job moves too and takes that truck's crew.
-      const hasCrew=!!(j.lead||j.lead2||(j.movers||[]).length), dd=n.date||j.date;
+      // SmartMoving decides each job's crew: every update copies its truck, lead and crew members onto the job
       const sig=x=>truckCodes([x.truck,x.truck2].filter(Boolean).join(" ")).sort().join("|"), smSig=sig(n);
-      // the crew already on a truck today: a crew card, or another job on that truck that SmartMoving still has there
-      const crewOn=code=>{ const x=jobs().find(y=>y!==j && y.date===dd && !y.gone && (y.lead||(y.movers||[]).length) && truckCodes([y.truck,y.truck2].filter(Boolean).join(" ")).includes(code) && ((!y.customer&&!y.smNum) || !y.smSig || y.smSig.split("|").includes(code)));
-        if(!x) return null; const two=truckCodes(x.truck2||"").includes(code)&&!truckCodes(x.truck||"").includes(code);
-        return {lead:two?(x.lead2||""):(x.lead||""), movers:two?[]:(x.movers||[]).slice(), crewTime:x.crewTime||""}; };
-      const own=code=>{ if(truckCodes(j.truck||"").includes(code) && (j.lead||(j.movers||[]).length)) return {lead:j.lead||"",movers:(j.movers||[]).slice(),crewTime:j.crewTime||""};
-        if(truckCodes(j.truck2||"").includes(code) && j.lead2) return {lead:j.lead2,movers:[],crewTime:""}; return null; };
-      const fromSm=(t,lead)=>{ const codes=truckCodes(t||""); const c=codes.length?(own(codes[0])||crewOn(codes[0])):null; return c||{lead:lead||"",movers:null}; };
-      const takeSm=()=>{ const m1=n.mv1||n.movers||[], m2=n.mv2||[];
-        const c1=fromSm(n.truck,n.lead), c2=n.truck2?fromSm(n.truck2,n.lead2):null;
-        j.trucks=n.trucks||j.trucks; j.truck=n.truck; j.truck2=n.truck2||"";
-        j.lead=c1.lead||n.lead||""; j.lead2=n.truck2?((c2&&c2.lead)||n.lead2||""):"";
-        const mv=[...(c1.movers===null?m1:c1.movers), ...(c2?(c2.movers===null?m2:c2.movers):[])];
-        j.movers=cleanMovers(j.lead,j.lead2,[...new Set(mv)]);
-        const ct=c1.crewTime||(c2&&c2.crewTime); if(ct) j.crewTime=ct; };
-      if(!hasCrew){ takeSm(); }
-      else if(smSig && smSig!==sig(j) && smSig!==(j.smSig||"")){
-        const was=[[j.truck,j.truck2].filter(Boolean).join(" & "),first(j.lead)].filter(Boolean).join(" ");
-        takeSm();
-        (j.log=j.log||[]).push({t:Date.now(),m:"Moved by SmartMoving: "+(was||"no truck")+" → "+[[j.truck,j.truck2].filter(Boolean).join(" & "),first(j.lead)].filter(Boolean).join(" ")});
-        try{ toast("🔁 "+(j.customer||"#"+j.smNum)+" moved to "+[j.truck,first(j.lead)].filter(Boolean).join(" ")); }catch(e){}
+      const m1=n.mv1||n.movers||[], m2=n.truck2?(n.mv2||[]):[], smCrew=!!(n.lead||n.lead2||m1.length||m2.length);
+      if(smSig||smCrew){
+        const snap=()=>[[j.truck,j.truck2].filter(Boolean).join(" & "),j.lead||"",j.lead2||"",(j.movers||[]).join(", ")];
+        const was=snap(), wasTruck=sig(j);
+        if(smSig){ j.trucks=n.trucks||j.trucks; j.truck=n.truck; j.truck2=n.truck2||""; }
+        if(smCrew){ j.lead=n.lead||""; j.lead2=n.lead2||""; j.movers=cleanMovers(j.lead,j.lead2,[...new Set([...m1,...m2])]); }
+        const now=snap();
+        if(was.join("|")!==now.join("|") && (was[0]||was[1]||was[3])){
+          if(smSig && wasTruck && smSig!==wasTruck){
+            (j.log=j.log||[]).push({t:Date.now(),m:"Moved by SmartMoving: "+([was[0],first(was[1])].filter(Boolean).join(" ")||"no truck")+" → "+[now[0],first(now[1])].filter(Boolean).join(" ")});
+            try{ toast("🔁 "+(j.customer||"#"+j.smNum)+" moved to "+[j.truck,first(j.lead)].filter(Boolean).join(" ")); }catch(e){}
+          } else (j.log=j.log||[]).push({t:Date.now(),m:"Crew from SmartMoving: "+[[now[1],now[2]].filter(Boolean).join(" & "),now[3]].filter(Boolean).join(" · ")});
+        }
       }
       if(smSig) j.smSig=smSig;
       if(!j.order && n.order) j.order=n.order;
       j.boardAt=Date.now();
-      if(n.crewTime && !j.crewTime) j.crewTime=n.crewTime; if(/\bLLC\b/i.test(n.crewLabel||"")) [n.lead,n.lead2].forEach(l=>l&&setKind(l,"llc"));
+      if(n.crewTime) j.crewTime=n.crewTime; if(/\bLLC\b/i.test(n.crewLabel||"")) [n.lead,n.lead2].forEach(l=>l&&setKind(l,"llc"));
       if(n.notes && !(j.notes||"").includes(n.notes)) j.notes=n.notes;
       j.fromCity=cityOf(j.from); j.toCity=cityOf(j.to); j.edited=Date.now();
       const smMin=x=>{ const m=String(x||"").match(/@\s*(\d{1,2}):(\d{2})\s*([AP])M/i); return m?((+m[1]%12)+(/p/i.test(m[3])?12:0))*60+(+m[2]):null; };
