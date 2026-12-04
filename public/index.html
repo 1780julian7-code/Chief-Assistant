@@ -6561,7 +6561,7 @@ ${text.slice(0,40000)}`;
         j.movers=cleanMovers(j.lead,j.lead2,[...new Set(mv)]);
         const ct=c1.crewTime||(c2&&c2.crewTime); if(ct) j.crewTime=ct; };
       if(!hasCrew){ takeSm(); }
-      else if(smSig && j.smSig && smSig!==j.smSig && smSig!==sig(j)){
+      else if(smSig && smSig!==sig(j) && smSig!==(j.smSig||"")){
         const was=[[j.truck,j.truck2].filter(Boolean).join(" & "),first(j.lead)].filter(Boolean).join(" ");
         takeSm();
         (j.log=j.log||[]).push({t:Date.now(),m:"Moved by SmartMoving: "+(was||"no truck")+" → "+[[j.truck,j.truck2].filter(Boolean).join(" & "),first(j.lead)].filter(Boolean).join(" ")});
