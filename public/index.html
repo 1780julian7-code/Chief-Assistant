@@ -7429,6 +7429,9 @@ body.pro:not(.pg-inner) header.fhhero .pro-greet p{margin-top:4px}
       <section class="st-card"><h3>🚚 Crews</h3><p>How SmartMoving changes the crews on your jobs.</p>
         ${row("Update crews from SmartMoving","On: every SmartMoving change to a truck, lead or crew member is copied onto the job. Off: SmartMoving only fills in a crew a job doesn't have yet, and never changes one after that.",sw("smCrewSync",s.smCrewSync===true))}
       </section>
+      ${typeof dbReady!=="undefined"?"":`<section class="st-card"><h3>📲 Phone alerts</h3><p>Sent to the ntfy app on your phone, even when CHIEF is closed.</p>
+        ${row("Equipment check in & out","An alert each time gear is checked out, checked back in or reported damaged in the equipment app.",sw("equipAlerts",s.equipAlerts!==false))}
+      </section>`}
       <section class="st-card"><h3>👥 Team assignments</h3><p>Who handles which kind of SmartMoving job. One line per person.</p>
         <textarea data-set="team" placeholder="Leon: box deliveries">${E(s.team||"")}</textarea>
       </section>

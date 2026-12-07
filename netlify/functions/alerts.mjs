@@ -1,6 +1,6 @@
 // Runs every 5 minutes on Netlify. Pushes due reminders, daily duties, upcoming events and emails-to-send
 // to your phone (ntfy and/or Twilio SMS), even when the CHIEF page is closed.
-import { loadState, getJSON, setJSON, notify, localToDate, dateToLocal, fmtTime, fetchEquipment } from "../lib/core.mjs";
+import { loadState, getJSON, setJSON, notify, localToDate, dateToLocal, fmtTime, fetchEquipment, equipSnap, equipChanges } from "../lib/core.mjs";
 
 const isWholeCrew = (n) => /^(the\s+)?(crew|whole crew|all|everyone|team|all crew)$/i.test(String(n || "").trim());
 
@@ -70,6 +70,16 @@ export async function runAlerts(now = new Date()) {
         } else log[key] = nowMs; // all good today, don't check again
       } catch (e) { /* app unreachable: try again next run */ }
     }
+  }
+
+  // Every check out, check in and damage report in the equipment app (Settings → Phone alerts → Equipment to turn off)
+  if (process.env.EQUIPMENT_STATUS_URL && state.settings.equipAlerts !== false) {
+    try {
+      const cur = equipSnap(await fetchEquipment({ maxAgeMs: 0 }));
+      const prev = await getJSON("equip-snap", null);
+      if (prev) { const ch = equipChanges(prev, cur); if (ch) jobs.unshift({ key: `equipmove:${nowMs}`, title: ch.title, message: ch.message }); }
+      await setJSON("equip-snap", cur);
+    } catch (e) { /* equipment app unreachable: try next run */ }
   }
 
   const results = [];

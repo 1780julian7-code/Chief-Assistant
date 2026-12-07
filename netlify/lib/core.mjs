@@ -412,6 +412,45 @@ export async function fetchEquipment({ maxAgeMs = 60000 } = {}) {
   equipCache = { at: Date.now(), data };
   return data;
 }
+/* Equipment check in/out alerts: a snapshot of who has what, compared run to run (every 5 minutes). */
+export function equipSnap(eq) {
+  const held = {}, broken = {};
+  const qtyOf = (name) => { const m = String(name || "").match(/\s*[×x]\s*(\d+)\s*$/); return m ? +m[1] : 1; };
+  const baseOf = (name) => String(name || "").replace(/\s*[×x]\s*\d+\s*$/, "").trim();
+  for (const o of (Array.isArray(eq.checkedOut) ? eq.checkedOut : [])) {
+    const item = baseOf(o.name), who = String(o.with || "").trim();
+    const k = item.toLowerCase() + "|" + who.toLowerCase();
+    const h = held[k] || (held[k] = { item, who, truck: o.truck || "", n: 0 });
+    h.n += qtyOf(o.name); if (o.truck) h.truck = o.truck;
+  }
+  for (const r of (eq.needsRepair || [])) { const item = baseOf(r.name); broken[item.toLowerCase()] = { item, n: qtyOf(r.name), note: r.note || "" }; }
+  return { full: Array.isArray(eq.checkedOut), out: Number(eq.out) || 0, held, broken };
+}
+export function equipChanges(prev, cur) {
+  const lines = []; let outs = 0, ins = 0, dmg = 0;
+  const q = (n) => (n > 1 ? " ×" + n : "");
+  if (prev.full && cur.full) {
+    for (const [k, h] of Object.entries(cur.held)) {
+      const d = h.n - ((prev.held[k] || {}).n || 0);
+      if (d > 0) { outs++; lines.push(`📤 Out: ${h.item}${q(d)} — ${h.who || "?"}${h.truck ? " (" + h.truck + ")" : ""}`); }
+    }
+    for (const [k, h] of Object.entries(prev.held)) {
+      const d = h.n - ((cur.held[k] || {}).n || 0);
+      if (d > 0) { ins++; lines.push(`📥 Back: ${h.item}${q(d)} — was with ${h.who || "?"}`); }
+    }
+  } else if (cur.out !== prev.out) {
+    const d = cur.out - prev.out;
+    if (d > 0) outs++; else ins++;
+    lines.push(d > 0 ? `📤 ${d} more checked out (${cur.out} out now)` : `📥 ${-d} checked back in (${cur.out} out now)`);
+  }
+  for (const [k, b] of Object.entries(cur.broken)) {
+    const d = b.n - ((prev.broken[k] || {}).n || 0);
+    if (d > 0) { dmg++; lines.push(`⚠️ Damaged: ${b.item}${q(d)}${b.note ? " — " + b.note : ""}`); }
+  }
+  for (const [k, b] of Object.entries(prev.broken)) if (!cur.broken[k]) lines.push(`🔧 Fixed: ${b.item}`);
+  const title = dmg ? "Equipment: damage reported" : outs && ins ? "Equipment checked out & in" : outs ? "Equipment checked out" : "Equipment checked in";
+  return lines.length ? { title, message: lines.slice(0, 12).join("\n") + (lines.length > 12 ? `\n+${lines.length - 12} more` : "") } : null;
+}
 export function equipmentLine(eq) {
   if (!eq) return "";
   const parts = [`Equipment: ${eq.available ?? "?"} of ${eq.total ?? "?"} available, ${eq.out ?? 0} out`];
