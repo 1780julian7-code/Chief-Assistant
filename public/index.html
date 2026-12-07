@@ -4105,6 +4105,7 @@ body.pro .mnav button.on,body.pro .mnav button.on span{color:#ff6b70!important}
     {id:"crewjobs", title:"Crew Jobs", sub:"Each crew's jobs for the day: 1st job, 2nd job, trailer, lead and movers."},
     {id:"jobtrack", title:"Job Tracker", sub:"Every SmartMoving move for the day: the truck & crew board, times, and where each job stands."},
     {id:"devices", title:"iPads", sub:"Your Field iPads from SimpleMDM: iPadOS updates, where they are, battery and phone numbers. Kept current on its own."},
+    {id:"equipment", title:"Equipment", sub:"Live from the equipment app: what's checked out, who has it, which trailer, and every check in and check out.", panel:"p-equip"},
     {id:"inspect", title:"Inspections", sub:"Truck and trailer inspections, units out of service, equipment and alerts from the Firehouse Fleet App."},
     {id:"schedule", title:"Schedule", sub:"Your week on a calendar, plus every upcoming job, estimate and event.", panel:"p-events"},
     {id:"calls", title:"Calls & reminders", sub:"Who you need to call and when. Overdue calls are highlighted.", panel:"p-reminders"},
@@ -5208,14 +5209,7 @@ body.pro #bubbles .bubble.dc-tile{--acc:#14b8a6}
 })();
 </script>
 
-<style id="noEquipCss">
-/* ===== Equipment tab removed ===== */
-#p-equip,#mnav [data-go="p-equip"],#bubbles [data-bub="p-equip"],#proSide [data-pg="equipment"],#proSide [data-go="p-equip"]{display:none!important}
-</style>
-<script>
-(()=>{ const clean=()=>document.querySelectorAll('#mnav [data-go="p-equip"],#bubbles [data-bub="p-equip"]').forEach(x=>x.remove()); clean();
-  if(/^#equip/.test(location.hash)) try{ window.proRoute("overview"); }catch(e){} })();
-</script>
+<!-- Equipment is back: its own page (Equipment in the menu) -->
 <style id="animCss">
 /* ===== ANIMATION: page entrances, staggered cards, count-up numbers, hover motion ===== */
 @keyframes anUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
