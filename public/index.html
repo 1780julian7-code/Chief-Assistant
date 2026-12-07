@@ -6473,7 +6473,7 @@ ${text.slice(0,40000)}`;
     const L=String(text||"").split(/\r?\n/).map(x=>x.replace(/[​-‍﻿]/g,"").replace(/\s+/g," ").trim());
     const JOB=/^(\d{5,8}-\d{1,3})(?:\s+-\s+(.+))?$/;
     if(!L.some(l=>JOB.test(l)) || !L.some(l=>l==="local_shipping"||l==="person")) return null;
-    const ICONS=/^(person|local_shipping|hourglass|reduce_capacity|domain|info|home|schedule|place|location_on|arrow_forward|chat|comment|notes|more_vert|campaign|bigtop_updates|filters|jobs|templates)$/i;
+    const ICONS=/^(person|local_shipping|hourglass|reduce_capacity|domain|info|home|schedule|place|location_on|arrow_forward|chat|comment|notes|more_vert|campaign|bigtop_updates|filters|jobs|templates|chevron_right|chevron_left|expand_more|expand_less)$/i;
     const HDR=/^(\d+\s*TRK\b|TRL\s*\d+|TRK\s*\d+|TRUCK\s*\d+|BOX\b)/i;
     const t12=s=>{ const m=String(s||"").match(/\b(\d{1,2})(?::([0-5]\d))?\s*([ap])\.?\s*m?\.?(?![a-z])/i); if(!m) return ""; return (+m[1])+":"+(m[2]||"00")+" "+(m[3].toUpperCase()==="P"?"PM":"AM"); };
     let date=""; for(const l of L){ const m=l.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if(m){ date=m[3]+"-"+pad2(+m[1])+"-"+pad2(+m[2]); break; } }
@@ -6504,7 +6504,7 @@ ${text.slice(0,40000)}`;
       if(expT && /^\d+$/.test(l)){ job.tn=+l; expT=false; continue; }
       expT=false;
       if(!job.title){ job.title=l.replace(/^-\s*/,"").trim(); continue; }
-      if(SMST.test(l)){ job.sm=l; continue; }
+      if(SMST.test(l) && !(/^\s*(job\s+)?pack(ing|ed)?\s*$/i.test(l))){ job.sm=l; continue; }
       if(/^\d{1,2}[ap]$/i.test(l)){ job.arrive=l.toLowerCase(); continue; }
       if(/^\d+(\.\d+)?\s*hrs?$/i.test(l)){ job.hours=parseFloat(l); continue; }
       if(/^\d{1,2}(:\d{2})?\s*[ap]\.?m\.?(\s*-\s*\d{1,2}(:\d{2})?\s*[ap]\.?m\.?)?$/i.test(l)){ job.time=l; continue; }
@@ -6519,7 +6519,7 @@ ${text.slice(0,40000)}`;
       const pick=nm=>{ if(!nm) return ""; const ix=mem.findIndex(x=>x.toLowerCase().slice(0,3)===nm.toLowerCase().slice(0,3)); if(ix>=0){ const v=mem[ix]; mem.splice(ix,1); return v; } return nm; };
       const lead=pick(c.leads[0]), lead2=pick(c.leads[1]);
       c.jobs.forEach((j,i)=>{ const size=j.size||"";
-        const type=/load only/i.test(size+" "+j.title)?"Load only":/unload/i.test(size)?"Unload only":/pack/i.test(size)?"Pack":/storage/i.test(size)?"Storage":"Move";
+        const type=/pod\s*un-?load/i.test(size)?"Pod unload":/\bpods?\b/i.test(size)?"Pod load":/load only/i.test(size+" "+j.title)?"Load only":/unload/i.test(size)?"Unload only":/pack/i.test(size)?"Pack":/storage/i.test(size)?"Storage":"Move";
         out.push({smNum:j.jobno, customer:j.title||"", date, order:i+1, time:j.time||"", crewTime:c.start?"Start @ "+c.start:"", crewLabel:c.label, arrive:j.arrive, from:j.from, to:j.to,
           truck:c.trls[0]||"", truck2:c.trls[1]||"", lead, lead2, movers:mem.slice(), trucks:j.tn||c.trls.length||1, hours:j.hours?String(j.hours):"", type,
           notes:[size,...j.notes,c.note?"Crew note: "+c.note:""].filter(Boolean).join(" · "), sm:j.sm||"", fromBoard:true}); });
@@ -6567,6 +6567,9 @@ ${text.slice(0,40000)}`;
       }
       if(smSig) j.smSig=smSig;
       if(!j.order && n.order) j.order=n.order;
+      if(n.type && n.type!=="Move" && j.type!==n.type) j.type=n.type;
+      if(j.notes && /chevron_right/.test(j.notes)) j.notes=j.notes.split(" · ").filter(x=>!/^chevron_(right|left)$/.test(x)).join(" · ");
+      if(/^\s*(job\s+)?pack(ing|ed)?\s*$/i.test(j.smStatus||"")){ j.smStatus=""; if(j.stage==="Packing" && !n.sm){ j.stage="Scheduled"; j.stageAt=""; if(Array.isArray(j.track)) j.track=j.track.filter(t=>t.s!=="Packing"); (j.log=j.log||[]).push({t:Date.now(),m:"Status reset: \"PACKING\" was a SmartMoving label, not a status"}); } }
       j.boardAt=Date.now();
       if(n.crewTime) j.crewTime=n.crewTime; if(/\bLLC\b/i.test(n.crewLabel||"")) [n.lead,n.lead2].forEach(l=>l&&setKind(l,"llc"));
       if(n.notes && !(j.notes||"").includes(n.notes)) j.notes=n.notes;
