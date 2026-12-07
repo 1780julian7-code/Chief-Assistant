@@ -6545,6 +6545,7 @@ ${text.slice(0,40000)}`;
     rows.forEach(n=>{
       let j=jobs().find(x=>x.smNum===n.smNum) || jobs().find(x=>!x.smNum && x.customer && n.customer && x.customer.trim().toLowerCase()===n.customer.trim().toLowerCase() && x.date===n.date);
       if(!j){ j={id:newId(),added:Date.now(),source:"SmartMoving",status:"new",check:{},log:[],phone:"",email:""}; jobs().push(j); added++; } else updated++;
+      j.missCount=0; j.missAt=0; if(j.offBoard) delete j.offBoard;
       ["smNum","customer","date","time","type","hours","arrive"].forEach(k=>{ if(n[k]) j[k]=n[k]; });
       ["from","to"].forEach(k=>{ if(!n[k]) return; if(hasStreet(j[k]) && !hasStreet(n[k])) return; j[k]=n[k]; });
       // SmartMoving decides each job's crew: every update copies its truck, lead and crew members onto the job
@@ -6581,6 +6582,18 @@ ${text.slice(0,40000)}`;
       const older=n.sm && j.smStatus && smMin(n.sm)!=null && smMin(j.smStatus)!=null && smMin(n.sm)<smMin(j.smStatus);
       if(n.sm && n.sm!==j.smStatus && !older){ j.smStatus=n.sm; const st=smStage(n.sm); if(!(j.stage==="Done" && st!=="Done") && setStage(j,st,n.sm)) changes.push({id:j.id,who:j.customer||("#"+j.smNum),truck:[j.truck,(j.lead||"").split(" ")[0]].filter(Boolean).join(" "),s:st,raw:n.sm}); }
     });
+    // a job that was on today's board and is gone from it (SmartMoving moved it to another day, or cancelled it):
+    // after 3 board reads over 3+ minutes without it, take it off today. It comes back on its new day when SmartMoving shows it there.
+    if(rd.date && rd.date===today() && rows.filter(n=>n.smNum).length>=5){
+      const seenNums=new Set(rows.map(n=>n.smNum).filter(Boolean)), dayStart=new Date(); dayStart.setHours(0,0,0,0);
+      jobs().filter(j=>j.date===rd.date && j.smNum && !seenNums.has(j.smNum) && j.boardAt && j.boardAt>=dayStart.getTime() && j.stage!=="Done").forEach(j=>{
+        j.missCount=(j.missCount||0)+1; if(!j.missAt) j.missAt=Date.now();
+        if(j.missCount>=3 && Date.now()-j.missAt>=3*60000){
+          const was=j.date; j.date=""; j.offBoard={from:was,at:Date.now()}; j.edited=Date.now(); j.missCount=0; j.missAt=0;
+          (j.log=j.log||[]).push({t:Date.now(),m:"No longer on SmartMoving's board for "+was+" (moved to another day or cancelled), so it's off today. It comes back when SmartMoving shows it on its new day."});
+          try{ toast("📅 "+(j.customer||"#"+j.smNum)+" is no longer on today's SmartMoving board"); }catch(e){}
+        } });
+    }
     // crew-only cards for trailers that now have a job are no longer needed
     const day=rd.date; if(day){ const codes=new Set(); rd.rows.forEach(n=>[n.truck,n.truck2].forEach(t=>truckCodes(t).forEach(c=>codes.add(c)))); state.jobs=jobs().filter(x=>!(x.date===day && !x.customer && !x.smNum && truckCodes(x.truck).some(c=>codes.has(c)))); }
     dedupe(); return {added,updated,changes};
