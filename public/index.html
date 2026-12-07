@@ -6448,6 +6448,9 @@ ${text.slice(0,40000)}`;
     if(si>=arrIdx || h){ return arrT?`<span class="smsx here" title="${tip}">📍 ${short?"":"Arrived "}${E(arrT)}</span>`:""; }
     if(w&&w.at){ const eta=clockM(w.eta), late=w.eta && (day||j.date)===today() && eta!=null && nowM()>eta;
       return `<span class="smsx${late?" late":""}" title="${tip}">📱 ${w.eta?(late?"ETA "+E(w.eta)+" passed":"ETA "+E(w.eta)):"On the way "+E(w.at)}${!short&&w.eta?` <small>· text ${E(w.at)}</small>`:""}</span>`; }
+    // En route for 10+ minutes and SmartMoving shows no on-the-way text to the customer
+    if(st==="En route" && (day||j.date)===today()){ const er=clockM(j.stageAt); if(er!=null && nowM()-er>=10)
+      return `<span class="smsx late" title="The crew went En route at ${E(j.stageAt)} and SmartMoving shows no on-the-way text to the customer yet">📵 ${short?"No ETA text":"No ETA text sent"}</span>`; }
     return ""; };
   function etaBox(j,after){ const e=j.eta||{}, sent=e.sent?etaFrom24(e.sent24||"")??clockM(e.sent):nowM();
     openModal("CREW ETA · "+(j.customer||"#"+j.smNum), [
@@ -7494,6 +7497,8 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
       // on-the-way text sent but the ETA has passed with no arrival
       const eta=jobs.filter(j=>j.arrSms&&j.arrSms.eta&&!j.hereSms&&["En route","Scheduled"].includes(st(j))).filter(j=>{ const m=String(j.arrSms.eta).match(/(\d{1,2}):(\d{2})\s*([AP])M/i); return m && nowM()>((+m[1]%12)+(/p/i.test(m[3])?12:0))*60+(+m[2]); });
       if(eta.length) out.push(`ETA passed with no arrival: ${list(eta.map(j=>j.customer||"#"+j.smNum))}.`);
+      const noTxt=jobs.filter(j=>st(j)==="En route" && !j.arrSms).filter(j=>{ const m=String(j.stageAt||"").match(/(\d{1,2}):(\d{2})\s*([AP])M/i); return m && nowM()-(((+m[1]%12)+(/p/i.test(m[3])?12:0))*60+(+m[2]))>=10; });
+      if(noTxt.length) out.push(`On the road with no ETA text to the customer: ${list(noTxt.map(j=>j.customer||"#"+j.smNum))}.`);
       const noCrew=jobs.filter(j=>!j.lead && !(j.movers||[]).length);
       if(noCrew.length) out.push(`${noCrew.length} job${noCrew.length>1?"s have":" has"} no crew: ${list(noCrew.slice(0,4).map(j=>j.customer||"#"+j.smNum))}.`);
     }
