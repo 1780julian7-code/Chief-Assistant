@@ -1580,6 +1580,26 @@ function parseSMCalendar(text){
   }
   return out;
 }
+// SmartMoving Office Calendar, read by the Firehouse extension (or pasted): add new office events to the Schedule,
+// and remove upcoming ones SmartMoving no longer has. Past events are never touched.
+function syncOffice(text){
+  const cal=parseSMCalendar(text).filter(c=>c.start); if(!cal.length) return {added:0,removed:0};
+  const dates=cal.map(c=>c.start.slice(0,10)).sort(), lo=dates[0], hi=dates[dates.length-1];
+  const startToday=new Date(); startToday.setHours(0,0,0,0); const todayK=toLocalISO(startToday).slice(0,10);
+  const seen={}, keys=new Set(); let added=0, removed=0;
+  cal.forEach(c=>{ const type=classifySM(c.title); const base=(c.title+"|"+c.start+"|"+type).toLowerCase(); seen[base]=(seen[base]||0)+1; const key=base+"#"+seen[base]; keys.add(key);
+    if(c.start.slice(0,10)<todayK) return;
+    const had=state.events.find(e=>e.smKey===key); if(had){ had.smOffice=true; return; }
+    const num=(c.title.match(/\b(\d{5,7})\b/)||[])[1];
+    state.events.push({id:uid(),title:c.title,start:c.start,location:"",alerted:false,source:"SmartMoving",smKey:key,smOffice:true,kind:type,owner:ownerFor(type),customer:"",phone:"",email:"",notes:num?"SmartMoving #"+num:""}); added++; });
+  // an upcoming office event inside the dates SmartMoving showed, that SmartMoving no longer has: it was moved or deleted there
+  const before=state.events.length;
+  state.events=state.events.filter(e=>{ if(!e.smOffice || !e.smKey) return true; const d=String(e.start||"").slice(0,10);
+    if(d<todayK || d<lo || d>hi) return true; return keys.has(e.smKey); });
+  removed=before-state.events.length;
+  if(added||removed){ save(); try{ render(); }catch(e){} }
+  return {added,removed};
+}
 function classifySM(title){ const t=title.toLowerCase();
   if(/\bmove\b|moving job/.test(t)) return "Move";
   if(/box deliver/.test(t)) return "Box Delivery";
@@ -6694,8 +6714,8 @@ ${text.slice(0,40000)}`;
     st.smPeople=[...had,...fresh].slice(-300); const n=mergePeople(fresh); save(); paint(); if(n) say(n+" crew name"+(n>1?"s":"")+" updated from SmartMoving"); }
   window.chiefExt=()=>extSeen; let extSeen=null; // this browser's Firehouse extension (null until it answers)
   window.addEventListener("message",e=>{ const d=e.data; if(d && d.source==="firehouse-ext" && d.type==="ext-hello" && (e.origin==="https://claude.ai"||e.origin===location.origin)){ { const vn=v=>String(v||"0").split(".").map(x=>+x||0).reduce((a,b)=>a*1000+b,0); if(!extSeen || vn(d.version)>=vn(extSeen.v)) extSeen={v:d.version,t:Date.now()}; else extSeen.t=Date.now(); } liveLine(); return; }
-    if(d && d.source==="firehouse-ext" && (d.type==="sm-addr"||d.type==="sm-crew"||d.type==="sm-sms") && (e.origin==="https://claude.ai"||e.origin===location.origin)){
-      if(d.type==="sm-addr") takeAddr(d.jobs); else if(d.type==="sm-sms") takeSms(d.jobs); else { if(d.date && d.rows) takeCrewDay(d.date,d.rows); takeCrewNames(d.names); } return; }
+    if(d && d.source==="firehouse-ext" && (d.type==="sm-addr"||d.type==="sm-crew"||d.type==="sm-sms"||d.type==="sm-office") && (e.origin==="https://claude.ai"||e.origin===location.origin)){
+      if(d.type==="sm-office"){ const r=syncOffice(String(d.text||"")); if(r.added||r.removed) toast("📅 Office calendar: "+[r.added?r.added+" new":"",r.removed?r.removed+" removed":""].filter(Boolean).join(", ")); return; } if(d.type==="sm-addr") takeAddr(d.jobs); else if(d.type==="sm-sms") takeSms(d.jobs); else { if(d.date && d.rows) takeCrewDay(d.date,d.rows); takeCrewNames(d.names); } return; }
     if(!d || d.source!=="firehouse-ext" || d.type!=="sm-board") return;
     if(!(e.origin==="https://claude.ai" || e.origin===location.origin)) return; takeBoard(String(d.text||""),d.t,false,String(d.url||"")); });
   const hello=()=>{ const m={source:"firehouse-app",type:"ready"}; try{ if(window.top && window.top!==window) window.top.postMessage(m,"*"); }catch(x){} try{ if(window.parent && window.parent!==window) window.parent.postMessage(m,"*"); }catch(x){} try{ window.postMessage(m,location.origin==="null"?"*":location.origin); }catch(x){} };

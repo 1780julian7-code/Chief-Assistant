@@ -171,6 +171,8 @@ export function buildItem(col, b, existing = {}) {
       if (has("title")) it.title = str(b.title, 300);
       if (has("start")) it.start = toLocalString(b.start);
       for (const k of ["location", "kind", "owner", "customer", "phone", "email", "notes", "source"]) if (has(k)) it[k] = str(b[k], 500);
+      if (has("smKey")) it.smKey = str(b.smKey, 300);
+      if (has("smOffice")) it.smOffice = !!b.smOffice;
       if (has("type")) it.kind = str(b.type, 100);
       if (!it.title) return { error: "title is required" };
       if (!it.start) return { error: "start is required (e.g. 2026-11-14T08:00)" };
