@@ -5746,6 +5746,12 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
       else { state.crew.push({id:newId(),name:nm,phone:"",role:"Mover",company:co}); n++; } });
     return n; }
   // a crew lead SmartMoving only shows by first name ("TRL 03 Jorge") gets the full name of the matching crew member
+  // a crew you set by hand in CHIEF stays yours: SmartMoving updates leave it alone until you tap "Use SmartMoving's crew"
+  function crewLocked(j){ const e=[...(j.log||[])].reverse().find(x=>/^(Crew (edited|removed|from SmartMoving|from Dispatch email)|Using SmartMoving's crew)/.test(x.m||"")); return !!e && /^Crew (edited|removed)/.test(e.m); }
+  // "A&H G R" and "A&H Geovany Rodriguez" are the same person: keep one name, the fullest
+  function personKey(n){ const w=String(n||"").replace(/^[\s*]+/,"").replace(/\(.*?\)/g," ").trim().split(/\s+/).filter(Boolean);
+    const pre=/^(A&H|AMG|STJ|JNM|A&H\.?)$/i.test(w[0]||"")?w.shift().toUpperCase():""; return pre+":"+w.map(x=>x[0]||"").join("").toLowerCase(); }
+  function oneEach(names){ const by=new Map(); (names||[]).forEach(n=>{ if(!n) return; const k=personKey(n), had=by.get(k); if(!had || String(n).length>String(had).length) by.set(k,n); }); return [...by.values()]; }
   function fullCrew(leads,movers){ const mv=[...(movers||[])].map(dn); const out=(leads||[]).map(l=>{ if(!l) return ""; let f=dn(l);
       if(!/\s/.test(f)){ const fl=f.toLowerCase(), ok=m=>!/^extra mover/i.test(m);
         let i=mv.findIndex(m=>ok(m) && m.toLowerCase().startsWith(fl));
@@ -5901,7 +5907,7 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
       <div class="movers">${d.movers.map((m,i)=>`<span class="mv">${E(dn(m))}<button type="button" data-rm="${i}" title="Remove ${E(m)}">×</button></span>`).join("")||`<span style="font-size:12.5px;color:#9aa2ae">No movers yet</span>`}</div>
       <div style="display:flex;gap:6px;margin-top:10px"><input id="cjAddM" list="cjNames" placeholder="Add a mover" style="flex:1"><button type="button" class="dc-btn sm" data-addm>＋ Add</button></div>
       <datalist id="cjNames">${crewNames().map(n=>`<option value="${E(n)}">`).join("")}</datalist></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">${isNew?"":`<button type="button" class="dc-btn" data-del style="${armed?"background:#7f1d1d;border-color:#ef4444;color:#fff":"color:#fca5a5"}">${armed?"Tap again to remove crew":"🗑 Remove crew"}</button>`}<span style="flex:1"></span><button type="button" class="dc-btn" data-x>Cancel</button><button type="button" class="dc-btn pri" data-save>Save crew</button></div></div>`;
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${isNew?"":`<button type="button" class="dc-btn" data-del style="${armed?"background:#7f1d1d;border-color:#ef4444;color:#fff":"color:#fca5a5"}">${armed?"Tap again to remove crew":"🗑 Remove crew"}</button>`}${!isNew && g && g.units.some(u=>(u.fam||[]).some(x=>(x.customer||x.smNum) && crewLocked(x)))?`<button type="button" class="dc-btn" data-smcrew title="Let SmartMoving set this crew again">↺ Use SmartMoving's crew</button>`:""}<span style="flex:1"></span><button type="button" class="dc-btn" data-x>Cancel</button><button type="button" class="dc-btn pri" data-save>Save crew</button></div></div>`;
       const ai=$("cjAddM"); ai.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); addM(); } });
     };
     const addM=()=>{ const ai=$("cjAddM"); const v=(ai&&ai.value||"").trim(); if(!v) return; if(!d.movers.some(m=>m.toLowerCase()===v.toLowerCase()) && !leadsLow().includes(v.toLowerCase())) d.movers.push(v); draw(); const n=$("cjAddM"); if(n) n.focus(); };
@@ -5917,6 +5923,8 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
         const ids=new Set(g.ids); state.jobs=jobs().filter(x=>!(ids.has(x.id) && !x.customer && !x.smNum));
         jobs().forEach(x=>{ if(ids.has(x.id)){ x.lead=""; x.lead2=""; x.movers=[]; x.edited=Date.now(); (x.log=x.log||[]).push({t:Date.now(),m:"Crew removed"}); } });
         save(); close(); paint(); return say("Crew removed"); }
+      if(e.target.closest("[data-smcrew]")){ g.units.forEach(u=>(u.fam||[]).forEach(x=>{ if(x.customer||x.smNum){ (x.log=x.log||[]).push({t:Date.now(),m:"Using SmartMoving's crew again"}); x.crewPageAt=0; x.smSig=""; x.edited=Date.now(); } }));
+        save(); close(); paint(); return say("SmartMoving's crew comes back on the next update"); }
       if(e.target.closest("[data-save]")){
         const pending=($("cjAddM")||{}).value; if(pending&&pending.trim()) addM();
         const cr=d.cr.map(c=>({truck:(c.truck||"").trim().toUpperCase().replace(/\s+/g," "),lead:(c.lead||"").trim()})).filter((c,i)=>i===0||c.truck||c.lead);
@@ -5951,7 +5959,7 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
         units.push({cr,movers:mv,ids:fam.map(y=>y.id),fam,job:fam.find(y=>y.customer||y.smNum)||null,two:cr.length>1||fam.length>1||(+j.trucks>1)}); });
       const groups=[]; units.forEach(u=>{ const key=u.cr.map(c=>c.truck+"/"+c.lead).join("&"); let g=groups.find(x=>x.key===key);
         if(!g){ g={key,date:k,cr:u.cr,truck:u.cr.map(c=>c.truck).filter(Boolean).join(" & "),lead:(u.cr.find(c=>c.lead)||{}).lead||"",movers:new Set(),ids:[],units:[]}; groups.push(g); }
-        u.movers.forEach(m=>g.movers.add(m)); g.ids.push(...u.ids); g.units.push(u); });
+        u.movers.forEach(m=>g.movers.add(m)); g.movers=new Set(oneEach([...g.movers])); g.ids.push(...u.ids); g.units.push(u); });
       groups.seen=seen;
       return groups.sort((a,b)=>(a.truck||"~").localeCompare(b.truck||"~",undefined,{numeric:true})); };
     const dayK=crewDay, groups=crewsOn(dayK); shownCrews=groups;
@@ -6554,8 +6562,8 @@ ${text.slice(0,40000)}`;
       if(smSig||smCrew){
         const snap=()=>[[j.truck,j.truck2].filter(Boolean).join(" & "),j.lead||"",j.lead2||"",(j.movers||[]).join(", ")];
         const was=snap(), wasTruck=sig(j);
-        if(smSig){ j.trucks=n.trucks||j.trucks; j.truck=n.truck; j.truck2=n.truck2||""; }
-        if(smCrew){ const truckSame=!wasTruck||!smSig||smSig===wasTruck, fromPage=j.crewPageAt&&Date.now()-j.crewPageAt<45*60000&&truckSame;
+        if(smSig && !crewLocked(j)){ j.trucks=n.trucks||j.trucks; j.truck=n.truck; j.truck2=n.truck2||""; }
+        if(smCrew && crewLocked(j)){ /* your crew: leave it */ } else if(smCrew){ const truckSame=!wasTruck||!smSig||smSig===wasTruck, fromPage=!!j.crewPageAt&&truckSame;
           j.lead=n.lead||j.lead||""; j.lead2=n.truck2?(n.lead2||j.lead2||""):(n.lead2||"");
           // the board shows a truck's lead but not always its movers: keep the movers CHIEF has unless the board lists some
           // (the Crew Confirmation page, read every few minutes, has everyone by full name and wins over the board's short names)
@@ -6668,7 +6676,7 @@ ${text.slice(0,40000)}`;
     jobs().filter(j=>j.date===date && (j.customer||j.smNum) && !j.gone).forEach(j=>{
       const c1=truckCodes(j.truck||"")[0], c2=truckCodes(j.truck2||"")[0];
       const ppl=[...(byTruck[c1]||[]).filter(x=>!isLead(x,j.lead)&&!isLead(x,j.lead2)), ...(c2?(byTruck[c2]||[]).filter(x=>!isLead(x,j.lead)&&!isLead(x,j.lead2)):[])];
-      if(!ppl.length) return; const list=[...new Set(ppl)];
+      if(!ppl.length || crewLocked(j)) return; const list=oneEach(ppl);
       j.crewPageAt=Date.now();
       if((j.movers||[]).join("|")===list.join("|")) return;
       j.movers=list; j.edited=Date.now(); n++;
@@ -6754,7 +6762,7 @@ ${text.slice(0,40000)}`;
       units.push({job:j,fam,cr,movers:[...mv],key:cr.filter(c=>c.lead||c.truck).length?cr.map(c=>c.truck+"/"+c.lead).join("&"):"none:"+j.id}); });
     // crew cards from the Dispatch email with no job yet
     day.filter(j=>!j.customer && !j.smNum && (j.lead||j.truck)).forEach(c=>{ const cr=crewsOf(c); units.push({job:null,fam:[c],cr,movers:(c.movers||[]).slice(),key:cr.map(z=>z.truck+"/"+z.lead).join("&")}); });
-    const rows=[]; units.forEach(u=>{ let r=rows.find(x=>x.key===u.key); if(!r){ r={key:u.key,cr:u.cr,movers:new Set(),units:[]}; rows.push(r); } u.movers.forEach(m=>r.movers.add(m)); r.units.push(u); });
+    const rows=[]; units.forEach(u=>{ let r=rows.find(x=>x.key===u.key); if(!r){ r={key:u.key,cr:u.cr,movers:new Set(),units:[]}; rows.push(r); } u.movers.forEach(m=>r.movers.add(m)); r.movers=new Set(oneEach([...r.movers])); r.units.push(u); });
     const rank=x=>[1,2,3].includes(+x.order)?+x.order:(()=>{ const m=minsOf(x.time); return m==null?9:(m<=510?1:2); })();
     rows.forEach(r=>{ const recs=r.units.flatMap(u=>u.fam), lead=(r.cr.find(c=>c.lead)||{}).lead||""; r.crewTime=crewTimeOf(recs,lead); r.kind=/^meet/i.test(r.crewTime)?"fh":(/^start/i.test(r.crewTime)&&!recs.some(x=>x.crewTime)?"llc":kindOf(lead,recs.map(x=>(x.truck||"")+" "+(x.notes||"")).join(" "))); r.cs=minsOf(r.crewTime.replace(/^.*@/,"")); });
     rows.forEach(r=>{ r.jobs=r.units.map(u=>u.job).filter(Boolean).sort((a,b)=>(rank(a)-rank(b))||((minsOf(a.time)??999)-(minsOf(b.time)??999)));
