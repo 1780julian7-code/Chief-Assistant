@@ -2482,6 +2482,7 @@ const fx = (()=>{
         ${trucks.length>1?`<div class="eq-filter"><select id="eqTruck"><option value="">All trailers</option>${trucks.map(t=>`<option ${t===truckFilter?"selected":""}>${E(t)}</option>`).join("")}</select></div>`:""}
         <div class="list eq-out">${list.length?list.map(i=>`<div class="item ${late.has(i.id)?"overdue":""}"><div class="when">${i.days?E(i.days+"d"):"TODAY"}</div><div class="body"><div class="title">${E(i.name)}</div><div class="sub">${E(i.with||"")}${i.truck?" · "+E(i.truck):""}</div></div></div>`).join(""):`<div class="empty">Nothing checked out${truckFilter?" on "+E(truckFilter):""}.</div>`}</div>`
       : ((eq.overdue||[]).length?`<div class="eq-sec">OVERDUE</div><div class="list eq-out">${eq.overdue.map(o=>`<div class="item overdue"><div class="when">${E(o.days+"d")}</div><div class="body"><div class="title">${E(o.name)}</div><div class="sub">${E(o.with)}</div></div></div>`).join("")}</div>`:"")}
+      ${(eq.recent||[]).length?`<div class="eq-sec">RECENT CHECK IN / OUT</div><div class="list eq-act">${eq.recent.slice(0,12).map(h=>{ const ic={out:"📤",in:"📥",damaged:"⚠️",undo:"↩",fixed:"🔧"}[h.a]||"•", verb={out:"Checked out",in:"Checked in",damaged:"Damaged",undo:"Undid",fixed:"Fixed"}[h.a]||h.a; const d=new Date(h.t), tm=isNaN(d)?"":(d.toDateString()===new Date().toDateString()?d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):d.toLocaleDateString([],{month:"short",day:"numeric"})); return `<div class="item"><div class="when">${E(tm)}</div><div class="body"><div class="title">${ic} ${E(h.name)}${h.q>1?" ×"+E(h.q):""}</div><div class="sub">${E(verb)} · ${E(h.who||"")}${h.truck?" · "+E(h.truck):""}${h.note?" · "+E(h.note):""}</div></div></div>`; }).join("")}</div>`:""}
       ${(eq.counts||[]).length?`<div class="eq-sec">COUNTS</div><div class="list">${eq.counts.map(c=>`<div class="item"><div class="when">${E(c.left)}/${E(c.total)}</div><div class="body"><div class="title">${E(c.name)}</div><div class="sub">${E(c.out)} out${c.broken?` · ${E(c.broken)} broken`:""}</div></div></div>`).join("")}</div>`:""}
       ${(eq.needsRepair||[]).length?`<div class="eq-sec">NEEDS REPAIR</div><div class="list">${eq.needsRepair.map(r=>`<div class="item"><div class="when">🛠</div><div class="body"><div class="title">${E(r.name)}</div><div class="sub">${E(r.note||"")}</div></div></div>`).join("")}</div>`:""}`;
     const sel=document.getElementById("eqTruck"); if(sel) sel.onchange=()=>{ truckFilter=sel.value; render(); };
@@ -2489,11 +2490,13 @@ const fx = (()=>{
   }
   async function load(fresh){
     if(typeof PASS!=="undefined" && !PASS){ setTimeout(()=>load(fresh), 3000); return; } // wait until signed in
-    try{ eq=await api("/api/equipment"+(fresh?"?fresh=1":"")); err=""; if(eq.appUrl) window.chiefEqLiveUrl=eq.appUrl; if(eq.appUrl && /^https:\/\/script\.google(usercontent)?\.com\//.test(eq.appUrl)) panel.querySelectorAll('a[href*="firehousemoversequipment"]').forEach(a=>a.href=eq.appUrl); }
+    try{ const prevTop=eq&&eq.recent&&eq.recent[0]?eq.recent[0].t+"|"+eq.recent[0].name:null; eq=await api("/api/equipment"+(fresh?"?fresh=1":"")); err="";
+      if(prevTop && eq.recent && eq.recent.length){ const fresh2=[]; for(const h of eq.recent){ if(h.t+"|"+h.name===prevTop) break; fresh2.push(h); }
+        if(fresh2.length && typeof toast==="function"){ const h=fresh2[0]; toast(({out:"📤 ",in:"📥 ",damaged:"⚠️ "}[h.a]||"")+(h.who||"")+": "+({out:"checked out",in:"checked in",damaged:"reported damaged",undo:"undid"}[h.a]||h.a)+" "+h.name+(fresh2.length>1?" (+"+(fresh2.length-1)+" more)":"")); } } if(eq.appUrl) window.chiefEqLiveUrl=eq.appUrl; if(eq.appUrl && /^https:\/\/script\.google(usercontent)?\.com\//.test(eq.appUrl)) panel.querySelectorAll('a[href*="firehousemoversequipment"]').forEach(a=>a.href=eq.appUrl); }
     catch(e){ if(e&&e.code==="auth"){ setTimeout(()=>load(fresh), 5000); return; } err = (e&&e.message)||"Can't reach the equipment app right now."; if(/EQUIPMENT_STATUS_URL/.test(err)) err="To show live equipment here, add EQUIPMENT_STATUS_URL in Netlify (your equipment app's …/exec address), then redeploy."; }
     render();
   }
-  render(); setTimeout(()=>load(), 1500); setInterval(()=>{ if(!document.hidden) load(); }, 120000);
+  render(); setTimeout(()=>load(), 1500); setInterval(()=>{ if(!document.hidden) load(); }, 60000);
   const refreshBtn=document.createElement("button"); refreshBtn.className="mini"; refreshBtn.textContent="REFRESH ⟳"; refreshBtn.onclick=()=>load(true);
   panel.querySelector(".eq-row").appendChild(refreshBtn);
   // CHIEF's AI: answer "who has the piano board?" / "what's on Trailer 7?"
