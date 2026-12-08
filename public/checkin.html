@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0c">
+<meta name="robots" content="noindex">
+<title>Job check-in · Firehouse Movers</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,Arial,sans-serif;background:#0b0b0c;color:#f4f1ee;min-height:100vh}
+  .top{background:linear-gradient(180deg,#1a0605,#0b0b0c);border-bottom:2px solid #e10600;padding:18px 18px 14px}
+  .brand{font:800 13px/1 Inter,Arial,sans-serif;letter-spacing:.14em;color:#ff5a4e;text-transform:uppercase;display:flex;justify-content:space-between;align-items:center}
+  .lang{background:none;border:1px solid #3a2a28;color:#d8cfca;border-radius:999px;padding:5px 11px;font:700 12px Inter,Arial,sans-serif}
+  h1{font-size:24px;margin:10px 0 4px}
+  .sub{color:#b9b0aa;font-size:14px}
+  main{padding:16px 16px 40px;max-width:560px;margin:0 auto}
+  h2{font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:#a39a94;margin:22px 0 10px}
+  .opts{display:grid;gap:10px}
+  .opt{display:flex;align-items:center;gap:12px;text-align:left;width:100%;padding:16px;border-radius:14px;border:2px solid #2c2624;background:#151415;color:#f4f1ee;font:700 17px Inter,Arial,sans-serif}
+  .opt .e{font-size:24px}
+  .opt.on{border-color:#e10600;background:#2a0b09}
+  .opt.ok.on{border-color:#22c55e;background:#0d2416}
+  .chk{display:flex;gap:12px;align-items:center;padding:12px 4px;font-size:16px}
+  .chk input{width:22px;height:22px;accent-color:#e10600}
+  label.f{display:block;margin-top:10px;font-size:14px;color:#c9c0ba}
+  input[type=text],input[type=time],textarea,select{width:100%;margin-top:6px;padding:13px;border-radius:12px;border:1px solid #3a3230;background:#151415;color:#f4f1ee;font:16px Inter,Arial,sans-serif}
+  textarea{min-height:80px;resize:vertical}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .send{margin-top:22px;width:100%;padding:17px;border-radius:14px;border:0;background:#e10600;color:#fff;font:800 18px Inter,Arial,sans-serif;letter-spacing:.03em}
+  .send:disabled{opacity:.6}
+  .msg{margin-top:14px;padding:14px;border-radius:12px;font-weight:600}
+  .msg.ok{background:#0d2416;color:#86efac;border:1px solid #166534}
+  .msg.bad{background:#2a0b09;color:#fca5a5;border:1px solid #7f1d1d}
+  .last{margin-top:10px;font-size:13px;color:#a39a94}
+  .hide{display:none}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="brand"><span>🔥 Firehouse Movers</span><button class="lang" id="lang" type="button">Español</button></div>
+  <h1 id="title">Job check-in</h1>
+  <div class="sub" id="jobline">Loading…</div>
+</div>
+<main id="form" class="hide">
+  <h2 data-t="how">How is the job going?</h2>
+  <div class="opts">
+    <button class="opt ok" type="button" data-s="ontrack"><span class="e">✅</span><span data-t="ontrack">On track, within the estimate</span></button>
+    <button class="opt" type="button" data-s="over"><span class="e">⏱</span><span data-t="over">Going over the estimate</span></button>
+    <button class="opt" type="button" data-s="truck"><span class="e">🚚</span><span data-t="truck">Need another truck</span></button>
+    <button class="opt" type="button" data-s="help"><span class="e">🆘</span><span data-t="help">Need help</span></button>
+  </div>
+  <div id="overBox" class="hide"><label class="f"><span data-t="overBy">About how much over?</span>
+    <select id="overBy"><option value="">—</option><option>30 min</option><option>1 hour</option><option>1.5 hours</option><option>2 hours</option><option>3 hours</option><option>4+ hours</option></select></label></div>
+  <div class="chk"><input type="checkbox" id="xTruck"><label for="xTruck" data-t="alsoTruck">We'll also need another truck</label></div>
+  <div class="chk"><input type="checkbox" id="xHelp"><label for="xHelp" data-t="alsoHelp">We need more help (movers)</label></div>
+  <h2 data-t="when">What time will you be done?</h2>
+  <input type="time" id="doneBy">
+  <h2 data-t="needH">Do you need anything?</h2>
+  <textarea id="need" data-ph="needPh" placeholder="Boxes, tape, pads, a dolly, materials…"></textarea>
+  <label class="f"><span data-t="noteL">Anything else dispatch should know?</span><textarea id="note"></textarea></label>
+  <label class="f"><span data-t="who">Your name</span><input type="text" id="who" autocomplete="name"></label>
+  <button class="send" id="send" type="button" data-t="send">Send to dispatch</button>
+  <div id="out"></div>
+  <div class="last" id="last"></div>
+</main>
+<script>
+(() => {
+  const T = {
+    en: { how:"How is the job going?", ontrack:"On track, within the estimate", over:"Going over the estimate", truck:"Need another truck", help:"Need help",
+      overBy:"About how much over?", alsoTruck:"We'll also need another truck", alsoHelp:"We need more help (movers)", when:"What time will you be done?",
+      needH:"Do you need anything?", needPh:"Boxes, tape, pads, a dolly, materials…", noteL:"Anything else dispatch should know?", who:"Your name", send:"Send to dispatch",
+      sent:"Sent to dispatch. Thank you! You can send another update any time from this same link.", pick:"Pick how the job is going first.", lang:"Español", title:"Job check-in", lastL:"Last update sent" },
+    es: { how:"¿Cómo va el trabajo?", ontrack:"Todo bien, dentro del estimado", over:"Nos vamos a pasar del estimado", truck:"Necesitamos otro camión", help:"Necesitamos ayuda",
+      overBy:"¿Más o menos cuánto más?", alsoTruck:"También vamos a necesitar otro camión", alsoHelp:"Necesitamos más ayudantes", when:"¿A qué hora van a terminar?",
+      needH:"¿Necesitan algo?", needPh:"Cajas, cinta, cobijas, diablito, materiales…", noteL:"¿Algo más que deba saber dispatch?", who:"Tu nombre", send:"Enviar a dispatch",
+      sent:"Enviado a dispatch. ¡Gracias! Puedes mandar otra actualización cuando quieras desde este mismo enlace.", pick:"Primero escoge cómo va el trabajo.", lang:"English", title:"Reporte del trabajo", lastL:"Última actualización" }
+  };
+  let L = (navigator.language || "").toLowerCase().startsWith("es") ? "es" : "en";
+  try { L = localStorage.getItem("fh-lang") || L; } catch (e) {}
+  const $ = (id) => document.getElementById(id);
+  const q = new URLSearchParams(location.search), J = q.get("j"), K = q.get("k");
+  let status = "", job = null;
+  const tr = () => {
+    document.querySelectorAll("[data-t]").forEach((el) => { const v = T[L][el.dataset.t]; if (v) el.textContent = v; });
+    document.querySelectorAll("[data-ph]").forEach((el) => { el.placeholder = T[L][el.dataset.ph]; });
+    $("lang").textContent = T[L].lang; $("title").textContent = T[L].title; document.documentElement.lang = L;
+  };
+  $("lang").onclick = () => { L = L === "en" ? "es" : "en"; try { localStorage.setItem("fh-lang", L); } catch (e) {} tr(); };
+  try { $("who").value = localStorage.getItem("fh-who") || ""; } catch (e) {}
+  document.querySelectorAll(".opt").forEach((b) => b.onclick = () => {
+    status = b.dataset.s; document.querySelectorAll(".opt").forEach((x) => x.classList.toggle("on", x === b));
+    $("overBox").classList.toggle("hide", status !== "over");
+  });
+  const fmt = (t) => { if (!t) return ""; const [h, m] = t.split(":").map(Number); return ((h % 12) || 12) + ":" + String(m).padStart(2, "0") + (h >= 12 ? " PM" : " AM"); };
+  const say = (t, ok) => { $("out").innerHTML = ""; const d = document.createElement("div"); d.className = "msg " + (ok ? "ok" : "bad"); d.textContent = t; $("out").appendChild(d); };
+  fetch(`/api/checkin?j=${encodeURIComponent(J || "")}&k=${encodeURIComponent(K || "")}`).then((r) => r.json()).then((d) => {
+    if (!d.job) { $("jobline").textContent = d.error || "This link isn't valid."; return; }
+    job = d.job;
+    const trucks = job.trucks.map((t) => [t.truck, t.lead].filter(Boolean).join(" ")).join(" & ");
+    $("jobline").textContent = [job.customer, job.smNum && "#" + job.smNum, trucks, job.hours && job.hours + " hr estimate"].filter(Boolean).join(" · ");
+    if (job.last) $("last").textContent = T[L].lastL + ": " + new Date(job.last.t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    $("form").classList.remove("hide"); tr();
+  }).catch(() => { $("jobline").textContent = "Can't reach CHIEF. Check your signal and try again."; });
+  $("send").onclick = async () => {
+    if (!status) { say(T[L].pick, false); return; }
+    const who = $("who").value.trim(); try { localStorage.setItem("fh-who", who); } catch (e) {}
+    $("send").disabled = true;
+    try {
+      const r = await fetch("/api/checkin", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ j: J, k: K, status, overBy: $("overBy").value, extraTruck: $("xTruck").checked, help: $("xHelp").checked, doneBy: fmt($("doneBy").value), need: $("need").value, note: $("note").value, who }) });
+      const d = await r.json();
+      if (d.ok) { say(T[L].sent, true); $("last").textContent = T[L].lastL + ": " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
+      else say(d.error || "Didn't send. Try again.", false);
+    } catch (e) { say("Didn't send. Check your signal and try again.", false); }
+    $("send").disabled = false;
+  };
+  tr();
+})();
+</script>
+</body>
+</html>
