@@ -5725,10 +5725,10 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
   // give a job the crew(s) from Dispatch or the crew editor
   function applyCrew(x,cr,movers,time,note,force){ const xc=truckCodes(x.truck); const sib=siblings(x).filter(y=>truckCodes(y.truck).length && !truckCodes(y.truck).some(c=>xc.includes(c)));
     if(cr.length>1 && sib.length && !force){ const mine=cr.find(c=>xc.includes(c.truck))||cr[0]; x.truck=mine.truck||x.truck; x.lead=mine.lead; x.truck2=""; x.lead2=""; x.movers=(movers||[]).slice(); }
-    else if(cr.length>1){ x.truck=cr[0].truck||x.truck; x.lead=cr[0].lead; x.truck2=cr[1].truck; x.lead2=cr[1].lead; x.trucks=Math.max(+x.trucks||0,2); x.movers=(movers||[]).slice(); }
+    else if(cr.length>1){ x.truck=cr[0].truck||x.truck; x.lead=cr[0].lead; x.truck2=cr[1].truck; x.lead2=cr[1].lead; if(cr.length>2) x.more=cr.slice(2).map(c=>({truck:c.truck,lead:c.lead})); else delete x.more; x.trucks=force?cr.length:Math.max(+x.trucks||0,cr.length); x.movers=(movers||[]).slice(); }
     else if(truckCodes(x.truck2).includes(cr[0].truck) && !force){ x.lead2=cr[0].lead; x.movers=[...new Set([...(x.movers||[]),...(movers||[])])]; }
-    else { x.lead=cr[0].lead; if(cr[0].truck && (!xc.length||force)) x.truck=cr[0].truck; if(force){ x.truck2=""; x.lead2=""; } x.movers=x.truck2&&!force?[...new Set([...(x.movers||[]),...(movers||[])])]:(movers||[]).slice(); }
-    x.movers=x.movers.filter(m=>m!==x.lead&&m!==x.lead2); if(time&&!x.time&&!/^(meet|start)\s*@/i.test(time)) x.time=time; x.edited=Date.now();
+    else { x.lead=cr[0].lead; if(cr[0].truck && (!xc.length||force)) x.truck=cr[0].truck; if(force){ x.truck2=""; x.lead2=""; delete x.more; x.trucks=1; } x.movers=x.truck2&&!force?[...new Set([...(x.movers||[]),...(movers||[])])]:(movers||[]).slice(); }
+    x.movers=x.movers.filter(m=>m!==x.lead&&m!==x.lead2&&!(x.more||[]).some(o=>o.lead===m)); if(time&&!x.time&&!/^(meet|start)\s*@/i.test(time)) x.time=time; x.edited=Date.now();
     if(x.customer||x.smNum) (x.log=x.log||[]).push({t:Date.now(),m:note||("Crew from Dispatch email: "+cr.map(c=>[c.truck,c.lead].filter(Boolean).join(" ")).join(" & ")+((movers||[]).length?" + "+movers.join(", "):""))}); }
   /* crew start times: Firehouse crews meet at 6:00 AM, LLC crews start at 7:00 AM, unless that day's crew was changed */
   // which leads run LLC crews, as learned from Dispatch emails ("Start @" = LLC, "Meet @" = Firehouse); tap Firehouse/LLC on a crew to change it
@@ -5937,6 +5937,7 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
   }
   let shownCrews=[];
   // edit a crew: one or two trucks (trailer + lead each), add or remove movers (null = new crew)
+  const ordX=n=>["","1st","2nd","3rd","4th","5th","6th"][n]||n+"th";
   function editCrew(g){
     const isNew=!g; const d={date:g?g.date:crewDay||today(), cr:g?g.cr.map(c=>({truck:c.truck||"",lead:c.lead||""})):[{truck:"",lead:""}], movers:g?[...g.movers]:[]};
     { const recs=g?jobs().filter(x=>g.ids.includes(x.id)):[]; const ex=recs.find(x=>x.crewTime); d.kind=g?kindOf(g.lead):"fh"; d.ctype=ex?(/^meet/i.test(ex.crewTime)?"Meet":"Start"):""; d.ctime=ex?to24(ex.crewTime.replace(/^.*@/,"")):""; } let armed=false;
@@ -5947,10 +5948,10 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
       box.innerHTML=`<div class="mh"><b>${isNew?"New crew":"Edit crew · "+E(d.cr.map(c=>c.truck||c.lead).filter(Boolean).join(" & "))}</b><span style="font-size:12px;color:#9aa2ae">${E(dayLabel(d.date))}</span><button class="x" type="button" data-x>×</button></div>
       <div class="mb" style="grid-template-columns:1fr"><div class="sec">
         ${isNew?`<div class="g2" style="margin-bottom:10px"><label class="f">Date<input type="date" data-c="date" value="${E(d.date)}"></label></div>`:""}
-        ${d.cr.map((c,i)=>`<h4 ${i?'style="margin-top:14px"':""}>${two?(i?"2ND TRUCK":"1ST TRUCK"):"TRUCK"}${i?`<span><button type="button" class="dc-btn sm" data-rmtruck style="color:#fca5a5">Remove 2nd truck</button></span>`:""}</h4>
+        ${d.cr.map((c,i)=>`<h4 ${i?'style="margin-top:14px"':""}>${two?ordX(i+1).toUpperCase()+" TRUCK":"TRUCK"}${i?`<span><button type="button" class="dc-btn sm" data-rmtruck="${i}" style="color:#fca5a5">Remove ${ordX(i+1)} truck</button></span>`:""}</h4>
         <div class="g2"><label class="f">Trailer / truck<input data-t="${i}" data-k="truck" value="${E(c.truck)}" placeholder="${i?"TRL 13":"TRL 06"}"></label>
         <label class="f">Crew lead<input data-t="${i}" data-k="lead" list="cjNames" value="${E(c.lead)}" placeholder="Pick or type a name"></label></div>`).join("")}
-        ${two?"":`<button type="button" class="dc-btn sm" data-addtruck style="margin-top:10px">🚚 ＋ Add a 2nd truck (2-truck job)</button>`}
+        ${d.cr.length>=6?"":`<button type="button" class="dc-btn sm" data-addtruck style="margin-top:10px">🚚 ＋ Add ${d.cr.length===1?"a 2nd truck (2-truck job)":"another truck ("+(d.cr.length+1)+"-truck job)"}</button>`}
       <h4 style="margin-top:14px">CREW START</h4>
       <div class="g2"><label class="f">Crew type<select data-c="kind"><option value="fh" ${d.kind==="fh"?"selected":""}>Firehouse crew · Meet @ ${E(crewSet().crewStart.fh)}</option><option value="llc" ${d.kind==="llc"?"selected":""}>LLC crew · Start @ ${E(crewSet().crewStart.llc)}</option></select></label>
       <label class="f">This day's start <span style="font-weight:400;color:#a8a29e">(blank = default)</span><span style="display:flex;gap:6px"><select data-c="ctype" style="width:auto"><option value="" ${!d.ctype?"selected":""}>Default</option><option ${d.ctype==="Meet"?"selected":""}>Meet</option><option ${d.ctype==="Start"?"selected":""}>Start</option></select><input type="time" data-c="ctime" value="${E(d.ctime)}"></span></label></div>
@@ -5968,8 +5969,8 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
       if(e.target.closest("[data-x]")) return close();
       const rm=e.target.closest("[data-rm]"); if(rm){ d.movers.splice(+rm.dataset.rm,1); armed=false; return draw(); }
       if(e.target.closest("[data-addm]")) return addM();
-      if(e.target.closest("[data-addtruck]")){ d.cr.push({truck:"",lead:""}); draw(); const i=box.querySelector('[data-t="1"][data-k="truck"]'); if(i) i.focus(); return; }
-      if(e.target.closest("[data-rmtruck]")){ const gone=d.cr.splice(1); gone.forEach(c=>{ if(c.lead && !d.movers.includes(c.lead)) d.movers.push(c.lead); }); return draw(); }
+      if(e.target.closest("[data-addtruck]")){ d.cr.push({truck:"",lead:""}); draw(); const i=box.querySelector('[data-t="'+(d.cr.length-1)+'"][data-k="truck"]'); if(i) i.focus(); return; }
+      const rmt=e.target.closest("[data-rmtruck]"); if(rmt){ const k=+rmt.dataset.rmtruck||1; const gone=d.cr.splice(k,1); gone.forEach(c=>{ if(c.lead && !d.movers.includes(c.lead)) d.movers.push(c.lead); }); return draw(); }
       if(e.target.closest("[data-del]")){ if(!armed){ armed=true; return draw(); }
         const ids=new Set(g.ids); state.jobs=jobs().filter(x=>!(ids.has(x.id) && !x.customer && !x.smNum));
         jobs().forEach(x=>{ if(ids.has(x.id)){ x.lead=""; x.lead2=""; x.movers=[]; x.edited=Date.now(); (x.log=x.log||[]).push({t:Date.now(),m:"Crew removed"}); } });
