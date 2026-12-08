@@ -524,7 +524,9 @@ export function fleetFeed(state, day) {
     pairs.forEach((p, i) => {
       if (!p.lead && !p.units.length) return;
       const c = crewFor(p.lead, p.units, j);
-      if (i === 0) (j.movers || []).forEach((m) => { if (m && m !== c.lead && !c.members.includes(m)) c.members.push(m); });
+      // each truck's own crew when SmartMoving lists who rides where (two-truck jobs); otherwise everyone goes with the first truck
+      const own = j.truck2 && (Array.isArray(j.mv1) || Array.isArray(j.mv2)) ? (i === 0 ? j.mv1 : j.mv2) || [] : i === 0 ? j.movers || [] : [];
+      own.forEach((m) => { if (m && m !== c.lead && !c.members.includes(m)) c.members.push(m); });
       if (!j.customer && !j.smNum) return;
       if (c.jobs.some((x) => x.id === j.id || (j.smNum && x.smNum === j.smNum))) return;
       const done = j.stage === "Done";

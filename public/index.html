@@ -5788,6 +5788,10 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
   // a crew you set by hand in CHIEF stays yours: SmartMoving updates leave it alone until you tap "Use SmartMoving's crew"
   const crewSync=()=>((state.settings||{}).smCrewSync!==false); // on unless turned off: crews exactly as SmartMoving has them
   const crewLock=j=>!crewSync()&&crewLocked(j);
+  // two-truck jobs: who rides in which truck, as SmartMoving lists them (mv1 = first truck, mv2 = second)
+  function truckCrews(fam){ const j=(fam||[]).find(y=>y.truck2&&((y.mv1||[]).length||(y.mv2||[]).length)); if(!j) return null;
+    return [{t:j.truck,l:j.lead,m:j.mv1||[]},{t:j.truck2,l:j.lead2,m:j.mv2||[]}]; }
+  const truckCrewText=tc=>tc.map(c=>[c.t,first(c.l||"")].filter(Boolean).join(" ")+": "+(c.m.length?c.m.join(", "):"no other crew")).join("  ·  ");
   function crewLocked(j){ const e=[...(j.log||[])].reverse().find(x=>/^(Crew (edited|removed|from SmartMoving|from Dispatch email)|Using SmartMoving's crew)/.test(x.m||"")); return !!e && /^Crew (edited|removed)/.test(e.m); }
   // "A&H G R" and "A&H Geovany Rodriguez" are the same person: keep one name, the fullest
   function personKey(n){ const w=String(n||"").replace(/^[\s*]+/,"").replace(/\(.*?\)/g," ").trim().split(/\s+/).filter(Boolean);
@@ -6035,7 +6039,7 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
     $("cjHead").innerHTML=groups.length?`<div>CREW</div>${Array.from({length:slots},(_,k)=>`<div>${ORDN[k+1]||(k+1)+"th"} JOB</div>`).join("")}`:"";
     $("cjHead").style.setProperty("--slots",slots);
     $("jbCrew").innerHTML=groups.length?groups.map((g,i)=>`<div class="cj-row ${g.cr.length>1?"two":""}" style="--slots:${slots}">
-        <div class="jb-mem cj-edit cj-crew" data-crew="${i}" title="Edit crew">${crewHead(g)}<small>${(g.moverNames||[...g.movers]).length?E((g.moverNames||[...g.movers].map(dn)).join(", ")):"No movers listed"}</small>${g.jobs.length>1?`<button type="button" class="dc-btn sm cj-swap" data-swap="${i}" title="Swap 1st and 2nd job">⇅ Swap 1st / 2nd</button>`:""}</div>
+        <div class="jb-mem cj-edit cj-crew" data-crew="${i}" title="Edit crew">${crewHead(g)}<small>${(()=>{ const tc=g.cr.length>1&&truckCrews(g.units.flatMap(u=>u.fam)); return tc?E(truckCrewText(tc)):((g.moverNames||[...g.movers]).length?E((g.moverNames||[...g.movers].map(dn)).join(", ")):"No movers listed"); })()}</small>${g.jobs.length>1?`<button type="button" class="dc-btn sm cj-swap" data-swap="${i}" title="Swap 1st and 2nd job">⇅ Swap 1st / 2nd</button>`:""}</div>
         ${Array.from({length:slots},(_,k)=>g.seat[k]?jobCell(g.seat[k],k+1):`<div class="cj-job empty"><span class="cj-no">${ORDN[k+1]||(k+1)+"th"} JOB</span><em>${!g.jobs.length&&k===0?"No job matched yet":"—"}</em></div>`).join("")}
       </div>`).join("")
       :`<div class="jb-empty">No crews for ${E(dayLabel(dayK).toLowerCase())} yet. Tap “📧 Crews from Dispatch email” to pull them in.</div>`;
@@ -6613,7 +6617,8 @@ ${text.slice(0,40000)}`;
           j.lead=n.lead||j.lead||""; j.lead2=n.truck2?(n.lead2||j.lead2||""):(n.lead2||"");
           // the board shows a truck's lead but not always its movers: keep the movers CHIEF has unless the board lists some
           // (the Crew Confirmation page, read every few minutes, has everyone by full name and wins over the board's short names)
-          if((m1.length||m2.length) && !fromPage) j.movers=cleanMovers(j.lead,j.lead2,[...new Set([...m1,...m2])]);
+          if((m1.length||m2.length) && !fromPage){ j.movers=cleanMovers(j.lead,j.lead2,[...new Set([...m1,...m2])]); if(n.truck2){ j.mv1=cleanMovers(j.lead,j.lead2,m1); j.mv2=cleanMovers(j.lead,j.lead2,m2); } else { delete j.mv1; delete j.mv2; } }
+          if(!n.truck2 && (j.mv1||j.mv2)){ delete j.mv1; delete j.mv2; }
           else if(!truckSame && !(m1.length||m2.length)) j.movers=[]; }
         const now=snap();
         if(was.join("|")!==now.join("|") && (was[0]||was[1]||was[3])){
@@ -6725,10 +6730,12 @@ ${text.slice(0,40000)}`;
       // exactly as SmartMoving: a truck on the crew page with only its lead means no other crew members
       const listed=!!(byTruck[c1]||(c2&&byTruck[c2]));
       if(!listed || (!ppl.length && !crewSync()) || crewLock(j) || (!crewSync() && (j.movers||[]).length)) return; const list=oneEach(ppl);
+      const notLead=x=>!isLead(x,j.lead)&&!isLead(x,j.lead2);
+      const mv1=oneEach((byTruck[c1]||[]).filter(notLead)), mv2=c2?oneEach((byTruck[c2]||[]).filter(notLead)):[];
       j.crewPageAt=Date.now();
-      if((j.movers||[]).join("|")===list.join("|")) return;
-      j.movers=list; j.edited=Date.now(); n++;
-      (j.log=j.log||[]).push({t:Date.now(),m:"Crew from SmartMoving: "+[[j.lead,j.lead2].filter(Boolean).join(" & "),list.join(", ")].filter(Boolean).join(" · ")}); });
+      if((j.movers||[]).join("|")===list.join("|") && (j.mv1||[]).join("|")===mv1.join("|") && (j.mv2||[]).join("|")===mv2.join("|")) return;
+      j.movers=list; j.mv1=mv1; j.mv2=mv2; j.edited=Date.now(); n++;
+      (j.log=j.log||[]).push({t:Date.now(),m:"Crew from SmartMoving: "+(c2?truckCrewText(truckCrews([j])||[]):[[j.lead,j.lead2].filter(Boolean).join(" & "),list.join(", ")].filter(Boolean).join(" · "))}); });
     if(n){ save(); try{ paint(); }catch(e){} }
     return n; }
   function takeCrewNames(names){ if(!Array.isArray(names)||!names.length) return; const st=state.settings||(state.settings={});
@@ -6854,7 +6861,7 @@ ${text.slice(0,40000)}`;
         <b>${E(j.smNum?j.smNum+" - ":"")}${E(j.customer||"")}</b>
         <small>📍 ${E(j.from||"No address yet")}${j.to?" → "+E(j.to):""}</small>
         <div class="jt-bi"><button type="button" class="jt-st" data-stage="${E(j.id)}" style="--k:${SK[si]}" title="${E(trail(j)||"Tap to change")}">${E(s)}${j.stageAt&&s!=="Scheduled"?" · "+E(j.stageAt):""}</button><button type="button" class="jt-ck${s==="Done"?" on":""}" data-tdone="${E(j.id)}" title="${s==="Done"?"Done. Tap to uncheck":"Check off when the job is done"}" aria-label="Mark job done">✓</button>${s!=="Done"?smsTag(j,true,k):""}<span>🚚 ${E(j.trucks||r.cr.filter(c=>c.truck).length||0)}</span><span>👤 ${E(r.cr.filter(c=>c.lead).length+r.movers.size)}</span><span>🕑 ${E(j.arrive||fmtM(p.st))} · ${E(p.h)}h</span></div></div>`; };
-    const tl=rows.filter(r=>hit(rowLabel(r)+" "+[...r.movers].join(" ")+" "+r.plan.map(p=>p.j.customer+" "+p.j.smNum).join(" "))).map(r=>`<section class="jt-row ${r.key.startsWith("none:")?"none":""}"><div class="jt-lab"><b>${E(rowLabel(r))}</b>${!r.key.startsWith("none:")?(()=>{ const lv=leaveOf(r.crewTime,r.plan[0]&&r.plan[0].j,k); return `<em>${E(String(r.crewTime||"").replace(/\s*@\s*/," "))}${lv?" · out by "+E(lv.byS):""}</em>${leaveBadge(lv&&lv.cls!=="wait"?lv:null,true)}`; })():""}<small>${E(crewList(r).join(", ")||"No crew listed")}</small></div><div class="jt-tl" style="width:${W}px">${nowX!=null?`<i class="jt-now" style="left:${nowX}px"></i>`:""}${r.plan.map(p=>blk(p,r)).join("")}${r.plan.length?"":`<span class="jt-free">Crew from Dispatch · no SmartMoving job yet</span>`}</div></section>`).join("");
+    const tl=rows.filter(r=>hit(rowLabel(r)+" "+[...r.movers].join(" ")+" "+r.plan.map(p=>p.j.customer+" "+p.j.smNum).join(" "))).map(r=>`<section class="jt-row ${r.key.startsWith("none:")?"none":""}"><div class="jt-lab"><b>${E(rowLabel(r))}</b>${!r.key.startsWith("none:")?(()=>{ const lv=leaveOf(r.crewTime,r.plan[0]&&r.plan[0].j,k); return `<em>${E(String(r.crewTime||"").replace(/\s*@\s*/," "))}${lv?" · out by "+E(lv.byS):""}</em>${leaveBadge(lv&&lv.cls!=="wait"?lv:null,true)}`; })():""}<small>${E((()=>{ const tc=r.cr.length>1&&truckCrews(r.units.flatMap(u=>u.fam)); return tc?truckCrewText(tc):(crewList(r).join(", ")||"No crew listed"); })())}</small></div><div class="jt-tl" style="width:${W}px">${nowX!=null?`<i class="jt-now" style="left:${nowX}px"></i>`:""}${r.plan.map(p=>blk(p,r)).join("")}${r.plan.length?"":`<span class="jt-free">Crew from Dispatch · no SmartMoving job yet</span>`}</div></section>`).join("");
     const trs=rows.flatMap(r=>r.plan.map(p=>({p,r}))).sort((a,b)=>a.p.st-b.p.st).filter(({p,r})=>hit(p.j.customer+" "+p.j.smNum+" "+rowLabel(r)+" "+[...r.movers].join(" ")+" "+(p.j.from||"")));
     tsec.querySelector(".jt-body").innerHTML=`
       <section class="jt-card"><div class="jt-rowh"><h3>Schedule date</h3><span>Choose a day to track</span></div>
