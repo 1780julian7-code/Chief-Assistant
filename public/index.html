@@ -5786,7 +5786,8 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
     return n; }
   // a crew lead SmartMoving only shows by first name ("TRL 03 Jorge") gets the full name of the matching crew member
   // a crew you set by hand in CHIEF stays yours: SmartMoving updates leave it alone until you tap "Use SmartMoving's crew"
-  const crewSync=()=>((state.settings||{}).smCrewSync===true);
+  const crewSync=()=>((state.settings||{}).smCrewSync!==false); // on unless turned off: crews exactly as SmartMoving has them
+  const crewLock=j=>!crewSync()&&crewLocked(j);
   function crewLocked(j){ const e=[...(j.log||[])].reverse().find(x=>/^(Crew (edited|removed|from SmartMoving|from Dispatch email)|Using SmartMoving's crew)/.test(x.m||"")); return !!e && /^Crew (edited|removed)/.test(e.m); }
   // "A&H G R" and "A&H Geovany Rodriguez" are the same person: keep one name, the fullest
   function personKey(n){ const w=String(n||"").replace(/^[\s*]+/,"").replace(/\(.*?\)/g," ").trim().split(/\s+/).filter(Boolean);
@@ -6607,8 +6608,8 @@ ${text.slice(0,40000)}`;
           if(!j.truck && n.truck){ j.trucks=n.trucks||j.trucks; j.truck=n.truck; j.truck2=n.truck2||""; }
           if(!j.lead && n.lead){ j.lead=n.lead; if(n.lead2) j.lead2=n.lead2; }
           if(!(j.movers||[]).length && (m1.length||m2.length)) j.movers=cleanMovers(j.lead,j.lead2,[...new Set([...m1,...m2])]);
-        } else if(smSig && !crewLocked(j)){ j.trucks=n.trucks||j.trucks; j.truck=n.truck; j.truck2=n.truck2||""; }
-        if(!crewSync() || (smCrew && crewLocked(j))){ /* your crew: leave it */ } else if(smCrew){ const truckSame=!wasTruck||!smSig||smSig===wasTruck, fromPage=!!j.crewPageAt&&truckSame;
+        } else if(smSig){ j.trucks=n.trucks||j.trucks; j.truck=n.truck; j.truck2=n.truck2||""; }
+        if(!crewSync()){ /* your crew: leave it */ } else if(smCrew){ const truckSame=!wasTruck||!smSig||smSig===wasTruck, fromPage=!!j.crewPageAt&&truckSame;
           j.lead=n.lead||j.lead||""; j.lead2=n.truck2?(n.lead2||j.lead2||""):(n.lead2||"");
           // the board shows a truck's lead but not always its movers: keep the movers CHIEF has unless the board lists some
           // (the Crew Confirmation page, read every few minutes, has everyone by full name and wins over the board's short names)
@@ -6721,7 +6722,9 @@ ${text.slice(0,40000)}`;
     jobs().filter(j=>j.date===date && (j.customer||j.smNum) && !j.gone).forEach(j=>{
       const c1=truckCodes(j.truck||"")[0], c2=truckCodes(j.truck2||"")[0];
       const ppl=[...(byTruck[c1]||[]).filter(x=>!isLead(x,j.lead)&&!isLead(x,j.lead2)), ...(c2?(byTruck[c2]||[]).filter(x=>!isLead(x,j.lead)&&!isLead(x,j.lead2)):[])];
-      if(!ppl.length || crewLocked(j) || (!crewSync() && (j.movers||[]).length)) return; const list=oneEach(ppl);
+      // exactly as SmartMoving: a truck on the crew page with only its lead means no other crew members
+      const listed=!!(byTruck[c1]||(c2&&byTruck[c2]));
+      if(!listed || (!ppl.length && !crewSync()) || crewLock(j) || (!crewSync() && (j.movers||[]).length)) return; const list=oneEach(ppl);
       j.crewPageAt=Date.now();
       if((j.movers||[]).join("|")===list.join("|")) return;
       j.movers=list; j.edited=Date.now(); n++;
@@ -7446,7 +7449,7 @@ body.pro:not(.pg-inner) header.fhhero .pro-greet p{margin-top:4px}
         <div class="st-btns" style="margin-top:8px"><button type="button" class="st-btn" data-st="test">▶ Test the voice</button></div>
       </section>
       <section class="st-card"><h3>🚚 Crews</h3><p>How SmartMoving changes the crews on your jobs.</p>
-        ${row("Update crews from SmartMoving","On: every SmartMoving change to a truck, lead or crew member is copied onto the job. Off: SmartMoving only fills in a crew a job doesn't have yet, and never changes one after that.",sw("smCrewSync",s.smCrewSync===true))}
+        ${row("Crews exactly as SmartMoving","On: every job's truck, lead and crew members are copied from SmartMoving on every update, so CHIEF always matches it (edits made in CHIEF get replaced). Off: SmartMoving only fills in a crew a job doesn't have yet, and never changes one after that.",sw("smCrewSync",s.smCrewSync!==false))}
       </section>
       ${typeof dbReady!=="undefined"?"":`<section class="st-card"><h3>📲 Phone alerts</h3><p>Sent to the ntfy app on your phone, even when CHIEF is closed.</p>
         ${row("Equipment check in & out","An alert each time gear is checked out, checked back in or reported damaged in the equipment app.",sw("equipAlerts",s.equipAlerts!==false))}
