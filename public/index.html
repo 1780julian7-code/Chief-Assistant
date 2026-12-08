@@ -481,6 +481,12 @@ header{background:linear-gradient(180deg,#1b1f24,#111418);border:1px solid #2a30
 .eq-stat b{display:block;font-family:"Share Tech Mono",monospace;font-size:22px;color:#ff3b2f;line-height:1.1}
 .eq-stat span{font-family:"Share Tech Mono",monospace;font-size:10px;letter-spacing:.12em;color:#b88381}
 .eq-stat.warn b{color:#ff6b6b}.eq-stat.amber b{color:#ffb547}
+.dc-btn.red{background:#E10600;border-color:#E10600;color:#fff}
+.ck-to{display:grid;gap:6px}
+.ck-p{display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid rgba(255,255,255,.12);border-radius:10px;background:rgba(255,255,255,.03);cursor:pointer}
+.ck-p b{font-size:14px}.ck-p span{font-size:12px;color:#a8a29e;margin-left:auto}.ck-p.nophone{opacity:.55;cursor:default}
+.ck-p input,.ck-l input{width:18px;height:18px;accent-color:#E10600}
+.ck-l{display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:13px;color:#d6d0cc}
 .cj-ck{margin-top:8px;align-self:flex-start;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.04);color:#e8e2de;border-radius:999px;padding:5px 11px;font:700 12px Inter,system-ui,sans-serif;cursor:pointer}
 .cj-ck:hover{border-color:#E10600;color:#fff}
 .cj-ckin{display:block;margin-top:6px;padding:5px 9px;border-radius:9px;font:600 12px Inter,system-ui,sans-serif}
@@ -5948,16 +5954,67 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
   function ckinTag(x){ const c=(x.checkins||[]).slice(-1)[0]; if(!c) return ""; const bad=c.status!=="ontrack"||c.extraTruck||c.help||!!c.need; const at=new Date(c.t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
     return `<small class="cj-ckin ${bad?"bad":"ok"}" title="${E((c.who?c.who+" · ":"")+at+(c.note?" · "+c.note:""))}">${E(ckinText(c))} <em>${E(at)}</em></small>`; }
   function leadPhone(lead){ const low=x=>String(x||"").toLowerCase().trim(); const w=low(lead).split(/\s+/).filter(Boolean); if(!w.length) return "";
-    const list=(state.crew||[]).filter(c=>c.phone); let hit=list.find(c=>low(c.name)===low(lead)) || list.find(c=>w.every(x=>low(c.name).split(/\s+/).includes(x)));
-    if(!hit){ const f=list.filter(c=>low(c.name).replace(/^(a&h|amg|stj|jnm)\s+/,"").startsWith(w[0])); if(f.length===1) hit=f[0]; } return hit?String(hit.phone).replace(/[^\d+]/g,""):""; }
+    const list=(state.crew||[]).filter(c=>c.phone); const nd=x=>low(x).replace(/\./g,"").replace(/\s+/g," "); let hit=list.find(c=>nd(c.name)===nd(lead)) || list.find(c=>w.every(x=>low(c.name).split(/\s+/).includes(x)));
+    if(!hit){ const strip=n=>low(n).replace(/^\*/,"").replace(/^(a&h|amg|stj|jnm)\s+/,"").split(/\s+/);
+      const f=list.filter(c=>{ const cw=strip(c.name); return cw[0]&&cw[0].startsWith(w[0].replace(/\.$/,"")) && (!w[1] || cw.slice(1).some(x=>x.startsWith(w[1].replace(/\.$/,"")))); });
+      if(f.length===1) hit=f[0]; } return hit?String(hit.phone).replace(/[^\d+]/g,""):""; }
+  // texting crews: you choose who gets it and exactly what it says (the check-in link is optional)
+  const CK_TPL=[
+    {id:"checkin",name:"How's the job going? (check-in link)",link:true,text:"Firehouse dispatch: {lead}, how is the {customer} job going? Tap the link to tell us if you're on track, going over, need a truck or help, and what time you'll be done: {link}"},
+    {id:"done",name:"What time will you be done?",link:false,text:"Firehouse dispatch: {lead}, what time do you expect to be done at {customer}?"},
+    {id:"truck",name:"Do you need another truck?",link:false,text:"Firehouse dispatch: {lead}, at {customer}, are you going to need another truck? Reply yes or no."},
+    {id:"need",name:"Do you need anything?",link:false,text:"Firehouse dispatch: {lead}, do you need anything at {customer}? Boxes, tape, pads, help?"},
+    {id:"custom",name:"Write my own",link:false,text:""}];
   async function sendCheckin(j){
-    try{ const r=await api("/api/checkin-link?j="+encodeURIComponent(j.id)); const lead=j.lead||""; const ph=leadPhone(lead);
-      const msg=`Firehouse dispatch: ${first(lead)?first(lead)+", h":"H"}ow is the ${j.customer||"#"+j.smNum} job going? Tap to tell us (on track, going over, need a truck or help, done time): ${r.url}`;
-      try{ await navigator.clipboard.writeText(msg); }catch(e){}
-      const sep=/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)?"&":"?";
-      location.href="sms:"+ph+sep+"body="+encodeURIComponent(msg);
-      say(ph?"Texting "+(lead||"the lead")+" the check-in link (also copied).":"Check-in link copied. Pick "+(lead||"the lead")+" in Messages to send it (no phone number on file for them).");
-    }catch(e){ say("Couldn't make the check-in link: "+(e.message||"offline")); } }
+    const st=state.settings||(state.settings={}); const mine=Array.isArray(st.ckTemplates)?st.ckTemplates:[];
+    const tpls=[...CK_TPL.slice(0,-1),...mine.map((t,i)=>({...t,id:"mine"+i,mine:i})),CK_TPL[CK_TPL.length-1]];
+    const people=[]; const addP=(name,role)=>{ if(!name||people.some(p=>p.name===name)) return; people.push({name,role,phone:leadPhone(name),on:role==="Lead"}); };
+    crewsOf(j).forEach(c=>addP(c.lead,"Lead")); (j.movers||[]).forEach(m=>addP(m,"Crew"));
+    const d={tpl:tpls[0].id, text:"", link:"", useLink:true, extra:""};
+    try{ d.link=(await api("/api/checkin-link?j="+encodeURIComponent(j.id))).url; }catch(e){}
+    const fill=t=>t.replace(/\{lead\}/g,first((people.find(p=>p.on)||{}).name||"")||"there").replace(/\{customer\}/g,j.customer||("#"+j.smNum)).replace(/\{job\}/g,j.smNum?"#"+j.smNum:"").replace(/\{link\}/g,d.useLink&&d.link?d.link:"").replace(/\s+:\s*$/,"").replace(/\s{2,}/g," ").trim();
+    const pick=id=>{ const t=tpls.find(x=>x.id===id)||tpls[0]; d.tpl=t.id; d.useLink=!!t.link; d.text=fill(t.text); };
+    pick(d.tpl);
+    const nums=()=>[...people.filter(p=>p.on&&p.phone).map(p=>p.phone),...d.extra.split(/[,;\s]+/).map(x=>x.replace(/[^\d+]/g,"")).filter(x=>x.length>=10)];
+    const draw=()=>{
+      box.innerHTML=`<div class="mh"><b>📲 Text the crew · ${E(j.customer||"#"+j.smNum)}</b><button class="x" type="button" data-x>×</button></div>
+      <div class="mb" style="grid-template-columns:1fr"><div class="sec">
+        <h4>TO</h4>
+        <div class="ck-to">${people.map((p,i)=>`<label class="ck-p ${p.phone?"":"nophone"}"><input type="checkbox" data-p="${i}" ${p.on?"checked":""} ${p.phone?"":"disabled"}><b>${E(dn(p.name))}</b><span>${E(p.role)}${p.phone?" · "+E(p.phone):" · no number on file"}</span></label>`).join("")||`<span style="color:#9aa2ae;font-size:13px">No crew on this job yet</span>`}</div>
+        <label class="f" style="margin-top:8px">Other numbers <span style="font-weight:400;color:#a8a29e">(optional, separate with commas)</span><input data-c="extra" value="${E(d.extra)}" placeholder="214 555 0101"></label>
+        <h4 style="margin-top:14px">MESSAGE</h4>
+        <label class="f">Start from<select data-c="tpl">${tpls.map(t=>`<option value="${E(t.id)}" ${t.id===d.tpl?"selected":""}>${E(t.name)}${t.mine!=null?" (mine)":""}</option>`).join("")}</select></label>
+        <textarea data-c="text" rows="5" style="width:100%;margin-top:8px">${E(d.text)}</textarea>
+        <label class="ck-l"><input type="checkbox" data-c="useLink" ${d.useLink?"checked":""} ${d.link?"":"disabled"}> Add the check-in link (the crew taps it to report on track / over / truck / help / done time)</label>
+        <div style="font-size:12px;color:#9aa2ae;margin-top:4px">${nums().length} number${nums().length===1?"":"s"} · ${d.text.length} characters</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="dc-btn" data-copy>📋 Copy text</button>
+        <button type="button" class="dc-btn" data-savet>💾 Save as my template</button>
+        ${tpls.find(t=>t.id===d.tpl&&t.mine!=null)?`<button type="button" class="dc-btn" data-delt style="color:#fca5a5">🗑 Delete this template</button>`:""}
+        <span style="flex:1"></span>
+        <button type="button" class="dc-btn red" data-send>📱 Open in Messages</button></div></div>`;
+    };
+    const msgOut=()=>{ let t=d.text.trim(); if(d.useLink&&d.link&&!t.includes(d.link)) t+=(t?" ":"")+d.link; if(!d.useLink&&d.link) t=t.split(d.link).join("").replace(/\s+:\s*$/,"").trim(); return t; };
+    box.oninput=e=>{ const t=e.target; if(t.dataset.c==="text") d.text=t.value; if(t.dataset.c==="extra") d.extra=t.value; };
+    box.onchange=e=>{ const t=e.target;
+      if(t.dataset.p!=null){ people[+t.dataset.p].on=t.checked; return draw(); }
+      if(t.dataset.c==="tpl"){ pick(t.value); return draw(); }
+      if(t.dataset.c==="useLink"){ d.useLink=t.checked; if(d.useLink&&d.link&&!d.text.includes(d.link)) d.text=(d.text.trim()+" "+d.link).trim(); if(!d.useLink) d.text=d.text.split(d.link).join("").trim(); return draw(); }
+      if(t.dataset.c==="extra"){ d.extra=t.value; return draw(); } };
+    box.onclick=async e=>{
+      if(e.target.closest("[data-x]")) return close();
+      if(e.target.closest("[data-copy]")){ try{ await navigator.clipboard.writeText(msgOut()); say("Message copied"); }catch(er){ say("Couldn't copy: select the text and copy it"); } return; }
+      if(e.target.closest("[data-savet]")){ const name=prompt("Name this template","My message"); if(!name) return; const raw=d.text.split(d.link||"\u0000").join("{link}"); (st.ckTemplates=st.ckTemplates||[]).push({name:name.slice(0,60),text:raw.slice(0,600),link:d.useLink}); save(); say("Template saved"); tpls.splice(tpls.length-1,0,{...st.ckTemplates[st.ckTemplates.length-1],id:"mine"+(st.ckTemplates.length-1),mine:st.ckTemplates.length-1}); d.tpl="mine"+(st.ckTemplates.length-1); return draw(); }
+      if(e.target.closest("[data-delt]")){ const t=tpls.find(x=>x.id===d.tpl); if(t&&t.mine!=null){ st.ckTemplates.splice(t.mine,1); save(); close(); say("Template deleted"); sendCheckin(j); } return; }
+      if(e.target.closest("[data-send]")){ const n=nums(), m=msgOut(); if(!m){ say("Write a message first"); return; }
+        try{ await navigator.clipboard.writeText(m); }catch(er){}
+        const ios=/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+        const href=ios?(n.length>1?"sms:/open?addresses="+n.join(",")+"&body=":"sms:"+(n[0]||"")+"&body="):"sms:"+n.join(",")+"?body=";
+        (j.log=j.log||[]).push({t:Date.now(),m:"Text to crew"+(n.length?" ("+people.filter(p=>p.on&&p.phone).map(p=>first(p.name)).concat(d.extra?["other"]:[]).join(", ")+")":"")+": "+m.slice(0,200)}); j.edited=Date.now(); save();
+        close(); location.href=href+encodeURIComponent(m); say(n.length?"Opening Messages (text also copied)":"Pick who to send it to in Messages (text also copied)"); } };
+    draw(); bg.classList.add("on"); setTimeout(()=>{ const t=box.querySelector('[data-c="text"]'); if(t) t.focus(); },60);
+  }
   const ordX=n=>["","1st","2nd","3rd","4th","5th","6th"][n]||n+"th";
   function editCrew(g){
     const isNew=!g; const d={date:g?g.date:crewDay||today(), cr:g?g.cr.map(c=>({truck:c.truck||"",lead:c.lead||""})):[{truck:"",lead:""}], movers:g?[...g.movers]:[]};
@@ -6059,7 +6116,7 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
     const shortA=a=>String(a||"").replace(/,?\s*(Texas|TX)\s*\d{5}(-\d{4})?\s*$/i,"").replace(/\s*\d{5}(-\d{4})?\s*$/,"").trim();
     const jobCell=(x,n)=>{ const route=[cityOrAddr(x.from),cityOrAddr(x.to)].filter(Boolean).join(" → "); const nums=[x.smNum,...siblings(x).map(y=>y.smNum)].filter(Boolean);
       const dn0=x.stage==="Done";
-      return `<div class="cj-job${dn0?" done":""}" data-job="${E(x.id)}" style="--k:${dn0?"#3DDC84":"#ef4444"}"><button type="button" class="cj-chk${dn0?" on":""}" data-done="${E(x.id)}" title="${dn0?"Done. Tap to uncheck":"Check off when the job is done"}" aria-label="${dn0?"Uncheck job":"Mark job done"}">✓</button><div class="cj-jt"><span class="cj-no">${n?(ORDN[n]||n+"th")+" JOB":"JOB"}</span>${x.type?`<span class="cj-ty">${E(x.type)}</span>`:""}${x.time&&!/^\d{1,2}(:\d{2})?\s*[ap]\.?m?\.?\s*-/i.test(x.time)?`<span>${E(x.time)}</span>`:""}${twoIds.has(x.id)||+x.trucks>1?(()=>{ const k=Math.max(+x.trucks||0,crewsOf(x).length,2); return `<span class="cj-2t">${"🚚".repeat(Math.min(k,4))} ${k} TRUCKS</span>`; })():""}</div><b>${E(x.customer||("#"+x.smNum))}</b>${hasStreet(x.from)||hasStreet(x.to)?"":`<small>${E(route)||"&nbsp;"}</small>`}${hasStreet(x.from)||hasStreet(x.to)?`<small class="cj-addr" title="Pick up: ${E(x.from||"")}">📍 ${E(shortA(x.from)||"Pick-up not set")}</small>${x.to&&x.to!==x.from?`<small class="cj-addr" title="Drop off: ${E(x.to)}">🏁 ${E(shortA(x.to))}</small>`:""}${(x.stops||[]).length?`<small class="cj-addr stops" title="${E(x.stops.join(" · "))}">➕ ${x.stops.length} more stop${x.stops.length>1?"s":""}: ${E(x.stops.map(shortA).join(" · "))}</small>`:""}`:`<small class="cj-addr none">📍 No street address yet</small>`}<div class="cj-foot">${x.stage&&x.stage!=="Scheduled"?`<span class="cj-stp" style="--k:${SK[STAGES.indexOf(x.stage==="On site"?"Arrived":x.stage)]||"#8A96A3"}">${E(x.stage==="On site"?"Arrived":x.stage)}${x.stageAt?" "+E(x.stageAt):""}</span>`:""}${x.stage!=="Done"?smsTag(x,false,x.date):""}${nums.length?`<span class="cj-num">#${E(nums.join(" · #"))}</span>`:""}</div>${ckinTag(x)}${(x.customer||x.smNum)&&x.stage!=="Done"?`<button type="button" class="cj-ck" data-ckin="${E(x.id)}" title="Text the crew lead a link to report how the job is going">📲 Check-in</button>`:""}</div>`; };
+      return `<div class="cj-job${dn0?" done":""}" data-job="${E(x.id)}" style="--k:${dn0?"#3DDC84":"#ef4444"}"><button type="button" class="cj-chk${dn0?" on":""}" data-done="${E(x.id)}" title="${dn0?"Done. Tap to uncheck":"Check off when the job is done"}" aria-label="${dn0?"Uncheck job":"Mark job done"}">✓</button><div class="cj-jt"><span class="cj-no">${n?(ORDN[n]||n+"th")+" JOB":"JOB"}</span>${x.type?`<span class="cj-ty">${E(x.type)}</span>`:""}${x.time&&!/^\d{1,2}(:\d{2})?\s*[ap]\.?m?\.?\s*-/i.test(x.time)?`<span>${E(x.time)}</span>`:""}${twoIds.has(x.id)||+x.trucks>1?(()=>{ const k=Math.max(+x.trucks||0,crewsOf(x).length,2); return `<span class="cj-2t">${"🚚".repeat(Math.min(k,4))} ${k} TRUCKS</span>`; })():""}</div><b>${E(x.customer||("#"+x.smNum))}</b>${hasStreet(x.from)||hasStreet(x.to)?"":`<small>${E(route)||"&nbsp;"}</small>`}${hasStreet(x.from)||hasStreet(x.to)?`<small class="cj-addr" title="Pick up: ${E(x.from||"")}">📍 ${E(shortA(x.from)||"Pick-up not set")}</small>${x.to&&x.to!==x.from?`<small class="cj-addr" title="Drop off: ${E(x.to)}">🏁 ${E(shortA(x.to))}</small>`:""}${(x.stops||[]).length?`<small class="cj-addr stops" title="${E(x.stops.join(" · "))}">➕ ${x.stops.length} more stop${x.stops.length>1?"s":""}: ${E(x.stops.map(shortA).join(" · "))}</small>`:""}`:`<small class="cj-addr none">📍 No street address yet</small>`}<div class="cj-foot">${x.stage&&x.stage!=="Scheduled"?`<span class="cj-stp" style="--k:${SK[STAGES.indexOf(x.stage==="On site"?"Arrived":x.stage)]||"#8A96A3"}">${E(x.stage==="On site"?"Arrived":x.stage)}${x.stageAt?" "+E(x.stageAt):""}</span>`:""}${x.stage!=="Done"?smsTag(x,false,x.date):""}${nums.length?`<span class="cj-num">#${E(nums.join(" · #"))}</span>`:""}</div>${ckinTag(x)}${(x.customer||x.smNum)&&x.stage!=="Done"?`<button type="button" class="cj-ck" data-ckin="${E(x.id)}" title="Text the crew: you pick who and what it says">📲 Text crew</button>`:""}</div>`; };
     const timeLine=g=>{ const lv=leaveOf(g.crewTime,g.seat&&g.seat[0],dayK); return `<div class="cj-time"><span>🕕 ${E(String(g.crewTime||"").replace(/\s*@\s*/," "))}${lv?` · out by ${E(lv.byS)}`:""}</span>${leaveBadge(lv&&lv.cls!=="wait"?lv:null)}</div>`; };
     const crewHead=g=>(g.cr.length>1
       ?`<b><span class="cj-2t">${"🚚".repeat(Math.min(g.cr.length,4))} ${g.cr.length}-TRUCK CREW</span><span class="cj-pen">✎ Edit</span></b>${g.cr.map(c=>`<div class="cj-tr"><b>${E(c.truck||"Truck ?")}</b> · ${c.lead?E((g.crNames&&g.crNames[g.cr.indexOf(c)])||dn(c.lead)):`<span style="color:#fbbf24">no lead yet</span>`}</div>`).join("")}`
