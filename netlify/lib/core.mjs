@@ -521,6 +521,7 @@ export function fleetFeed(state, day) {
     const units = unitCodes(j.truck), units2 = unitCodes(j.truck2);
     const pairs = [{ lead: j.lead, units: j.lead2 && units.length > 1 && !units2.length ? [units[0]] : units }];
     if (j.lead2 || units2.length) pairs.push({ lead: j.lead2 || "", units: units2.length ? units2 : units.slice(1) });
+    (Array.isArray(j.more) ? j.more : []).forEach((m) => { const u = unitCodes(m && m.truck); if (m && (m.lead || u.length)) pairs.push({ lead: m.lead || "", units: u }); });
     pairs.forEach((p, i) => {
       if (!p.lead && !p.units.length) return;
       const c = crewFor(p.lead, p.units, j);
