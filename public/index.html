@@ -6648,7 +6648,7 @@ ${text.slice(0,40000)}`;
     // after 3 board reads over 3+ minutes without it, take it off today. It comes back on its new day when SmartMoving shows it there.
     if(rd.date && rd.date===today() && rows.filter(n=>n.smNum).length>=5){
       const seenNums=new Set(rows.map(n=>n.smNum).filter(Boolean)), dayStart=new Date(); dayStart.setHours(0,0,0,0);
-      jobs().filter(j=>j.date===rd.date && j.smNum && !seenNums.has(j.smNum) && j.boardAt && j.boardAt>=dayStart.getTime() && j.stage!=="Done").forEach(j=>{
+      jobs().filter(j=>j.date===rd.date && j.smNum && !seenNums.has(j.smNum) && j.boardAt && j.stage!=="Done").forEach(j=>{
         j.missCount=(j.missCount||0)+1; if(!j.missAt) j.missAt=Date.now();
         if(j.missCount>=3 && Date.now()-j.missAt>=3*60000){
           const was=j.date; j.date=""; j.offBoard={from:was,at:Date.now()}; j.edited=Date.now(); j.missCount=0; j.missAt=0;
@@ -6656,6 +6656,10 @@ ${text.slice(0,40000)}`;
           try{ toast("📅 "+(j.customer||"#"+j.smNum)+" is no longer on today's SmartMoving board"); }catch(e){}
         } });
     }
+    // the same SmartMoving job twice on one day: keep the one the board just updated
+    if(rd.date){ const byKey={}; jobs().filter(j=>j.date===rd.date && j.smNum).forEach(j=>(byKey[j.smNum]=byKey[j.smNum]||[]).push(j));
+      const drop=new Set(); Object.values(byKey).forEach(list=>{ if(list.length<2) return; list.sort((a,b)=>(b.boardAt||0)-(a.boardAt||0)||(b.edited||0)-(a.edited||0)); list.slice(1).forEach(x=>drop.add(x.id)); });
+      if(drop.size){ state.jobs=jobs().filter(j=>!drop.has(j.id)); try{ (state.tombstones=state.tombstones||{}); drop.forEach(id=>state.tombstones[id]=Date.now()); }catch(e){} } }
     // crew-only cards for trailers that now have a job are no longer needed
     const day=rd.date; if(day){ const codes=new Set(); rd.rows.forEach(n=>[n.truck,n.truck2].forEach(t=>truckCodes(t).forEach(c=>codes.add(c)))); state.jobs=jobs().filter(x=>!(x.date===day && !x.customer && !x.smNum && truckCodes(x.truck).some(c=>codes.has(c)))); }
     dedupe(); return {added,updated,changes};
