@@ -6726,7 +6726,8 @@ ${text.slice(0,40000)}`;
     const byTruck={}, shared={}; rows.forEach(r=>{ const nm=String(r.name||"").replace(/^[\s*•·-]+/,"").replace(/\s*\((driver|helper|lead)\)\s*/ig," ").replace(/\s+/g," ").trim();
       const codes=truckCodes(r.truck||""); if(codes.length>1) codes.forEach(c=>shared[c]=1); // a crew listed for the whole multi-truck job, not one truck
       if(!nm || /^\d+\s*-|hauling\b|^name$/i.test(nm)) return; codes.forEach(c=>{ (byTruck[c]=byTruck[c]||[]); if(!byTruck[c].includes(nm)) byTruck[c].push(nm); }); });
-    const isLead=(nm,lead)=>{ const f=first(lead).toLowerCase(); if(!f) return false; return nm.toLowerCase().split(/\s+/).includes(f); };
+    // the lead by first name or nickname: "Fili" is STJ Filiberto Santos
+    const isLead=(nm,lead)=>{ const f=first(lead).toLowerCase().replace(/\.$/,""); if(!f) return false; return nm.toLowerCase().split(/\s+/).some(w=>w===f||(f.length>=3&&w.startsWith(f))); };
     let n=0;
     jobs().filter(j=>j.date===date && (j.customer||j.smNum) && !j.gone).forEach(j=>{
       const c1=truckCodes(j.truck||"")[0], c2=truckCodes(j.truck2||"")[0];
