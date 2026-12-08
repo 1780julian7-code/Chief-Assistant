@@ -1008,8 +1008,9 @@ async function tryLogin(pass){
     const r = await api("/api/state");
     $("login").classList.remove("on");
     serverInfo=r; serverRev=r.rev||0;
-    // First time on this server: keep anything already on this device.
-    const local=persistable(); stamp();
+    // Opening CHIEF: what's on the server wins over an older copy saved on this device. Only items
+    // the server doesn't have (made on this device while offline) or that are newer here are kept.
+    const local=persistable();
     adopt(mergeStates(r.state, local)); markSyncedFrom(r.state);
     ai = r.ai ? aiCall : null;
     if(!r.ai) $("foot").textContent="AI is off until ANTHROPIC_API_KEY is added in Netlify. Reminders, alerts and the + buttons all work.";
@@ -5787,7 +5788,7 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
     return n; }
   // a crew lead SmartMoving only shows by first name ("TRL 03 Jorge") gets the full name of the matching crew member
   // a crew you set by hand in CHIEF stays yours: SmartMoving updates leave it alone until you tap "Use SmartMoving's crew"
-  const crewSync=()=>((state.settings||{}).smCrewSync===true); // off: SmartMoving sets a job's crew once, then it never changes
+  const crewSync=()=>{ const s=state.settings||{}; return s.smCrewSync===true || (!!s.crewRefresh && s.crewRefresh===today()); }; // off: SmartMoving sets a job's crew once, then it never changes
   const crewLock=j=>crewLocked(j); // a crew you edited in CHIEF stays as you set it
   // two-truck jobs: who rides in which truck, as SmartMoving lists them (mv1 = first truck, mv2 = second)
   function truckCrews(fam){ const j=(fam||[]).find(y=>y.truck2&&((y.mv1||[]).length||(y.mv2||[]).length)); if(!j) return null;
@@ -6755,6 +6756,7 @@ ${text.slice(0,40000)}`;
       if((j.movers||[]).join("|")===list.join("|") && String(j.mv1||"")===String(mv1||"") && String(j.mv2||"")===String(mv2||"")) return;
       j.movers=list; if(own){ j.mv1=mv1; j.mv2=mv2; } else { delete j.mv1; delete j.mv2; } j.edited=Date.now(); n++;
       (j.log=j.log||[]).push({t:Date.now(),m:"Crew from SmartMoving: "+(own?truckCrewText(truckCrews([j])||[]):[[j.lead,j.lead2].filter(Boolean).join(" & "),list.join(", ")].filter(Boolean).join(" · "))}); });
+    { const s=state.settings||{}; if(s.crewRefresh && s.crewRefresh===date){ delete s.crewRefresh; n++; } } // one-time refresh done
     if(n){ save(); try{ paint(); }catch(e){} }
     return n; }
   function takeCrewNames(names){ if(!Array.isArray(names)||!names.length) return; const st=state.settings||(state.settings={});
