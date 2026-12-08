@@ -487,6 +487,55 @@ export async function saveFleetEvent(ev) {
   await setJSON("fleet-events", list.slice(0, 200));
 }
 
+/* ---------- Job changes: phone alerts, Peter's change feed and push ---------- */
+// What changed on today's and tomorrow's jobs between two saves: new or removed jobs, status, trucks, leads and crew.
+const pInit = (n) => { const w = String(n || "").replace(/^[\s*]+/, "").replace(/\(.*?\)/g, " ").trim().split(/\s+/).filter(Boolean); const pre = /^(A&H|AMG|STJ|JNM)$/i.test(w[0] || "") ? w.shift().toUpperCase() : ""; return pre + ":" + w.map((x) => (x[0] || "").toLowerCase()).join(""); };
+const trucksOf = (j) => [[j.truck, j.lead], [j.truck2, j.lead2], ...(Array.isArray(j.more) ? j.more.map((m) => [m && m.truck, m && m.lead]) : [])].filter(([t, l]) => t || l);
+const crewLine = (j) => trucksOf(j).map(([t, l]) => [t, String(l || "").split(" ")[0]].filter(Boolean).join(" ")).join(" & ") + ((j.movers || []).length ? " · " + j.movers.join(", ") : "");
+const crewKey = (j) => trucksOf(j).map(([t, l]) => String(t || "").toUpperCase().replace(/\s+/g, " ") + "/" + String(l || "").split(" ")[0].toLowerCase()).sort().join("&") + "|" + (j.movers || []).map(pInit).sort().join(",");
+export function jobChanges(before, after) {
+  const today = dateToLocal(new Date()).slice(0, 10), tm = dateToLocal(new Date(Date.now() + 864e5)).slice(0, 10);
+  const days = new Set([today, tm]), dayName = (d) => (d === today ? "today" : d === tm ? "tomorrow" : d || "no date");
+  const real = (j) => j && (j.customer || j.smNum);
+  const A = new Map((before.jobs || []).filter(real).map((j) => [j.id, j])), out = [], t = new Date().toISOString();
+  const who = (j) => (j.customer || "Job") + (j.smNum ? " #" + j.smNum : "");
+  for (const j of (after.jobs || []).filter(real)) {
+    const o = A.get(j.id); A.delete(j.id);
+    const inNow = days.has(j.date), inBefore = o && days.has(o.date);
+    if (!inNow && !inBefore) continue;
+    const base = { t, id: j.id, smNum: j.smNum || "", customer: j.customer || "", date: j.date || "" };
+    if (!o || (!inBefore && inNow)) { out.push({ ...base, kind: "added", text: `🆕 ${who(j)} added for ${dayName(j.date)}${crewLine(j) ? " · " + crewLine(j) : ""}` }); continue; }
+    if (inBefore && !inNow) { out.push({ ...base, kind: "removed", from: o.date, text: `📅 ${who(j)} is off ${dayName(o.date)}${j.date ? " (now " + j.date + ")" : ""}` }); continue; }
+    if (o.date !== j.date) out.push({ ...base, kind: "moved", from: o.date, text: `📅 ${who(j)} moved from ${dayName(o.date)} to ${dayName(j.date)}` });
+    if ((o.stage || "") !== (j.stage || "") && j.stage && j.stage !== "Scheduled") out.push({ ...base, kind: "status", status: j.stage, was: o.stage || "", text: `🚚 ${who(j)}: ${j.smStatus ? String(j.smStatus) : j.stage}${j.lead ? " · " + [j.truck, String(j.lead).split(" ")[0]].filter(Boolean).join(" ") : ""}` });
+    if (crewKey(o) !== crewKey(j)) out.push({ ...base, kind: "crew", crew: crewLine(j), was: crewLine(o), text: `👥 ${who(j)} crew: ${crewLine(j) || "none"}` });
+  }
+  for (const o of A.values()) if (days.has(o.date)) out.push({ t, id: o.id, smNum: o.smNum || "", customer: o.customer || "", date: "", kind: "removed", from: o.date, text: `🗑 ${who(o)} removed from ${dayName(o.date)}` });
+  return out;
+}
+export async function jobChangeFeed() { return (await getJSON("job-changes", [])) || []; }
+// Phone alert (ntfy), the change feed Peter's app reads, and a push to FLEET_PUSH_URL if Peter sets one up.
+export async function announceJobChanges(events, settings = {}) {
+  if (!events.length) return;
+  const want = (k) => (k === "status" ? settings.alertJobStatus !== false : k === "crew" ? settings.alertJobCrew !== false : settings.alertJobs !== false);
+  try { const feed = await jobChangeFeed(); await setJSON("job-changes", [...events.slice().reverse(), ...feed].slice(0, 300)); } catch (e) {}
+  const mine = events.filter((e) => want(e.kind));
+  if (mine.length && process.env.NTFY_TOPIC) {
+    const kinds = new Set(mine.map((e) => e.kind));
+    const title = mine.length === 1 ? ({ status: "Job status", crew: "Crew change", added: "New job", removed: "Job off the schedule", moved: "Job moved" }[mine[0].kind] || "Job update") : `${mine.length} job updates` + (kinds.size === 1 ? "" : "");
+    try { await notify({ title, message: mine.slice(0, 10).map((e) => e.text).join("\n") + (mine.length > 10 ? `\n+${mine.length - 10} more` : "") }); } catch (e) {}
+  }
+  const push = (process.env.FLEET_PUSH_URL || "").trim();
+  if (push) {
+    const body = JSON.stringify({ source: "CHIEF", type: "jobs.changed", at: new Date().toISOString(), events });
+    const headers = { "content-type": "application/json" };
+    const secret = process.env.FLEET_WEBHOOK_SECRET;
+    if (secret) { const { createHmac } = await import("node:crypto"); headers["x-chief-signature"] = createHmac("sha256", secret).update(body).digest("hex"); }
+    if (process.env.FLEET_ANON) { headers.apikey = process.env.FLEET_ANON; headers.authorization = "Bearer " + process.env.FLEET_ANON; }
+    try { await fetch(push, { method: "POST", headers, body }); } catch (e) {}
+  }
+}
+
 /* ---------- CHIEF → Fleet App (read-only feed for Peter's app) ---------- */
 // Peter's app uses CHIEF_FLEET_KEY (read-only, only /api/v1/fleet). The main CHIEF_API_KEY also works.
 export function isFleetReader(req) {

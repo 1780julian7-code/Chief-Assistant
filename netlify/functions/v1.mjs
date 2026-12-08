@@ -2,7 +2,7 @@
 import {
   json, CORS, COLS, isApiClient, loadState, updateState, buildItem, briefingText,
   jobFromPayload, classifyJob, ownerFor, confirmationEmail, localToDate, dateToLocal, uid, getJSON, setJSON,
-  fetchEquipment, equipmentLine, isFleetReader, fleetFeed, fetchIpads, ipadUpdateStatus,
+  fetchEquipment, equipmentLine, isFleetReader, fleetFeed, fetchIpads, ipadUpdateStatus, jobChangeFeed,
 } from "../lib/core.mjs";
 
 export default async (req) => {
@@ -20,12 +20,18 @@ export default async (req) => {
       try { const r = await fetchIpads({ fresh: url.searchParams.get("fresh") === "1" }); const devices = ipadUpdateStatus(r.devices); return json({ ...r, devices, count: devices.length, needUpdate: devices.filter((d) => d.update === "available").length }); }
       catch (e) { return json({ error: String(e.message || e) }, 502); }
     }
+    // GET /api/v1/fleet/changes?since=ISO-time → every job change (new, removed, moved, status, crew), newest first
+    if (b === "changes") {
+      const since = url.searchParams.get("since"), list = await jobChangeFeed();
+      const events = since ? list.filter((e) => e.t > since) : list.slice(0, 100);
+      return json({ ok: true, source: "CHIEF", asOf: new Date().toISOString(), count: events.length, events });
+    }
     const d = url.searchParams.get("date"), day = /^\d{4}-\d{2}-\d{2}$/.test(d || "") ? d : dateToLocal(new Date()).slice(0, 10);
     const { state } = await loadState();
     const feed = fleetFeed(state, day);
     if (b === "crews") return json({ ...feed, crews: feed.crews.map(({ jobs, ...c }) => ({ ...c, jobs: jobs.length })) });
     if (b === "jobs") { const { crews, ...head } = feed; return json({ ...head, jobs: crews.flatMap((c) => c.jobs.map((j) => ({ ...j, lead: c.lead, members: c.members, truck: c.truck, trailer: c.trailer, crewTime: c.crewTime }))) }); }
-    if (b && b !== "status") return json({ error: "use /api/v1/fleet, /api/v1/fleet/crews, /api/v1/fleet/jobs or /api/v1/fleet/ipads" }, 404);
+    if (b && b !== "status") return json({ error: "use /api/v1/fleet, /api/v1/fleet/crews, /api/v1/fleet/jobs, /api/v1/fleet/changes or /api/v1/fleet/ipads" }, 404);
     return json(feed);
   }
 

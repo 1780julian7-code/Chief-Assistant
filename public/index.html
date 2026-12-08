@@ -7482,6 +7482,9 @@ body.pro:not(.pg-inner) header.fhhero .pro-greet p{margin-top:4px}
       </section>
       ${typeof dbReady!=="undefined"?"":`<section class="st-card"><h3>📲 Phone alerts</h3><p>Sent to the ntfy app on your phone, even when CHIEF is closed.</p>
         ${row("Equipment check in & out","An alert each time gear is checked out, checked back in or reported damaged in the equipment app.",sw("equipAlerts",s.equipAlerts!==false))}
+        ${row("Job status changes","An alert each time a job's status changes in SmartMoving: en route, arrived, packing, loading, in transit, unloading, done.",sw("alertJobStatus",s.alertJobStatus!==false))}
+        ${row("Crew and truck changes","An alert when a job's trucks, leads or crew members change (in SmartMoving or in CHIEF).",sw("alertJobCrew",s.alertJobCrew!==false))}
+        ${row("New, moved and removed jobs","An alert when a job is added to today or tomorrow, moved to another day, or taken off.",sw("alertJobs",s.alertJobs!==false))}
       </section>`}
       <section class="st-card"><h3>👥 Team assignments</h3><p>Who handles which kind of SmartMoving job. One line per person.</p>
         <textarea data-set="team" placeholder="Leon: box deliveries">${E(s.team||"")}</textarea>
