@@ -30,7 +30,18 @@ export default async (req) => {
     const { state } = await loadState();
     const feed = fleetFeed(state, day);
     if (b === "crews") return json({ ...feed, crews: feed.crews.map(({ jobs, ...c }) => ({ ...c, jobs: jobs.length })) });
-    if (b === "jobs") { const { crews, ...head } = feed; return json({ ...head, jobs: crews.flatMap((c) => c.jobs.map((j) => ({ ...j, lead: c.lead, members: c.members, truck: c.truck, trailer: c.trailer, crewTime: c.crewTime }))) }); }
+    if (b === "jobs") {
+      // one entry per job: a 2- or 3-truck job comes once, with every truck, lead and crew in truckList
+      const { crews, ...head } = feed, byId = new Map();
+      crews.forEach((c) => c.jobs.forEach((j) => {
+        const t = { trailer: c.trailer, truck: c.truck, lead: c.lead, members: c.members, crewTime: c.crewTime, part: j.part };
+        const had = byId.get(j.id);
+        if (!had) byId.set(j.id, { ...j, lead: c.lead, members: c.members, truck: c.truck, trailer: c.trailer, crewTime: c.crewTime, truckList: [t] });
+        else { had.truckList.push(t); had.truckList.sort((x, y) => (x.part || 9) - (y.part || 9)); const f = had.truckList[0]; Object.assign(had, { lead: f.lead, members: f.members, truck: f.truck, trailer: f.trailer, crewTime: f.crewTime }); }
+      }));
+      const jobs = [...byId.values()].map((j) => ({ ...j, trucks: Math.max(j.trucks || 1, j.truckList.length), multiTruck: Math.max(j.trucks || 1, j.truckList.length) > 1, allMembers: [...new Set(j.truckList.flatMap((t) => t.members || []))] }));
+      return json({ ...head, jobCount: jobs.length, jobs });
+    }
     if (b && b !== "status") return json({ error: "use /api/v1/fleet, /api/v1/fleet/crews, /api/v1/fleet/jobs, /api/v1/fleet/changes or /api/v1/fleet/ipads" }, 404);
     return json(feed);
   }

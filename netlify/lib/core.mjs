@@ -580,8 +580,10 @@ export function fleetFeed(state, day) {
       if (!j.customer && !j.smNum) return;
       if (c.jobs.some((x) => x.id === j.id || (j.smNum && x.smNum === j.smNum))) return;
       const done = j.stage === "Done";
+      const all = pairs.filter((q) => q.lead || q.units.length).map((q, k) => ({ trailer: q.units.find((u) => u.startsWith("TRL")) || null, truck: q.units.find((u) => u.startsWith("TRK")) || null, lead: q.lead || "", part: k + 1 }));
       c.jobs.push({
         id: j.id, smNum: j.smNum || "", customer: j.customer || "", arrive: j.arrive || j.time || "",
+        trucks: Math.max(all.length, +j.trucks || 1), multiTruck: Math.max(all.length, +j.trucks || 1) > 1, part: i + 1, truckList: all,
         from: cityOf(j.from), to: cityOf(j.to), status: j.stage || "Scheduled", done,
         onTheWayText: j.arrSms ? { at: j.arrSms.at || "", eta: j.arrSms.eta || "" } : null,
         arrivedText: j.hereSms ? { at: j.hereSms.at || "" } : null,
