@@ -1283,6 +1283,8 @@ function localBriefing(){
 let busy=false;
 async function handle(cmd){
   cmd = (cmd||"").trim(); if(!cmd || busy) return;
+  // confirmation emails work without the AI: pick the job, CHIEF writes the email from the SmartMoving details
+  if(!ai && /confirm/i.test(cmd) && /e-?mails?/i.test(cmd)){ openConfirmJobs(); return; }
   busy=true; unlockAudio();
   state.chat.push({role:"user",text:cmd}); renderLog(); if(typeof fx!=="undefined"){ fx.shock(); fx.sfx("send"); } $("cmdInput").value="";
   setReactor("thinking");
@@ -1543,6 +1545,34 @@ function viewEmail(id){
 
 /* ---------- SmartMoving import ---------- */
 const MOVE_RX = /move|moving|job|pack|load|unload|delivery(?! of box)/i;
+// Confirmation email straight from a SmartMoving job: arrival window, date, addresses and trucks
+function jobConfirmEmail(j){
+  const biz=state.settings.business||"Firehouse Movers"; const first=(j.customer||"").trim().split(/\s+/)[0]||"there";
+  const d=parseLocal((j.date||"")+"T12:00"); const day=d?d.toLocaleDateString([], {weekday:"long", month:"long", day:"numeric"}):j.date;
+  const win=String(j.arrive||j.time||"").trim().replace(/\b(\d{1,2})(?::(\d\d))?\s*([ap])m?\b/gi,(m,h,mm,ap)=>h+(mm?":"+mm:"")+" "+ap.toUpperCase()+"M").replace(/\s*-\s*/," – ");
+  const what=/pack/i.test(j.type||"")?"packing day":/estimate|survey/i.test(j.type||"")?"estimate":/box/i.test(j.type||"")?"box delivery":"move";
+  const stops=(j.stops||[]).filter(Boolean); const from=j.from||stops[0]||"", to=j.to||(stops.length>1?stops[stops.length-1]:"");
+  const mid=stops.filter(s=>s!==from&&s!==to);
+  const trucks=Math.max(+j.trucks||1,(typeof crewsOf==="function"?crewsOf(j).length:1)||1);
+  const lines=[`Hi ${first},`,"",
+    `This is ${biz} confirming your ${what} on ${day}${win?`. Our crew is scheduled to arrive between ${win}`:""}${from?` at ${from}`:""}.`,
+    to&&what==="move"?`We'll be moving you${mid.length?` (with ${mid.length===1?"a stop at "+mid[0]:mid.length+" stops along the way"})`:""} to ${to}.`:"",
+    trucks>1?`We're sending ${trucks} trucks for your ${what}.`:"",
+    "", "Please reply to this email to confirm, or let us know if anything has changed (address, items, timing, parking or elevator access).",
+    "", "Thank you,", biz];
+  return { to:j.email||((state.events||[]).find(e=>e.email&&e.customer&&j.customer&&e.customer.toLowerCase()===j.customer.toLowerCase())||{}).email||"", subject:`Confirming your ${what} with ${biz} on ${day}`, body:lines.filter((l,i,a)=>l!==""||a[i-1]!=="").join("\n").trim() };
+}
+function openConfirmJobs(){
+  const today=toLocalISO(new Date()).slice(0,10), lim=toLocalISO(new Date(Date.now()+6*864e5)).slice(0,10);
+  const tm=toLocalISO(new Date(Date.now()+864e5)).slice(0,10);
+  const list=(state.jobs||[]).filter(j=>j.customer&&j.date&&j.date>=today&&j.date<=lim&&j.stage!=="Done").sort((a,b)=>(a.date>b.date?1:a.date<b.date?-1:0)||String(a.arrive||"").localeCompare(String(b.arrive||"")));
+  const lab=d=>d===today?"Today":d===tm?"Tomorrow":new Date(d+"T12:00").toLocaleDateString([], {weekday:"short", month:"short", day:"numeric"});
+  openModal("DRAFT CONFIRMATION EMAIL", [], null, list.length?`<div class="hint">Pick the job. CHIEF writes the email from SmartMoving (date, arrival window, addresses, trucks). You can edit it before sending.</div>
+    <div class="list" style="max-height:60vh">${list.map(j=>`<div class="item"><div class="when">${esc(lab(j.date))}</div><div class="body"><div class="title">${esc(j.customer)}${j.smNum?` <span style="opacity:.6">#${esc(j.smNum)}</span>`:""}</div><div class="sub">${esc([j.arrive,[j.from,j.to].filter(Boolean).join(" → "),j.email||"no email on file"].filter(Boolean).join(" · "))}</div></div><button type="button" class="btn" data-cjob="${esc(j.id)}">DRAFT</button></div>`).join("")}</div>`
+    :`<div class="hint">No jobs in the next week yet. Send the schedule from SmartMoving first.</div>`);
+}
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-cjob]"); if(!b) return; const j=(state.jobs||[]).find(x=>x.id===b.dataset.cjob); if(!j) return;
+  const m=jobConfirmEmail(j); const em=A.draftEmail({to:m.to,subject:m.subject,body:m.body}); (j.log=j.log||[]).push({t:Date.now(),m:"Confirmation email drafted"}); save(); try{ closeModal(); }catch(er){} viewEmail(em.id); });
 function confirmEmail(ev){
   const d=parseLocal(ev.start); const biz=state.settings.business||"our team";
   const first=(ev.customer||"").split(/\s+/)[0]||"there";
