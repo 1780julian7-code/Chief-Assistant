@@ -483,6 +483,8 @@ header{background:linear-gradient(180deg,#1b1f24,#111418);border:1px solid #2a30
 .eq-stat.warn b{color:#ff6b6b}.eq-stat.amber b{color:#ffb547}
 .dc-btn.red{background:#E10600;border-color:#E10600;color:#fff}
 .ck-to{display:grid;gap:6px}
+.ck-qr{display:flex;gap:14px;align-items:center;margin-top:12px;padding:12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);font-size:13px;color:#d6d0cc}
+.ck-qr #ckQRImg{background:#fff;padding:8px;border-radius:8px;line-height:0}
 .ck-p{display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid rgba(255,255,255,.12);border-radius:10px;background:rgba(255,255,255,.03);cursor:pointer}
 .ck-p b{font-size:14px}.ck-p span{font-size:12px;color:#a8a29e;margin-left:auto}.ck-p.nophone{opacity:.55;cursor:default}
 .ck-p input,.ck-l input{width:18px;height:18px;accent-color:#E10600}
@@ -5993,8 +5995,14 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
         <button type="button" class="dc-btn" data-savet>💾 Save as my template</button>
         ${tpls.find(t=>t.id===d.tpl&&t.mine!=null)?`<button type="button" class="dc-btn" data-delt style="color:#fca5a5">🗑 Delete this template</button>`:""}
         <span style="flex:1"></span>
-        <button type="button" class="dc-btn red" data-send>📱 Open in Messages</button></div></div>`;
+        ${onPhone||isMac?`<button type="button" class="dc-btn red" data-send>📱 Open in Messages</button>`:""}
+        ${onPhone?"":`<button type="button" class="dc-btn" data-qr>▦ QR for my phone</button><button type="button" class="dc-btn red" data-tophone>📲 Send to my phone</button>`}</div>
+      ${onPhone?"":`<div class="ck-qr" id="ckQR" hidden><div id="ckQRImg"></div><div><b>Scan with your phone camera</b><br>Messages opens with ${nums().length?"the numbers and ":""}your text ready. Just press Send.</div></div>
+      <div style="font-size:12px;color:#9aa2ae;margin-top:8px">On a computer, texts go out from your phone: <b>Send to my phone</b> pops an alert on your phone (ntfy). Tap it and Messages opens ready to send. Phone Link can't open texts from websites.</div>`}</div>`;
     };
+    const onPhone=/Android|iPhone|iPad|iPod/.test(navigator.userAgent), isMac=/Macintosh/.test(navigator.userAgent)&&!("ontouchend" in document);
+    const smsPage=()=>location.origin+"/sms.html#n="+encodeURIComponent(nums().join(","))+"&b="+encodeURIComponent(msgOut());
+    const logSent=how=>{ (j.log=j.log||[]).push({t:Date.now(),m:"Text to crew"+how+(nums().length?" ("+people.filter(p=>p.on&&p.phone).map(p=>first(p.name)).concat(d.extra?["other"]:[]).join(", ")+")":"")+": "+msgOut().slice(0,200)}); j.edited=Date.now(); save(); };
     const msgOut=()=>{ let t=d.text.trim(); if(d.useLink&&d.link&&!t.includes(d.link)) t+=(t?" ":"")+d.link; if(!d.useLink&&d.link) t=t.split(d.link).join("").replace(/\s+:\s*$/,"").trim(); return t; };
     box.oninput=e=>{ const t=e.target; if(t.dataset.c==="text") d.text=t.value; if(t.dataset.c==="extra") d.extra=t.value; };
     box.onchange=e=>{ const t=e.target;
@@ -6004,6 +6012,12 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
       if(t.dataset.c==="extra"){ d.extra=t.value; return draw(); } };
     box.onclick=async e=>{
       if(e.target.closest("[data-x]")) return close();
+      if(e.target.closest("[data-tophone]")){ const m=msgOut(); if(!m){ say("Write a message first"); return; }
+        try{ await api("/api/text-to-phone",{method:"POST",body:{numbers:nums(),text:m,to:people.filter(p=>p.on&&p.phone).map(p=>first(p.name)).join(", ")}}); logSent(" (sent to my phone)"); close(); say("Sent to your phone: tap the alert and Messages opens ready to send"); }
+        catch(er){ say("Couldn't reach your phone: "+(er.message||"offline")+". Use the QR code instead."); } return; }
+      if(e.target.closest("[data-qr]")){ const q=box.querySelector("#ckQR"), im=box.querySelector("#ckQRImg"); q.hidden=!q.hidden; if(!q.hidden){ im.innerHTML="";
+        const load=()=>window.QRCode?Promise.resolve(window.QRCode):new Promise((res,rej)=>{ const s=document.createElement("script"); s.src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"; s.onload=()=>res(window.QRCode); s.onerror=rej; document.head.appendChild(s); });
+        load().then(Q=>{ new Q(im,{text:smsPage(),width:170,height:170,correctLevel:Q.CorrectLevel.L}); logSent(" (QR)"); }).catch(()=>{ im.textContent="QR unavailable: use Send to my phone"; }); } return; }
       if(e.target.closest("[data-copy]")){ try{ await navigator.clipboard.writeText(msgOut()); say("Message copied"); }catch(er){ say("Couldn't copy: select the text and copy it"); } return; }
       if(e.target.closest("[data-savet]")){ const name=prompt("Name this template","My message"); if(!name) return; const raw=d.text.split(d.link||"\u0000").join("{link}"); (st.ckTemplates=st.ckTemplates||[]).push({name:name.slice(0,60),text:raw.slice(0,600),link:d.useLink}); save(); say("Template saved"); tpls.splice(tpls.length-1,0,{...st.ckTemplates[st.ckTemplates.length-1],id:"mine"+(st.ckTemplates.length-1),mine:st.ckTemplates.length-1}); d.tpl="mine"+(st.ckTemplates.length-1); return draw(); }
       if(e.target.closest("[data-delt]")){ const t=tpls.find(x=>x.id===d.tpl); if(t&&t.mine!=null){ st.ckTemplates.splice(t.mine,1); save(); close(); say("Template deleted"); sendCheckin(j); } return; }
@@ -6011,7 +6025,7 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
         try{ await navigator.clipboard.writeText(m); }catch(er){}
         const ios=/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
         const href=ios?(n.length>1?"sms:/open?addresses="+n.join(",")+"&body=":"sms:"+(n[0]||"")+"&body="):"sms:"+n.join(",")+"?body=";
-        (j.log=j.log||[]).push({t:Date.now(),m:"Text to crew"+(n.length?" ("+people.filter(p=>p.on&&p.phone).map(p=>first(p.name)).concat(d.extra?["other"]:[]).join(", ")+")":"")+": "+m.slice(0,200)}); j.edited=Date.now(); save();
+        logSent("");
         close(); location.href=href+encodeURIComponent(m); say(n.length?"Opening Messages (text also copied)":"Pick who to send it to in Messages (text also copied)"); } };
     draw(); bg.classList.add("on"); setTimeout(()=>{ const t=box.querySelector('[data-c="text"]'); if(t) t.focus(); },60);
   }

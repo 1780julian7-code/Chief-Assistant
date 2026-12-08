@@ -18,6 +18,19 @@ export default async (req) => {
   const url = new URL(req.url), path = url.pathname.replace(/\/+$/, "");
   if (!secret()) return json({ error: "Set CHIEF_API_KEY in Netlify." }, 503);
 
+  // you're on the computer: push the text to your phone; tapping the alert opens Messages with it ready
+  if (path === "/api/text-to-phone") {
+    if (!isAppUser(req)) return json({ error: "wrong password" }, 401);
+    if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
+    const b = await req.json().catch(() => ({}));
+    const nums = (Array.isArray(b.numbers) ? b.numbers : []).map((x) => String(x).replace(/[^\d+]/g, "")).filter((x) => x.length >= 10).slice(0, 10);
+    const text = s(b.text, 900); if (!text) return json({ error: "no message" }, 400);
+    if (!process.env.NTFY_TOPIC) return json({ error: "Phone alerts aren't set up (NTFY_TOPIC)." }, 503);
+    const origin = process.env.URL || url.origin;
+    const link = `${origin}/sms.html#n=${encodeURIComponent(nums.join(","))}&b=${encodeURIComponent(text)}`;
+    await notify({ title: "Tap to text " + (s(b.to, 60) || "the crew"), message: text.slice(0, 300), click: link, clickLabel: "Open Messages" });
+    return json({ ok: true });
+  }
   if (path === "/api/checkin-link") {
     if (!isAppUser(req)) return json({ error: "wrong password" }, 401);
     const id = s(url.searchParams.get("j"), 40);
@@ -59,4 +72,4 @@ export default async (req) => {
   return json({ error: "method not allowed" }, 405);
 };
 
-export const config = { path: ["/api/checkin", "/api/checkin-link"] };
+export const config = { path: ["/api/checkin", "/api/checkin-link", "/api/text-to-phone"] };

@@ -343,7 +343,7 @@ export function confirmationEmail(ev, business) {
 
 /* ---------- notifications ---------- */
 // ntfy (free push app) and/or Twilio SMS, whichever is configured.
-export async function notify({ title, message, callName, callPhone }) {
+export async function notify({ title, message, callName, callPhone, click, clickLabel }) {
   const sent = [];
   const site = process.env.URL || "";
   const topic = process.env.NTFY_TOPIC;
@@ -353,7 +353,8 @@ export async function notify({ title, message, callName, callPhone }) {
     if (process.env.NTFY_TOKEN) headers.Authorization = `Bearer ${process.env.NTFY_TOKEN}`;
     const actions = [];
     if (callPhone) actions.push(`view, Call ${asciiHeader(callName || "")}, tel:${callPhone.replace(/[^\d+]/g, "")}`);
-    if (site) { actions.push(`view, Open CHIEF, ${site}`); headers.Click = site; }
+    if (click) { actions.push(`view, ${asciiHeader(clickLabel || "Open")}, ${click}`); headers.Click = click; }
+    else if (site) { actions.push(`view, Open CHIEF, ${site}`); headers.Click = site; }
     if (actions.length) headers.Actions = actions.join("; ");
     const r = await fetch(`${server}/${encodeURIComponent(topic)}`, { method: "POST", headers, body: message });
     sent.push(`ntfy:${r.status}`);
