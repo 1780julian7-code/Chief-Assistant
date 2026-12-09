@@ -8153,7 +8153,7 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
       const out=!y&&openOut===r.num?`<div class="cc-out">${[["confirmed","✓ Confirmed"],["vm","Left voicemail"],["noanswer","No answer"],["issue","⚠ Needs attention"],["clear","Clear"]].map(([k,l])=>`<button type="button" class="cc-btn" data-cch="${k}" data-n="${E(r.num)}">${l}</button>`).join("")}</div>`:"";
       return `<div class="cc-row ${y?"yes":""}"><div class="cc-st">${st}</div>
         <div class="cc-who"><b>${E(r.name)}</b><span>${r.href?`<a href="${E(r.href)}" target="_blank" rel="noopener">#${E(r.num)}</a>`:"#"+E(r.num)} · ${E(r.type)}${r.phone?` · <a href="tel:+1${ph}">${E(r.phone)}</a>`:""}</span></div>
-        <div class="cc-what"><span>${E(r.loc)}</span><span>${E(r.dur)}${r.trucks?` · 🚚 ${E(r.trucks)} · 👤 ${E(r.movers)}`:""}${r.assigned?" · "+E(r.assigned):""}</span></div>
+        <div class="cc-what"><span>${E(r.loc)}</span><span>${E(r.dur)}${r.trucks?` · 🚚 ${E(r.trucks)}`:""}${r.movers?` · 👤 ${E(r.movers)}`:""}${r.assigned?" · "+E(r.assigned):""}</span></div>
         <div><div class="cc-act">${act}</div>${out}</div></div>`; };
     box.innerHTML=`<div class="cc-days">${tiles}</div>
       <div class="cc-bar"><button type="button" class="cc-chip ${show==="need"?"on":""}" data-ccs="need">Need confirming (${need.length})</button><button type="button" class="cc-chip ${show==="yes"?"on":""}" data-ccs="yes">Confirmed (${yes.length})</button><button type="button" class="cc-chip ${show==="all"?"on":""}" data-ccs="all">All (${rows.length})</button></div>
