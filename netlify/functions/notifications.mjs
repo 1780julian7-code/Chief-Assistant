@@ -1,7 +1,7 @@
 // Every phone alert CHIEF has sent (ntfy), newest first, for the 🔔 Alerts page.
 //   GET  /api/notifications          → { alerts:[{id,title,message,click,at,ok}] }
 //   POST /api/notifications {test:1} → sends a test alert to your phone
-import { json, CORS, isAppUser, isApiClient, notify, alertLog, TZ } from "../lib/core.mjs";
+import { json, CORS, isAppUser, isApiClient, notify, alertLog, TZ, fleetPush } from "../lib/core.mjs";
 export default async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (!isAppUser(req) && !isApiClient(req)) return json({ error: "wrong password" }, 401);
@@ -9,6 +9,8 @@ export default async (req) => {
   if (req.method === "POST") {
     const b = await req.json().catch(() => ({}));
     if (!b.test) return json({ error: "nothing to do" }, 400);
+    // {fleet:1}: a test event to Peter's Fleet App webhook, to check the URL and signature
+    if (b.fleet) { const at = Date.now(); const r = await fleetPush("alert", { test: true, alert: { id: "test-" + at.toString(36), at: new Date(at).toISOString(), title: "CHIEF test alert for the Fleet App", message: "Test from CHIEF: if this shows in the Fleet App, the webhook and signature work.", link: "" } }); return json({ ok: !!r && r.status >= 200 && r.status < 300, push: r || "FLEET_PUSH_URL not set" }); }
     const site = process.env.URL || "";
     const sent = await notify({ title: "🔔 CHIEF test alert", message: "If you can see this, CHIEF alerts reach your phone. Tap to open the Alerts page. (" + new Date().toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit", second: "2-digit" }) + ")", click: site ? site + "/#alerts" : "", clickLabel: "Open alerts" });
     return json({ ok: true, sent });

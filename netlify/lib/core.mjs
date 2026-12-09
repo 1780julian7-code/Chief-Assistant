@@ -778,5 +778,5 @@ export async function fleetPush(type, data) {
   // x-chief-signature = HMAC-SHA256 of the raw body, hex, with Peter's signing secret (FLEET_PUSH_SECRET)
   const secret = process.env.FLEET_PUSH_SECRET || process.env.FLEET_WEBHOOK_SECRET; if (secret) headers["x-chief-signature"] = crypto.createHmac("sha256", secret).update(body).digest("hex");
   if (process.env.FLEET_ANON) { headers.apikey = process.env.FLEET_ANON; headers.authorization = "Bearer " + process.env.FLEET_ANON; }
-  try { await fetch(push, { method: "POST", headers, body }); } catch (e) {}
+  try { const r = await fetch(push, { method: "POST", headers, body }); return { status: r.status, body: (await r.text().catch(() => "")).slice(0, 300) }; } catch (e) { return { status: 0, body: String(e.message || e) }; }
 }
