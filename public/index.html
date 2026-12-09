@@ -6909,7 +6909,7 @@ ${text.slice(0,40000)}`;
     if(!L.on){ txt="Live sync off"; }
     else if(ago!=null && ago<=120){ txt=`Live · checked ${when(L.checked)} · updates every 30 seconds`+(L.last&&L.date===k?` · ${L.n} jobs`:"")+(extSeen?"":" · from your computer")
       +(L.monAt && Date.now()-L.monAt<180000?" · job status on":" · ⚠ job status not coming in: update the Firehouse extension to 1.23")+(extSeen?` · extension ${extSeen.v}`:"")+(()=>{ const ck=Math.max(0,...jobs().filter(j=>j.date===k&&j.smNum).map(j=>j.crewPageAt||0)); if(!jobs().some(j=>j.date===k&&j.smNum)) return "";
-        return !ck?" · ⏳ checking crews with SmartMoving…":Date.now()-ck<15*60000?` · ✓ crews match SmartMoving (${when(ck)})`:` · ⚠ crews last checked ${when(ck)}`; })(); cls=(L.monAt && Date.now()-L.monAt<180000)?"ok":"wait"; }
+        return !ck?" · ⏳ checking crews with SmartMoving…":Date.now()-ck<3*60000?` · ✓ crews match SmartMoving (${when(ck)})`:` · ⚠ crews last checked ${when(ck)}`; })(); cls=(L.monAt && Date.now()-L.monAt<180000)?"ok":"wait"; }
     else if(extSeen){ txt=`Extension ${extSeen.v} connected · now open SmartMoving Dispatch → Schedule in another Chrome tab`+(ago!=null?` (last board ${when(L.checked)})`:""); cls="wait"; }
     else if(Date.now()-BOOT<6000){ txt="Looking for the Firehouse extension…"; cls="wait"; }
     else { txt=ago!=null?`No word from SmartMoving since ${when(L.checked)} · on your computer, keep CHIEF and SmartMoving open in Chrome`:"Not connected · the Firehouse extension isn't in this browser. Install extension 1.23 in Chrome on your computer, then open CHIEF there (iPad can't run extensions, but it shows the same live updates once the computer is connected)."; cls="off"; }
