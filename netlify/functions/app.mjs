@@ -1,5 +1,5 @@
 // Endpoints used by the CHIEF web app itself (signed in with CHIEF_PASSWORD).
-import { json, isAppUser, loadState, updateState, mergeStates, CORS, fetchEquipment, fetchFleet, fleetEvents, jobChanges, announceJobChanges } from "../lib/core.mjs";
+import { json, isAppUser, loadState, updateState, mergeStates, dedupeCrew, CORS, fetchEquipment, fetchFleet, fleetEvents, jobChanges, announceJobChanges } from "../lib/core.mjs";
 
 export default async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
@@ -11,7 +11,8 @@ export default async (req) => {
   // GET /api/state → everything.  PUT /api/state {state} → merge and save, returns the merged state.
   if (path === "/api/state") {
     if (req.method === "GET") {
-      const { state } = await loadState();
+      let { state } = await loadState();
+      if (dedupeCrew(JSON.parse(JSON.stringify(state)))) ({ state } = await updateState((cur) => { dedupeCrew(cur); }));
       return json({ state, rev: state.rev || 0, ai: !!process.env.ANTHROPIC_API_KEY, push: !!(process.env.NTFY_TOPIC || process.env.TWILIO_ACCOUNT_SID) });
     }
     if (req.method === "PUT") {

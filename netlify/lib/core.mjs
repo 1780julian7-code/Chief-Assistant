@@ -107,7 +107,44 @@ export function mergeStates(base, incoming) {
   if ((inc.settings.updatedAt || 0) >= (out.settings.updatedAt || 0)) out.settings = inc.settings;
   if (incoming && Array.isArray(incoming.chat)) out.chat = incoming.chat.slice(-20);
   out.rev = Math.max(base?.rev || 0, incoming?.rev || 0);
+  dedupeCrew(out);
   return out;
+}
+/* ---------- one person, one line on the Team list ---------- */
+// Same name (dots, case and spaces ignored) = same person. A short board name ("Mark V.", "Alberto")
+// folds into the one full name it can only mean. Extra copies are removed and tombstoned so no device brings them back.
+export function dedupeCrew(state) {
+  const list = Array.isArray(state && state.crew) ? state.crew : null; if (!list) return 0;
+  const nd = (x) => String(x || "").toLowerCase().replace(/\./g, "").replace(/\s+/g, " ").trim();
+  const co = (c) => c.company || "Firehouse";
+  const score = (c) => (c.phone ? 4 : 0) + (c.role ? 1 : 0) + (c.company ? 1 : 0) + (nd(c.name).split(" ").length > 1 ? 2 : 0) + (c.updatedAt || 0) / 1e15;
+  const keep = new Map(), into = new Map();
+  for (const c of list) { if (!c || !c.id) continue; const k = nd(c.name); if (!k) continue;
+    const cur = keep.get(k); if (!cur) { keep.set(k, c); continue; }
+    if (score(c) > score(cur)) { into.set(cur.id, c); keep.set(k, c); } else into.set(c.id, cur); }
+  const full = [...keep.values()].filter((c) => { const p = nd(c.name).split(" "); return p.length >= 2 && p[p.length - 1].length > 1; });
+  for (const [k, c] of [...keep]) { const p = k.split(" ");
+    if (!(p.length === 1 || (p.length === 2 && p[1].length === 1))) continue;
+    const m = full.filter((f) => { const q = nd(f.name).split(" "); return q[0] === p[0] && (p.length === 1 || q[q.length - 1][0] === p[1]) && (co(f) === co(c) || co(c) === "LLC" || co(f) === "LLC"); });
+    if (m.length === 1) { into.set(c.id, m[0]); keep.delete(k); if (!m[0].short) m[0].short = c.name; } }
+  // same phone number, or every word of one name inside the other ("David Suazo" / "David Suazo Antunez", "Alvarado Marcos (mover)")
+  const tk=c=>nd(String(c.name).replace(/\(.*?\)/g,"")).split(" ").filter(t=>t.length>1), ph=c=>String(c.phone||"").replace(/\D/g,"").slice(-10);
+  const better=(a,b)=>(!!ph(a)-!!ph(b))||((/\(/.test(b.name))-(/\(/.test(a.name)))||((tk(a).length>1)-(tk(b).length>1))||(tk(b).length-tk(a).length)||(score(a)-score(b));
+  const rest=[...keep.values()];
+  for(let i=0;i<rest.length;i++) for(let j=i+1;j<rest.length;j++){ const a=rest[i], b=rest[j]; if(into.has(a.id)||into.has(b.id)) continue;
+    const A=tk(a), B=tk(b), sub=(x,y)=>x.length>=2&&x.every(t=>y.includes(t)), pa=ph(a), pb=ph(b);
+    if(!((pa.length===10&&pa===pb)||((sub(A,B)||sub(B,A))&&(!pa||!pb||pa===pb)))) continue;
+    const [w,l]=better(a,b)>=0?[a,b]:[b,a]; into.set(l.id,w); w.aka=[...new Set([...(w.aka||[]),l.name])];
+    if(!w.short&&tk(l).length===1) w.short=l.name; }
+  if(!into.size) return 0;
+  const root = (c) => { let x = c, n = 0; while (into.has(x.id) && n++ < 10) x = into.get(x.id); return x; };
+  const now = Date.now(); state.tombstones = state.tombstones || {};
+  for (const c of list) { if (!c || !into.has(c.id)) continue; const t = root(c); if (t === c) continue;
+    for (const f of ["phone", "role", "company", "short"]) if (!t[f] && c[f]) t[f] = c[f];
+    const cp = nd(c.name).split(" "); if (!t.short && nd(c.name) !== nd(t.name) && (cp.length === 1 || (cp.length === 2 && cp[1].length === 1))) t.short = c.name;
+    t.updatedAt = now; state.tombstones[c.id] = now; }
+  const before = list.length; state.crew = list.filter((c) => c && !into.has(c.id));
+  return before - state.crew.length;
 }
 function pruneTombstones(state) {
   const cutoff = Date.now() - 60 * 864e5;
