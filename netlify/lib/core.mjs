@@ -33,6 +33,8 @@ function safeEqual(a, b) {
 }
 // The CHIEF web app signs in with the app password.
 export function isAppUser(req) {
+  // CHIEF_OPEN=1 in Netlify: no password needed to open CHIEF (delete it to turn the password back on)
+  if (process.env.CHIEF_OPEN === "1") return true;
   return safeEqual(req.headers.get("x-chief-pass"), process.env.CHIEF_PASSWORD);
 }
 // Outside apps use the API key: x-api-key header, "Authorization: Bearer <key>", or ?key=<key>.

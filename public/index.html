@@ -1030,7 +1030,8 @@ async function tryLogin(pass){
     else if(r.push) $("foot").textContent="Push alerts are on: reminders reach your phone even when this page is closed.";
     render(); renderLog(); setSync("ok");
     if(JSON.stringify(persistable())!==JSON.stringify(r.state)) save();
-  }catch(e){ if(e.code!=="auth"){ $("loginErr").textContent="Can't reach the server: "+(e.message||"offline"); } }
+  }catch(e){ if(e.code==="auth" && pass==="open"){ PASS=""; try{ localStorage.removeItem("chief-pass"); }catch(x){} showLogin(""); return; }
+    if(e.code!=="auth"){ $("loginErr").textContent="Can't reach the server: "+(e.message||"offline"); } }
 }
 
 /* ---------- rendering ---------- */
@@ -1863,7 +1864,7 @@ setReactor("idle");
 
 /* ---------- start: sign in, then keep in sync ---------- */
 $("loginForm").addEventListener("submit", e=>{ e.preventDefault(); const v=$("loginPass").value.trim(); if(v) tryLogin(v); });
-if(PASS) tryLogin(PASS); else showLogin();
+tryLogin(PASS||"open"); // no password needed when CHIEF is set to open; otherwise the sign-in screen shows
 setInterval(pull, 30000);
 document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) pull(); });
 if("serviceWorker" in navigator){ /* no offline cache needed; app installs from the manifest */ }
