@@ -4198,7 +4198,7 @@ body.pro .mnav button.on,body.pro .mnav button.on span{color:#ff6b70!important}
     {id:"jobs", title:"Customer Confirmation", sub:"Every booked SmartMoving move: confirmation calls and the checklist."},
     {id:"crewjobs", title:"Crew Jobs", sub:"Each crew's jobs for the day: 1st job, 2nd job, trailer, lead and movers."},
     {id:"jobtrack", title:"Job Tracker", sub:"Every SmartMoving move for the day: the truck & crew board, times, and where each job stands."},
-    {id:"vaults", title:"Vaults", sub:"Every customer's storage vaults in WHS and WHS B: where each one sits. Search, filter by warehouse, or download it as Excel."},
+    {id:"vaults", title:"Vaults", sub:"Every customer's storage in WHS, WHS B and the FHM PODs: where each vault and POD sits. Search, filter, or download it as Excel."},
     {id:"devices", title:"iPads", sub:"Your Field iPads from SimpleMDM: iPadOS updates, where they are, battery and phone numbers. Kept current on its own."},
     {id:"equipment", title:"Equipment", sub:"Live from the equipment app: what's checked out, who has it, which trailer, and every check in and check out.", panel:"p-equip"},
     {id:"inspect", title:"Inspections", sub:"Truck and trailer inspections, units out of service, equipment and alerts from the Firehouse Fleet App."},
@@ -6016,15 +6016,23 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
   let VMAP=null; const loadVaults=async()=>{ try{ if(typeof api!=="function"||typeof PASS==="undefined") return; VMAP=await api("/api/vaults"); try{ paint(); }catch(e){} }catch(e){} };
   setTimeout(loadVaults,2500); setInterval(loadVaults,10*60000);
   const vKey=l=>{ const p=String(l||"").toUpperCase().replace(/\(.*?\)/g," ").split(/[.\s]+/).filter(Boolean); return p[0]&&p[0].length===1?{i:p[0],last:p[1]||""}:{i:"",last:p[0]||""}; };
-  const isStorageJob=j=>/vault|storage|inbound|outbound|warehouse|\bwhs\b|access/i.test([j.type,j.size,j.notes,j.title,j.kind].join(" "));
+  const isStorageJob=j=>/vault|storage|inbound|outbound|warehouse|\bwhs\b|access|\bpods?\b|portable/i.test([j.type,j.size,j.notes,j.title,j.kind].join(" "));
+  // FHM POD location: WB / WHB = sitting at Warehouse B, WA = Warehouse A, anything else = out at the customer (city)
+  const podWhere=v=>{ const l=String(v.loc||"").trim(); if(/^(wb|whb|whs ?b|warehouse b)$/i.test(l)) return "at WHS B"; if(/^(wa|wha|whs ?a?|warehouse a)$/i.test(l)) return "at WHS"; return l?"at customer · "+l.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()):"location ?"; };
   function vaultsFor(j){ if(!VMAP||!VMAP.warehouses||!j||!j.customer) return []; const w=String(j.customer).toUpperCase().replace(/[^A-Z\s'-]/g," ").split(/\s+/).filter(Boolean); if(!w.length) return [];
     const last=w[w.length-1], fi=w[0][0], st=isStorageJob(j), out=[];
-    Object.entries(VMAP.warehouses).forEach(([wh,d])=>(d.vaults||[]).forEach(v=>{ const k=vKey(v.label); if(k.last!==last) return; if(k.i ? k.i===fi : st) out.push({...v,wh}); }));
+    Object.entries(VMAP.warehouses).forEach(([wh,d])=>(d.vaults||[]).forEach(v=>{
+      if(v.kind==="pod"){ if(/^\s*empty\s*$/i.test(v.label)) return; const pw=String(v.label).toUpperCase().replace(/[^A-Z\s'-]/g," ").split(/\s+/).filter(Boolean);
+        if((v.job&&String(j.smNum||"")===v.job) || (pw.includes(last)&&(pw.includes(w[0])||st))) out.push({...v,wh}); return; }
+      const k=vKey(v.label); if(k.last!==last) return; if(k.i ? k.i===fi : st) out.push({...v,wh}); }));
     return out; }
-  function vaultLine(list){ const by={}; list.forEach(v=>{ const k=v.wh+"|"+(v.row?"Row "+v.row:"(no row)"); (by[k]=by[k]||{}); const s=v.spot||"?"; (by[k][s]=by[k][s]||[]).push(v.level||"?"); });
+  function vaultLine(all){ const pods=all.filter(v=>v.kind==="pod"), list=all.filter(v=>v.kind!=="pod");
+    const pl=pods.length?"FHM POD "+pods.map(p=>String(p.spot).replace(/^POD\s*/i,"")).join(", ")+" ("+[...new Set(pods.map(podWhere))].join(", ")+")":"";
+    return [vaultLine0(list),pl].filter(Boolean).join(" · "); }
+  function vaultLine0(list){ const by={}; list.forEach(v=>{ const k=v.wh+"|"+(v.row?"Row "+v.row:"(no row)"); (by[k]=by[k]||{}); const s=v.spot||"?"; (by[k][s]=by[k][s]||[]).push(v.level||"?"); });
     return Object.entries(by).map(([k,spots])=>{ const [wh,row]=k.split("|"); return wh+" "+row+": "+Object.entries(spots).map(([s,l])=>s+" "+l.sort().join("/")).join(", "); }).join(" · "); }
   function vaultTag(j){ const v=vaultsFor(j); if(!v.length) return ""; const labels=[...new Set(v.map(x=>x.label))];
-    return `<small class="cj-vault" title="${E("From the "+[...new Set(v.map(x=>x.wh))].join(" & ")+" map · "+labels.join(", "))}">🔐 ${v.length} vault${v.length===1?"":"s"} (${E(labels.join(", "))}) · ${E(vaultLine(v))}</small>`; }
+    return `<small class="cj-vault" title="${E("From the "+[...new Set(v.map(x=>x.wh))].join(" & ")+" map · "+labels.join(", "))}">🔐 ${(()=>{ const pc=v.filter(x=>x.kind==="pod").length, vc=v.length-pc; return [vc?vc+" vault"+(vc===1?"":"s"):"", pc?pc+" POD"+(pc===1?"":"s"):""].filter(Boolean).join(" + "); })()} (${E(labels.join(", "))}) · ${E(vaultLine(v))}</small>`; }
   // crew check-ins: the latest answer from the crew lead, and texting them the check-in link
   const CK={ontrack:["✅","On track"],over:["⏱","Going over"],truck:["🚚","Needs another truck"],help:["🆘","Needs help"]};
   function ckinText(c){ if(!c) return ""; const k=CK[c.status]||CK.ontrack; return [k[0]+" "+k[1]+(c.overBy?" "+c.overBy:""), c.extraTruck&&c.status!=="truck"&&"needs a truck", c.help&&c.status!=="help"&&"needs help", c.doneBy&&"done ~"+c.doneBy, c.need&&"needs: "+c.need].filter(Boolean).join(" · "); }
@@ -7929,6 +7937,7 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
 #pg-vaults .vt-top b{font:800 16px Inter,system-ui,sans-serif;color:#fff;word-break:break-word}
 #pg-vaults .vt-wh{flex:none;border-radius:999px;padding:3px 9px;font:800 11px Inter,system-ui,sans-serif;background:rgba(96,165,250,.16);color:#93c5fd}
 #pg-vaults .vt-wh.b{background:rgba(245,179,1,.16);color:#F5B301}
+#pg-vaults .vt-wh.p{background:rgba(61,220,132,.16);color:#6ee7a8}
 #pg-vaults .vt-n{font-size:12px;color:#a8a29e}
 #pg-vaults .vt-row{font-size:13px;color:#d6d0cc;line-height:1.45}
 #pg-vaults .vt-row i{font-style:normal;color:#ff6a5f;font-weight:700}
@@ -7970,12 +7979,16 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
   const OTHER=/^(unclaimed|fhm|misc|training|uniforms|donation|auction|station|colton chairs|happy texas|diamond|ford|isreal|l\.gym|redo|office)/i;
   const rowN=v=>parseInt(v.row,10)||999, spotN=v=>parseInt(String(v.spot||"").replace(/\D/g,""),10)||0;
   const sortV=(a,b)=>rowN(a)-rowN(b)||spotN(a)-spotN(b)||String(a.level).localeCompare(String(b.level));
+  const isPod=v=>v&&v.kind==="pod", isPodWh=d=>(d.vaults||[]).some(isPod), isEmpty=v=>/^\s*empty\s*$/i.test(v.label||"");
+  const podWhere=v=>{ const l=String(v.loc||"").trim(); if(/^(wb|whb|whs ?b|warehouse b)$/i.test(l)) return "at WHS B"; if(/^(wa|wha|whs ?a?|warehouse a)$/i.test(l)) return "at WHS"; return l?"at customer · "+l.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()):"location ?"; };
+  const podLine=v=>({r:String(v.spot||"POD"),t:[podWhere(v),v.job&&"job #"+v.job,v.since&&"in since "+v.since,v.note].filter(Boolean).join(" · ")});
   // "Row 11: Aisle 1 S1/S2/S3, Aisle 2 S1/S2/S3"
   const where=list=>{ const by={}; [...list].sort(sortV).forEach(v=>{ const r=v.row?"Row "+v.row:"No row"; (by[r]=by[r]||{}); const s=v.spot||"?"; (by[r][s]=by[r][s]||[]).push(v.level||"?"); });
     return Object.entries(by).map(([r,sp])=>({r,t:Object.entries(sp).map(([s,l])=>s+" "+l.join("/")).join(", ")})); };
   function groups(){ const out=[]; if(!V||!V.warehouses) return out;
     Object.entries(V.warehouses).forEach(([w,d])=>{ const by={}; (d.vaults||[]).forEach(v=>{ const k=String(v.label||"").trim().toUpperCase(); if(!k) return; (by[k]=by[k]||{name:String(v.label).trim(),wh:w,vaults:[]}).vaults.push(v); });
-      Object.values(by).forEach(g=>{ g.other=OTHER.test(g.name); g.lines=where(g.vaults); g.text=[g.name,g.wh,...g.lines.map(l=>l.r+" "+l.t),...g.vaults.map(v=>v.cell)].join(" ").toLowerCase(); out.push(g); }); });
+      Object.values(by).forEach(g=>{ g.pod=isPod(g.vaults[0]); if(g.pod){ g.empty=isEmpty(g.vaults[0]); if(g.empty) g.name="Empty PODs"; }
+        g.other=g.empty||OTHER.test(g.name); g.lines=g.pod?[...g.vaults].sort(sortV).map(podLine):where(g.vaults); g.text=[g.name,g.wh,...g.lines.map(l=>l.r+" "+l.t),...g.vaults.map(v=>v.cell)].join(" ").toLowerCase(); out.push(g); }); });
     return out.sort((a,b)=>(a.other-b.other)||a.name.localeCompare(b.name)||a.wh.localeCompare(b.wh)); }
   const match=(g,ql)=>!ql||ql.split(/\s+/).every(t=>g.text.includes(t));
   const hl=(s,ql)=>{ let h=E(s); if(!ql) return h; ql.split(/\s+/).filter(t=>t.length>1).forEach(t=>{ h=h.replace(new RegExp("("+t.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")","ig"),"<mark>$1</mark>"); }); return h; };
@@ -7985,18 +7998,20 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
     const shown=all.filter(g=>(wh==="all"||g.wh===wh)&&match(g,ql));
     const cust=new Set(all.filter(g=>!g.other).map(g=>g.name.toUpperCase())).size;
     const tile=(v,t)=>`<div class="vt-tile"><b>${v}</b><span>${t}</span></div>`;
+    const whTile=n=>{ const vs=W[n].vaults||[]; if(!isPodWh(W[n])) return tile(vs.length,n+" vaults"); const used=vs.filter(v=>!isEmpty(v)).length; return tile(used+" / "+vs.length,n+"s in use · "+(vs.length-used)+" empty"); };
     const upd=names.map(n=>n+" "+(W[n].updated?new Date(W[n].updated).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"?")).join(" · ");
-    box.innerHTML=`<div class="vt-tiles">${names.map(n=>tile((W[n].vaults||[]).length,n+" vaults")).join("")}${tile(cust,"customers in storage")}</div>
-      <div class="vt-bar"><input type="search" id="vtQ" placeholder="Search a customer, row (row 12), aisle or spot (A5)" value="${E(q)}" autocomplete="off">
-        <button type="button" class="vt-chip ${wh==="all"?"on":""}" data-vtw="all">Both</button>${names.map(n=>`<button type="button" class="vt-chip ${wh===n?"on":""}" data-vtw="${E(n)}">${E(n)}</button>`).join("")}
+    box.innerHTML=`<div class="vt-tiles">${names.map(whTile).join("")}${tile(cust,"customers in storage")}</div>
+      <div class="vt-bar"><input type="search" id="vtQ" placeholder="Search a customer, row (row 12), spot (A5) or POD (pod 004)" value="${E(q)}" autocomplete="off">
+        <button type="button" class="vt-chip ${wh==="all"?"on":""}" data-vtw="all">All</button>${names.map(n=>`<button type="button" class="vt-chip ${wh===n?"on":""}" data-vtw="${E(n)}">${E(n)}</button>`).join("")}
         <button type="button" class="vt-dl" id="vtXl">⬇ Download Excel</button></div>
       <div class="vt-meta">${shown.length} of ${all.length} · from the warehouse spreadsheets, refreshed every morning · last read ${E(upd)}</div>
-      <div class="vt-list">${shown.map(g=>`<div class="vt-card ${g.other?"other":""}"><div class="vt-top"><b>${hl(g.name,ql)}</b><span class="vt-wh ${g.wh==="WHS B"?"b":""}">${E(g.wh)}</span></div>
-        <div class="vt-n">${g.vaults.length} vault${g.vaults.length===1?"":"s"}${g.other?" · company / other":""}</div>
+      <div class="vt-list">${shown.map(g=>`<div class="vt-card ${g.other?"other":""}"><div class="vt-top"><b>${hl(g.name,ql)}</b><span class="vt-wh ${g.pod?"p":g.wh==="WHS B"?"b":""}">${E(g.wh)}</span></div>
+        <div class="vt-n">${g.vaults.length} ${g.pod?"POD":"vault"}${g.vaults.length===1?"":"s"}${g.empty?" · ready to use":g.other?" · company / other":""}</div>
         ${g.lines.map(l=>`<div class="vt-row"><i>${hl(l.r,ql)}</i> · ${hl(l.t,ql)}</div>`).join("")}</div>`).join("")||`<div class="vt-empty">No vaults match "${E(q)}".</div>`}</div>`; }
   function download(){ if(!V) return; const all=groups(), ql=q.toLowerCase().trim(), shown=all.filter(g=>(wh==="all"||g.wh===wh)&&match(g,ql));
-    const sheets=[{name:"Customers",widths:[26,10,8,16,90],rows:[["Customer","Warehouse","Vaults","Type","Locations (row · aisle/spot · level)"],...shown.map(g=>[g.name,g.wh,g.vaults.length,g.other?"Company / other":"Customer",g.lines.map(l=>l.r+": "+l.t).join("; ")])]}];
+    const sheets=[{name:"Customers",widths:[26,10,8,16,90],rows:[["Customer","Warehouse","Vaults / PODs","Type","Locations (row · aisle/spot · level, or POD · where)"],...shown.map(g=>[g.name,g.wh,g.vaults.length,g.empty?"Empty":g.other?"Company / other":"Customer",g.lines.map(l=>l.r+": "+l.t).join("; ")])]}];
     Object.entries(V.warehouses).sort().forEach(([n,d])=>{ if(wh!=="all"&&n!==wh) return; const vs=(d.vaults||[]).filter(v=>!ql||shown.some(g=>g.wh===n&&g.name.toUpperCase()===String(v.label).trim().toUpperCase())).sort(sortV);
+      if(isPodWh(d)){ sheets.push({name:n.slice(0,31),widths:[10,34,10,12,26,50],rows:[["POD #","Customer","Job #","Move in","Where","Notes"],...vs.map(v=>[v.spot||"",v.label,v.job||"",v.since||"",podWhere(v),v.note||""])]}); return; }
       sheets.push({name:n.slice(0,31),widths:[26,8,10,8,11],rows:[["Customer","Row",n==="WHS"?"Aisle":"Spot","Level","Sheet cell"],...vs.map(v=>[v.label,parseInt(v.row,10)||v.row||"",v.spot||"",v.level||"",v.cell||""])]}); });
     const blob=XL.book(sheets), a=document.createElement("a"), d=new Date();
     a.href=URL.createObjectURL(blob); a.download=`Firehouse Vaults ${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}${ql?" ("+q.trim().replace(/[\\/:*?"<>|]/g,"")+")":""}.xlsx`;
