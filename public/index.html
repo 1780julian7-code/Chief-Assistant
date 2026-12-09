@@ -8208,6 +8208,25 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
 #pg-alerts .al-item span{display:block;font-size:12.5px;color:#bdb6b1;white-space:pre-line;margin-top:2px}
 #pg-alerts .al-item a{font:800 12px Inter,system-ui,sans-serif;color:#93c5fd;text-decoration:none;white-space:nowrap}
 #pg-alerts .al-empty{color:#8c8580;padding:18px 4px}
+#chiefBell{position:relative;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;flex:none;border-radius:12px;border:1px solid rgba(255,255,255,.22);background:rgba(0,0,0,.35);color:#fff;font-size:21px;cursor:pointer;vertical-align:middle;margin-right:10px;transition:transform .12s,border-color .12s;z-index:5}
+#chiefBell:hover{transform:translateY(-1px);border-color:rgba(255,255,255,.45)}
+#chiefBell.ring{animation:bellRing 1s ease-in-out 2}
+@keyframes bellRing{0%,100%{transform:rotate(0)}15%{transform:rotate(16deg)}30%{transform:rotate(-14deg)}45%{transform:rotate(10deg)}60%{transform:rotate(-8deg)}75%{transform:rotate(4deg)}}
+#chiefBell i{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#E10600;color:#fff;font:800 11.5px/20px Inter,system-ui,sans-serif;font-style:normal;text-align:center;box-shadow:0 0 0 2px #111}
+#chiefBell i:empty{display:none}
+#bellPop{position:fixed;top:78px;right:18px;width:min(380px,calc(100vw - 24px));max-height:min(70vh,560px);overflow:auto;z-index:9999;border-radius:14px;background:#17171a;border:1px solid rgba(255,255,255,.14);border-top:2px solid #E10600;box-shadow:0 18px 50px rgba(0,0,0,.6);padding:10px}
+#bellPop[hidden]{display:none}
+#bellPop .bp-h{display:flex;justify-content:space-between;align-items:center;padding:4px 4px 8px}
+#bellPop .bp-h b{font:800 12px Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#ff3b2f}
+#bellPop .bp-h button,#bellPop .bp-f button{border:0;background:none;color:#93c5fd;font:800 12px Inter,system-ui,sans-serif;cursor:pointer}
+#bellPop .bp-i{display:block;width:100%;text-align:left;border:0;background:rgba(255,255,255,.03);border-radius:10px;padding:9px 10px;margin-bottom:6px;color:#f5f1ef;cursor:pointer;font:inherit}
+#bellPop .bp-i:hover{background:rgba(255,255,255,.07)}
+#bellPop .bp-i.new{box-shadow:inset 3px 0 0 #E10600;background:rgba(225,6,0,.08)}
+#bellPop .bp-i b{display:block;font:800 13.5px Inter,system-ui,sans-serif}
+#bellPop .bp-i span{display:block;font-size:12px;color:#bdb6b1;margin-top:2px;white-space:pre-line;max-height:3.2em;overflow:hidden}
+#bellPop .bp-i em{display:block;font-style:normal;font-size:11px;color:#F5B301;margin-top:3px}
+#bellPop .bp-e{color:#8c8580;padding:14px 6px;font-size:13px}
+#bellPop .bp-f{display:flex;justify-content:space-between;padding:6px 4px 2px}
 #proSide .ps-item .ct.al-hot{background:#E10600;color:#fff}
 @media (max-width:1000px){ #pg-alerts .al-top{grid-template-columns:1fr} }
 </style>
@@ -8225,7 +8244,24 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
   const link=c=>{ if(!c) return ""; const h=(c.match(/#([a-z0-9-]+)$/i)||[])[1]; return h?`<a href="#${E(h)}" data-pgo="${E(h)}">Open ›</a>`:`<a href="${E(c)}" target="_blank" rel="noopener">Open ›</a>`; };
   function chime(){ try{ if(typeof state!=="undefined"&&state.settings&&state.settings.sfx===false) return; const C=window.AudioContext||window.webkitAudioContext; if(!C) return; const a=chime.a||(chime.a=new C()); if(a.state==="suspended") a.resume();
     [[880,0],[1175,.14]].forEach(([f,t])=>{ const o=a.createOscillator(), g=a.createGain(); o.type="triangle"; o.frequency.value=f; g.gain.setValueAtTime(.0001,a.currentTime+t); g.gain.exponentialRampToValueAtTime(.16,a.currentTime+t+.02); g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+t+.35); o.connect(g).connect(a.destination); o.start(a.currentTime+t); o.stop(a.currentTime+t+.4); }); }catch(e){} }
-  function badge(){ const b=document.querySelector('#proSide [data-pg="alerts"]'); if(!b) return; let c=b.querySelector(".ct"); if(!c){ b.insertAdjacentHTML("beforeend",`<span class="ct"></span>`); c=b.querySelector(".ct"); }
+  // 🔔 in the top bar: unread count, and a drop-down with the latest alerts
+  function mountBell(){ if(document.getElementById("chiefBell")) return document.getElementById("chiefBell");
+    const clock=document.querySelector(".wrap header .clock"); const host=clock&&clock.parentElement; if(!host) return null;
+    clock.insertAdjacentHTML("beforebegin",`<button type="button" id="chiefBell" title="Alerts" aria-label="Alerts">🔔<i></i></button>`);
+    document.body.insertAdjacentHTML("beforeend",`<div id="bellPop" hidden role="dialog" aria-label="Alerts"></div>`);
+    const bell=document.getElementById("chiefBell"), pop=document.getElementById("bellPop");
+    bell.addEventListener("click",e=>{ e.stopPropagation(); if(pop.hidden){ paintPop(); pop.hidden=false; const r=bell.getBoundingClientRect(); pop.style.top=Math.max(12,r.bottom+8)+"px"; pop.style.right=Math.max(12,innerWidth-r.right-6)+"px"; markSeen(); } else pop.hidden=true; });
+    pop.addEventListener("click",async e=>{ e.stopPropagation(); const go=e.target.closest("[data-bpgo]"); if(go){ pop.hidden=true; try{ proRoute(go.dataset.bpgo); }catch(x){ location.hash=go.dataset.bpgo; } return; }
+      if(e.target.closest("[data-bptest]")){ const b=e.target.closest("[data-bptest]"); b.textContent="Sending…"; try{ const r=await api("/api/notifications",{method:"POST",body:{test:1}}); say((r.sent||[]).some(x=>/:2\d\d$/.test(x))?"Test alert sent to your phone":"Couldn't reach the phone alert service"); }catch(x){ say("Couldn't send: "+(x.message||x)); } setTimeout(load,1500); b.textContent="Send test"; } });
+    document.addEventListener("click",()=>{ pop.hidden=true; });
+    document.addEventListener("keydown",e=>{ if(e.key==="Escape") pop.hidden=true; });
+    return bell; }
+  function paintPop(){ const pop=document.getElementById("bellPop"); if(!pop) return;
+    const page=c=>{ const h=String(c||"").match(/#([a-z0-9-]+)$/i); return h?h[1]:"alerts"; };
+    pop.innerHTML=`<div class="bp-h"><b>🔔 Alerts</b><button type="button" data-bpgo="alerts">See all ›</button></div>${A.slice(0,8).map(a=>`<button type="button" class="bp-i ${a.at>seen?"new":""}" data-bpgo="${E(page(a.click))}"><b>${E(a.title)}</b>${a.message?`<span>${E(a.message)}</span>`:""}<em>${E(dayLbl(a.at))} · ${E(tm(a.at))}</em></button>`).join("")||`<div class="bp-e">${err?E(err):"No alerts yet."}</div>`}<div class="bp-f"><button type="button" data-bptest="1">Send test</button><button type="button" data-bpgo="alerts">Alert settings ›</button></div>`; }
+  function badge(){ const n0=A.filter(a=>a.at>seen).length, bell=mountBell(); if(bell){ bell.querySelector("i").textContent=n0?(n0>99?"99+":String(n0)):""; bell.title=n0?n0+" new alert"+(n0===1?"":"s"):"Alerts"; }
+    const pop=document.getElementById("bellPop"); if(pop&&!pop.hidden) paintPop();
+    const b=document.querySelector('#proSide [data-pg="alerts"]'); if(!b) return; let c=b.querySelector(".ct"); if(!c){ b.insertAdjacentHTML("beforeend",`<span class="ct"></span>`); c=b.querySelector(".ct"); }
     const n=A.filter(a=>a.at>seen).length; c.textContent=n?String(n):""; c.classList.toggle("al-hot",!!n); }
   function paint(){ let box=sec.querySelector(".al-body"); if(!box){ sec.insertAdjacentHTML("beforeend",`<div class="al-body"></div>`); box=sec.querySelector(".al-body"); }
     const ql=q.toLowerCase().trim(); const list=A.filter(a=>(kind==="all"||kindOf(a)===kind)&&(!ql||(a.title+" "+a.message).toLowerCase().includes(ql)));
@@ -8249,7 +8285,7 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
   async function load(){ if(!live){ err="Open CHIEF on the website to see alerts."; return; } if(!PASS){ setTimeout(load,3000); return; }
     try{ const r=await api("/api/notifications"); A=r.alerts||[]; topic=r.topic||""; err="";
       const top=A[0]?A[0].at:0;
-      if(!first&&top>newest){ const fresh=A.filter(a=>a.at>newest).slice(0,3); chime(); fresh.forEach(a=>say("🔔 "+a.title));
+      if(!first&&top>newest){ const fresh=A.filter(a=>a.at>newest).slice(0,3); chime(); const bl=document.getElementById("chiefBell"); if(bl){ bl.classList.remove("ring"); void bl.offsetWidth; bl.classList.add("ring"); } fresh.forEach(a=>say("🔔 "+a.title));
         if(typeof Notification!=="undefined"&&Notification.permission==="granted"&&document.visibilityState!=="visible") fresh.forEach(a=>{ try{ const n=new Notification(a.title,{body:a.message||"",tag:a.id}); n.onclick=()=>{ window.focus(); try{ proRoute("alerts"); }catch(x){} }; }catch(x){} }); }
       newest=Math.max(newest,top); first=false;
       if(sec.classList.contains("on")){ const a=document.activeElement; if(!(a&&a.id==="alQ")) paint(); markSeen(); } badge(); }catch(e){ err=String((e&&e.message)||e); if(sec.classList.contains("on")) paint(); } }
@@ -8261,7 +8297,7 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
       setTimeout(load,1500); } });
   sec.addEventListener("input",e=>{ if(e.target.id!=="alQ") return; q=e.target.value; const pos=e.target.selectionStart; paint(); const i=document.getElementById("alQ"); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(x){} } });
   let wasOn=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!wasOn){ paint(); load(); markSeen(); } wasOn=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
-  setTimeout(load,2000); setInterval(load,30000); if(sec.classList.contains("on")) paint();
+  setTimeout(()=>{ mountBell(); badge(); },1500); setTimeout(load,2000); setInterval(load,30000); if(sec.classList.contains("on")) paint();
 })();
 </script>
 </body>
