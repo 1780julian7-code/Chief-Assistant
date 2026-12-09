@@ -4202,6 +4202,7 @@ body.pro .mnav button.on,body.pro .mnav button.on span{color:#ff6b70!important}
     {id:"crewjobs", title:"Crew Jobs", sub:"Each crew's jobs for the day: 1st job, 2nd job, trailer, lead and movers."},
     {id:"custconf", title:"Customer Confirmations", sub:"SmartMoving's customer confirmations for today and the next 3 days: who's confirmed, who still needs a text or a call, and what you've done so far. Checked every 5 minutes."},
     {id:"jobtrack", title:"Job Tracker", sub:"Every SmartMoving move for the day: the truck & crew board, times, and where each job stands."},
+    {id:"alerts", title:"Alerts", sub:"Every alert CHIEF has sent to your phone, newest first: job status, crews, customer confirmations, equipment and reminders. New ones chime and pop up here too."},
     {id:"vaults", title:"Vaults", sub:"Every customer's storage in WHS, WHS B and the FHM PODs: where each vault and POD sits. Search, filter, or download it as Excel."},
     {id:"devices", title:"iPads", sub:"Your Field iPads from SimpleMDM: iPadOS updates, where they are, battery and phone numbers. Kept current on its own."},
     {id:"equipment", title:"Equipment", sub:"Live from the equipment app: what's checked out, who has it, which trailer, and every check in and check out.", panel:"p-equip"},
@@ -4234,7 +4235,7 @@ body.pro .mnav button.on,body.pro .mnav button.on span{color:#ff6b70!important}
   PAGES.forEach(p=>{ if(p.panel){ const w=document.createElement("div"); w.className="pg-wide"; w.appendChild($(p.panel)); sec[p.id].appendChild(w); } });
   // sidebar: one entry per page
   const nav=document.querySelector("#proSide .ps-nav");
-  const ICON={jobs:"✅",crewjobs:"🚚",jobtrack:"📡",custconf:"✅",vaults:"🔐",inspect:"🛡",devices:"📱",motivation:"🔥",tips:"💡",documents:"📄",overview:"◧",schedule:"▦",calls:"☎",duties:"☑",team:"👷",inbox:"✉",equipment:"⌁",notes:"✍",music:"♫"};
+  const ICON={jobs:"✅",crewjobs:"🚚",jobtrack:"📡",custconf:"✅",alerts:"🔔",vaults:"🔐",inspect:"🛡",devices:"📱",motivation:"🔥",tips:"💡",documents:"📄",overview:"◧",schedule:"▦",calls:"☎",duties:"☑",team:"👷",inbox:"✉",equipment:"⌁",notes:"✍",music:"♫"};
   const TILE={schedule:"p-events",calls:"p-reminders",duties:"p-duties",team:"p-crew",inbox:"p-inbox",equipment:"p-equip",notes:"p-notes",music:"p-music"};
   const GRP={crewjobs:"Dispatch",schedule:"Day planner",team:"People & mail",tips:"Crew corner"};
   if(nav) nav.innerHTML=PAGES.map(p=>`${GRP[p.id]?`<div class="ps-grp">${GRP[p.id]}</div>`:""}<button class="ps-item" data-pg="${p.id}"><span class="ic">${ICON[p.id]||"•"}</span>${E(p.id==="duties"?"Daily duties":p.id==="calls"?"Calls":p.title)}${TILE[p.id]?`<span class="ct" data-ct="${TILE[p.id]}"></span>`:""}</button>`).join("");
@@ -8184,6 +8185,83 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
   sec.addEventListener("change",e=>{ if(e.target.id!=="ccTpl"||typeof state==="undefined") return; state.settings=state.settings||{}; state.settings.custConfTpl=e.target.value.trim()||DEF_TPL; state.settings.updatedAt=Date.now(); try{ save(); }catch(x){} say("Text saved"); });
   let wasOn=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!wasOn){ paint(); load(); } wasOn=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
   setTimeout(load,3000); setInterval(load,60000); if(sec.classList.contains("on")) paint();
+})();
+</script>
+<style id="alertsCss">
+#pg-alerts .al-top{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;align-items:start}
+#pg-alerts .al-card{border-radius:12px;background:linear-gradient(180deg,#1f1f22,#18181a);border:1px solid rgba(255,255,255,.08);border-top:2px solid #E10600;padding:12px 14px}
+#pg-alerts .al-card h3{margin:0 0 8px;font:800 12px Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#ff3b2f}
+#pg-alerts .al-card p,#pg-alerts .al-card li{font-size:13px;color:#d6d0cc;line-height:1.5}
+#pg-alerts .al-card ol{margin:6px 0 0;padding-left:18px}
+#pg-alerts .al-btn{display:inline-block;border:0;border-radius:10px;padding:9px 13px;font:800 13px Inter,system-ui,sans-serif;color:#fff;background:#E10600;cursor:pointer;text-decoration:none;margin:4px 6px 4px 0}
+#pg-alerts .al-btn.g{background:#1d7a3f}
+#pg-alerts .al-btn.s{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16)}
+#pg-alerts .al-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+#pg-alerts .al-bar input{flex:1;min-width:200px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.14);border-radius:10px;color:#f5f1ef;font:500 15px Inter,system-ui,sans-serif;padding:9px 12px}
+#pg-alerts .al-chip{border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:6px 11px;font:700 12px Inter,system-ui,sans-serif;color:#d6d0cc;background:rgba(255,255,255,.03);cursor:pointer}
+#pg-alerts .al-chip.on{background:#E10600;border-color:#E10600;color:#fff}
+#pg-alerts .al-day{font:800 11px Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#8c8580;margin:14px 0 6px}
+#pg-alerts .al-item{display:grid;grid-template-columns:70px minmax(0,1fr) auto;gap:12px;align-items:start;border-radius:12px;background:linear-gradient(180deg,#1f1f22,#18181a);border:1px solid rgba(255,255,255,.08);padding:10px 12px;margin-bottom:6px}
+#pg-alerts .al-item.new{border-color:rgba(225,6,0,.6);box-shadow:0 0 0 1px rgba(225,6,0,.35) inset}
+#pg-alerts .al-t{font:800 13px Inter,system-ui,sans-serif;color:#F5B301}
+#pg-alerts .al-item b{display:block;font:800 14.5px Inter,system-ui,sans-serif;color:#fff}
+#pg-alerts .al-item span{display:block;font-size:12.5px;color:#bdb6b1;white-space:pre-line;margin-top:2px}
+#pg-alerts .al-item a{font:800 12px Inter,system-ui,sans-serif;color:#93c5fd;text-decoration:none;white-space:nowrap}
+#pg-alerts .al-empty{color:#8c8580;padding:18px 4px}
+#proSide .ps-item .ct.al-hot{background:#E10600;color:#fff}
+@media (max-width:1000px){ #pg-alerts .al-top{grid-template-columns:1fr} }
+</style>
+<script id="alertsPage">
+/* ===== ALERTS (🔔): every phone alert CHIEF sent, a test button, and pop-ups on this computer ===== */
+(()=>{ const sec=document.getElementById("pg-alerts"); if(!sec) return; const live=typeof api==="function" && typeof PASS!=="undefined";
+  const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const say=m=>{ try{ toast(m); }catch(e){} };
+  const LS=k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } }, LSset=(k,v)=>{ try{ localStorage.setItem(k,v); }catch(e){} };
+  let A=[], topic="", err="", q="", kind="all", seen=+(LS("chiefAlertsSeen")||0), newest=0, first=true;
+  const KIND=[["all","All"],["jobs","Jobs & status",/status|en route|arrived|loading|unloading|transit|done|job|moved|added|removed/i],["crew","Crews & trucks",/crew|truck|lead|mover/i],["conf","Confirmations",/confirm/i],["equip","Equipment",/equipment|checked (out|in)|damaged|gear/i],["rem","Reminders & duties",/remind|duty|due|call|email|event/i]];
+  const kindOf=a=>{ const t=a.title+" "+a.message; for(const k of KIND.slice(1)) if(k[2].test(t)) return k[0]; return "other"; };
+  const tm=t=>new Date(t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+  const dayLbl=t=>{ const d=new Date(t), n=new Date(), y=new Date(Date.now()-864e5); return d.toDateString()===n.toDateString()?"Today":d.toDateString()===y.toDateString()?"Yesterday":d.toLocaleDateString([],{weekday:"long",month:"short",day:"numeric"}); };
+  const link=c=>{ if(!c) return ""; const h=(c.match(/#([a-z0-9-]+)$/i)||[])[1]; return h?`<a href="#${E(h)}" data-pgo="${E(h)}">Open ›</a>`:`<a href="${E(c)}" target="_blank" rel="noopener">Open ›</a>`; };
+  function chime(){ try{ if(typeof state!=="undefined"&&state.settings&&state.settings.sfx===false) return; const C=window.AudioContext||window.webkitAudioContext; if(!C) return; const a=chime.a||(chime.a=new C()); if(a.state==="suspended") a.resume();
+    [[880,0],[1175,.14]].forEach(([f,t])=>{ const o=a.createOscillator(), g=a.createGain(); o.type="triangle"; o.frequency.value=f; g.gain.setValueAtTime(.0001,a.currentTime+t); g.gain.exponentialRampToValueAtTime(.16,a.currentTime+t+.02); g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+t+.35); o.connect(g).connect(a.destination); o.start(a.currentTime+t); o.stop(a.currentTime+t+.4); }); }catch(e){} }
+  function badge(){ const b=document.querySelector('#proSide [data-pg="alerts"]'); if(!b) return; let c=b.querySelector(".ct"); if(!c){ b.insertAdjacentHTML("beforeend",`<span class="ct"></span>`); c=b.querySelector(".ct"); }
+    const n=A.filter(a=>a.at>seen).length; c.textContent=n?String(n):""; c.classList.toggle("al-hot",!!n); }
+  function paint(){ let box=sec.querySelector(".al-body"); if(!box){ sec.insertAdjacentHTML("beforeend",`<div class="al-body"></div>`); box=sec.querySelector(".al-body"); }
+    const ql=q.toLowerCase().trim(); const list=A.filter(a=>(kind==="all"||kindOf(a)===kind)&&(!ql||(a.title+" "+a.message).toLowerCase().includes(ql)));
+    let lastDay="", rows="";
+    list.slice(0,200).forEach(a=>{ const d=dayLbl(a.at); if(d!==lastDay){ rows+=`<div class="al-day">${E(d)}</div>`; lastDay=d; }
+      rows+=`<div class="al-item ${a.at>seen?"new":""}"><div class="al-t">${E(tm(a.at))}</div><div><b>${E(a.title)}</b>${a.message?`<span>${E(a.message)}</span>`:""}</div><div>${link(a.click)}</div></div>`; });
+    const perm=typeof Notification==="undefined"?"none":Notification.permission;
+    const web=topic?`https://ntfy.sh/${encodeURIComponent(topic)}`:"";
+    box.innerHTML=`<div class="al-top"><div>
+        <div class="al-bar"><input type="search" id="alQ" placeholder="Search alerts (a customer, truck, crew…)" value="${E(q)}" autocomplete="off">${KIND.map(k=>`<button type="button" class="al-chip ${kind===k[0]?"on":""}" data-alk="${k[0]}">${k[1]}</button>`).join("")}</div>
+        <div class="al-list">${rows||`<div class="al-empty">${err?E(err):A.length?"No alerts match.":"No alerts yet. New ones show up here the moment they're sent to your phone."}</div>`}</div></div>
+      <div><div class="al-card"><h3>Get alerts</h3>
+        <p><b>Phone:</b> alerts go to the <b>ntfy</b> app${topic?`, topic <b>${E(topic)}</b>`:""}.</p>
+        <button type="button" class="al-btn" data-alt="1">🔔 Send a test alert to my phone</button>
+        <p style="margin-top:8px"><b>This computer / iPad:</b> ${perm==="granted"?"pop-ups are on ✓ — CHIEF pops up and chimes for each new alert while it's open.":perm==="denied"?"pop-ups are blocked in this browser. Turn them on in the browser's site settings for CHIEF.":perm==="none"?"this browser can't show pop-ups; new alerts still chime and show here.":"turn on pop-ups so CHIEF shows each new alert while it's open."}</p>
+        ${perm==="default"?`<button type="button" class="al-btn g" data-alp="1">Turn on pop-ups here</button>`:""}
+        ${web?`<a class="al-btn s" href="${E(web)}" target="_blank" rel="noopener">Open ntfy on the web</a>`:""}
+        <p style="margin-top:8px"><b>If alerts don't ring on your phone:</b></p>
+        <ol><li>Phone Settings › Notifications › <b>ntfy</b>: allow notifications, sound and banners (iPhone: also <b>Time Sensitive</b>).</li><li>In ntfy, open the topic › settings: not muted (Android: <b>Instant delivery</b> on).</li><li>CHIEF › Settings › Phone alerts: pick which alerts you want.</li></ol>
+      </div></div></div>`; }
+  async function load(){ if(!live){ err="Open CHIEF on the website to see alerts."; return; } if(!PASS){ setTimeout(load,3000); return; }
+    try{ const r=await api("/api/notifications"); A=r.alerts||[]; topic=r.topic||""; err="";
+      const top=A[0]?A[0].at:0;
+      if(!first&&top>newest){ const fresh=A.filter(a=>a.at>newest).slice(0,3); chime(); fresh.forEach(a=>say("🔔 "+a.title));
+        if(typeof Notification!=="undefined"&&Notification.permission==="granted"&&document.visibilityState!=="visible") fresh.forEach(a=>{ try{ const n=new Notification(a.title,{body:a.message||"",tag:a.id}); n.onclick=()=>{ window.focus(); try{ proRoute("alerts"); }catch(x){} }; }catch(x){} }); }
+      newest=Math.max(newest,top); first=false;
+      if(sec.classList.contains("on")){ const a=document.activeElement; if(!(a&&a.id==="alQ")) paint(); markSeen(); } badge(); }catch(e){ err=String((e&&e.message)||e); if(sec.classList.contains("on")) paint(); } }
+  function markSeen(){ const top=A[0]?A[0].at:0; if(top>seen){ setTimeout(()=>{ seen=Math.max(seen,top); LSset("chiefAlertsSeen",String(seen)); badge(); },4000); } }
+  sec.addEventListener("click",async e=>{ const k=e.target.closest("[data-alk]"); if(k){ kind=k.dataset.alk; paint(); return; }
+    if(e.target.closest("[data-alp]")){ try{ await Notification.requestPermission(); }catch(x){} paint(); return; }
+    if(e.target.closest("[data-alt]")){ const b=e.target.closest("[data-alt]"); b.disabled=true; b.textContent="Sending…";
+      try{ const r=await api("/api/notifications",{method:"POST",body:{test:1}}); say((r.sent||[]).some(x=>/:2\d\d$/.test(x))?"Test alert sent — check your phone":"Couldn't reach the phone alert service"); }catch(x){ say("Couldn't send: "+(x.message||x)); }
+      setTimeout(load,1500); } });
+  sec.addEventListener("input",e=>{ if(e.target.id!=="alQ") return; q=e.target.value; const pos=e.target.selectionStart; paint(); const i=document.getElementById("alQ"); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(x){} } });
+  let wasOn=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!wasOn){ paint(); load(); markSeen(); } wasOn=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
+  setTimeout(load,2000); setInterval(load,30000); if(sec.classList.contains("on")) paint();
 })();
 </script>
 </body>

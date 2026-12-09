@@ -1,0 +1,18 @@
+// Every phone alert CHIEF has sent (ntfy), newest first, for the 🔔 Alerts page.
+//   GET  /api/notifications          → { alerts:[{id,title,message,click,at,ok}] }
+//   POST /api/notifications {test:1} → sends a test alert to your phone
+import { json, CORS, isAppUser, isApiClient, notify, alertLog } from "../lib/core.mjs";
+export default async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+  if (!isAppUser(req) && !isApiClient(req)) return json({ error: "wrong password" }, 401);
+  if (req.method === "GET") return json({ alerts: (await alertLog()).slice().reverse(), topic: process.env.NTFY_TOPIC || "" });
+  if (req.method === "POST") {
+    const b = await req.json().catch(() => ({}));
+    if (!b.test) return json({ error: "nothing to do" }, 400);
+    const site = process.env.URL || "";
+    const sent = await notify({ title: "🔔 CHIEF test alert", message: "If you can see this, CHIEF alerts reach your phone. Tap to open the Alerts page.", click: site ? site + "/#alerts" : "", clickLabel: "Open alerts" });
+    return json({ ok: true, sent });
+  }
+  return json({ error: "method not allowed" }, 405);
+};
+export const config = { path: ["/api/notifications"] };

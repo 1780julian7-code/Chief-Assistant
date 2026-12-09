@@ -398,6 +398,8 @@ export async function notify({ title, message, callName, callPhone, click, click
     const r = await fetch(`${server}/${encodeURIComponent(topic)}`, { method: "POST", headers, body: message });
     sent.push(`ntfy:${r.status}`);
   }
+  // keep a copy of every alert so CHIEF's Alerts page (🔔) can list them
+  try { await logAlert({ title, message, click: click || "", at: Date.now(), ok: sent.some((x) => /:2\d\d$/.test(x)) }); } catch (e) {}
   const { TWILIO_ACCOUNT_SID: sid, TWILIO_AUTH_TOKEN: tok, TWILIO_FROM: from, ALERT_PHONE: to } = process.env;
   if (sid && tok && from && to) {
     for (const num of to.split(",").map((s) => s.trim()).filter(Boolean)) {
@@ -412,6 +414,13 @@ export async function notify({ title, message, callName, callPhone, click, click
   }
   return sent;
 }
+export async function logAlert(a) {
+  let st; try { st = getStore({ name: "chief", consistency: "strong" }); } catch (e) { st = getStore("chief"); }
+  const list = (await st.get("alert-log", { type: "json" })) || [];
+  list.push({ id: a.at.toString(36) + Math.random().toString(36).slice(2, 6), title: String(a.title || "").slice(0, 160), message: String(a.message || "").slice(0, 1200), click: String(a.click || "").slice(0, 300), at: a.at, ok: !!a.ok });
+  await st.setJSON("alert-log", list.slice(-300));
+}
+export async function alertLog() { let st; try { st = getStore({ name: "chief", consistency: "strong" }); } catch (e) { st = getStore("chief"); } return (await st.get("alert-log", { type: "json" })) || []; }
 const asciiHeader = (s) => String(s || "").replace(/[^\x20-\x7E]/g, "").slice(0, 120);
 
 /* ---------- briefing text (used by /api/v1/briefing and Siri Shortcuts) ---------- */
