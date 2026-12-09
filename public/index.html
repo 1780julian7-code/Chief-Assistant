@@ -6006,8 +6006,9 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
       <button class="jb-stat ${issues?"bad":""}" type="button" data-jbv="all"><b>${issues}</b><span>need attention</span></button>`;
     const vs=[["today","Today",tdy.length],["tomorrow","Tomorrow",tmw.length],["week","Next 7 days",real.filter(j=>j.date>=t&&j.date<=dkey(addDays(new Date(),7))).length],["all","All upcoming",upcoming.length]];
     $("jbViews").innerHTML=vs.map(([id,l,n])=>`<button class="dc-chip ${view===id?"on":""}" type="button" data-jbv="${id}">${l} ${n}</button>`).join("");
-    const nd=all.filter(j=>!j.date);
-    $("jbNoDate").innerHTML=nd.length?`<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.35);border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#fde68a"><b style="color:#fbbf24">⚠ ${nd.length} job${nd.length===1?"":"s"} without a date</b><span style="color:#d6dae0">(${E(nd.slice(0,3).map(j=>j.customer||j.truck).join(", "))}${nd.length>3?"…":""}). Pick their move date:</span><input type="date" id="jbNdDate" value="${tomorrow()}" style="background:#0b0b0c;border:1px solid rgba(255,59,47,.24);color:#eef0f3;border-radius:8px;padding:6px 8px"><button type="button" class="dc-btn sm pri" data-jb="setdate">Set date</button></div>`:"";
+    ndRefresh();
+    const nd=jobs().filter(j=>!j.date&&(j.customer||j.smNum));
+    $("jbNoDate").innerHTML=nd.length?ndHtml(nd):"";
     const ql=q.toLowerCase();
     const list=all.filter(inView).filter(j=>j.customer||j.smNum).filter(j=>!ql||[j.customer,j.smNum,j.lead,(j.movers||[]).join(" "),j.fromCity,j.toCity,j.truck,j.type].join(" ").toLowerCase().includes(ql))
       .sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.order||9)-(b.order||9)||(a.time||"").localeCompare(b.time||""));
@@ -6036,6 +6037,32 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
     return [vaultLine0(list),pl].filter(Boolean).join(" · "); }
   function vaultLine0(list){ const by={}; list.forEach(v=>{ const k=v.wh+"|"+(v.row?"Row "+v.row:"(no row)"); (by[k]=by[k]||{}); const s=v.spot||"?"; (by[k][s]=by[k][s]||[]).push(v.level||"?"); });
     return Object.entries(by).map(([k,spots])=>{ const [wh,row]=k.split("|"); return wh+" "+row+": "+Object.entries(spots).map(([s,l])=>s+" "+l.sort().join("/")).join(", "); }).join(" · "); }
+  // Jobs that fell off SmartMoving's board (moved to another day or cancelled) and have no date in CHIEF.
+  // Refresh: a leftover copy of a job that's already on a day goes away; a job found on SmartMoving's
+  // Customer Confirmation list (today and the next 3 days) gets that day back.
+  function ndRefresh(){ const C=window.CUSTCONF, t0=today(); let ch=0; const gone=new Set();
+    jobs().filter(j=>!j.date&&(j.customer||j.smNum)).forEach(j=>{ const n=String(j.smNum||"").trim();
+      if(n&&jobs().some(x=>x!==j&&x.date&&String(x.smNum||"").trim()===n)){ gone.add(j.id); return; }
+      if(C&&n){ const hit=Object.entries(C.days||{}).filter(([d])=>d>=t0).sort().find(([d,v])=>(v.rows||[]).some(r=>r.num===n));
+        if(hit){ j.date=hit[0]; (j.log=j.log||[]).push({t:Date.now(),m:"Back on SmartMoving for "+hit[0]+" (Customer Confirmation list)"}); j.updatedAt=Date.now(); ch++; } } });
+    if(gone.size){ state.jobs=jobs().filter(j=>!gone.has(j.id)); ch+=gone.size; }
+    if(ch){ try{ save(); }catch(e){} } return ch; }
+  function ndInfo(j){ const L=(j.log||[]).slice().reverse().find(l=>/No longer on SmartMoving|Not on SmartMoving/.test(l.m||""));
+    const last=((L&&L.m||"").match(/for (\d{4}-\d{2}-\d{2})/)||[])[1]||"";
+    const C=window.CUSTCONF, days=C?Object.keys(C.days||{}).filter(d=>d>=today()).sort():[];
+    return {last, off:L?L.t:0, checked:days}; }
+  function ndHtml(nd){ const dl=d=>{ try{ return new Date(d+"T12:00:00").toLocaleDateString([],{weekday:"short",month:"short",day:"numeric"}); }catch(e){ return d; } };
+    const tm=t=>new Date(t).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"});
+    return `<div style="background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.35);border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#fde68a">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px"><b style="color:#fbbf24">⚠ ${nd.length} job${nd.length===1?"":"s"} without a date</b><span style="color:#d6dae0">These came off SmartMoving's board (moved to another day or cancelled). Give each its new day, or remove it if it's cancelled.</span><button type="button" class="dc-btn sm" data-jb="nd-refresh" style="margin-left:auto">↻ Refresh</button></div>
+      ${nd.map(j=>{ const f=ndInfo(j), route=[j.fromCity||j.from,j.toCity||j.to].filter(Boolean).join(" → ");
+        const why=f.last?`Was on ${dl(f.last)}${f.off?` · off SmartMoving's board ${tm(f.off)}`:""}`:"No date from SmartMoving";
+        const look=f.checked.length?` · not on SmartMoving's confirmation list ${dl(f.checked[0])}–${dl(f.checked[f.checked.length-1])}, so likely moved later or cancelled`:"";
+        return `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;border-top:1px solid rgba(245,158,11,.2);padding:8px 0">
+          <div><b style="color:#fff;font-size:14px">${E(j.customer||"Job")}</b> <span style="color:#d6dae0">${j.smNum?"#"+E(j.smNum)+" · ":""}${E(j.type||"")}${route?" · "+E(route):""}${j.truck||j.lead?" · "+E([j.truck,j.lead].filter(Boolean).join(" ")):""}</span>
+            <div style="color:#fcd34d;font-size:12px;margin-top:2px">${E(why)}${E(look)}</div></div>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><input type="date" data-nd-date="${E(j.id)}" value="${E(f.last&&f.last>=today()?f.last:"")}" style="background:#0b0b0c;border:1px solid rgba(255,59,47,.24);color:#eef0f3;border-radius:8px;padding:5px 8px"><button type="button" class="dc-btn sm pri" data-jb="nd-set" data-id="${E(j.id)}">Set date</button><button type="button" class="dc-btn sm" data-jb="nd-del" data-id="${E(j.id)}" title="Take it off CHIEF (cancelled)">Remove</button></div></div>`; }).join("")}</div>`; }
+  window.addEventListener("chief-custconf",()=>{ try{ if(ndRefresh()) paint(); }catch(e){} });
   // customer confirmation from SmartMoving's Customer Confirmation page (filled in by the Customer Confirmations page)
   const CONF_HOW={text:"texted",call:"called",vm:"left voicemail",noanswer:"no answer",confirmed:"confirmed by us",issue:"needs attention"};
   function confFor(j){ const C=window.CUSTCONF; if(!C||!j||!j.date) return null; const rows=(C.days[j.date]||{}).rows; if(!rows||!rows.length) return null;
@@ -6580,6 +6607,9 @@ ${text.slice(0,40000)}`;
         if(a==="addcrew") editCrew(null); if(a==="dispatch") dispatchImport(); if(a==="add") open(null); if(a==="import") importBox();
         if(a==="syncnow") autoSync(true); if(a==="syncon"){ sync().on=true; save(); autoSync(true); } if(a==="syncoff"){ sync().on=false; save(); paintSync(); }
         if(a==="setdate"){ const v=$("jbNdDate").value; if(!v) return; let n=0; jobs().forEach(x=>{ if(!x.date){ x.date=v; n++; } }); save(); crewDay=v; paint(); say(n+" job"+(n===1?"":"s")+" set to "+dayLabel(v)); }
+        if(a==="nd-refresh"){ const n=ndRefresh(); try{ window.postMessage({source:"firehouse-app",type:"read-now"},"*"); }catch(e){} paint(); say(n?n+" job"+(n===1?"":"s")+" sorted out":"Checked SmartMoving's lists: nothing new yet"); return; }
+        if(a==="nd-set"){ const id=b.dataset.id, x=jobs().find(y=>y.id===id), inp=document.querySelector('[data-nd-date="'+id+'"]'), v=inp&&inp.value; if(!x) return; if(!v){ say("Pick the move date first"); return; } x.date=v; (x.log=x.log||[]).push({t:Date.now(),m:"Date set to "+v+" by hand"}); x.updatedAt=Date.now(); save(); paint(); say((x.customer||"Job")+" set to "+dayLabel(v)); return; }
+        if(a==="nd-del"){ const id=b.dataset.id, x=jobs().find(y=>y.id===id); if(!x) return; state.jobs=jobs().filter(y=>y.id!==id); save(); paint(); say((x.customer||"Job")+" removed"); return; }
         return; }
       const sw=e.target.closest("[data-swap]"); if(sw){ e.stopPropagation(); const g=shownCrews[+sw.dataset.swap]; if(g&&g.jobs&&g.jobs.length>1){ const a=g.seat[0]||g.jobs[0], b2=g.seat[1]||g.jobs.find(x=>x!==a); a.order=2; b2.order=1; siblings(a).forEach(y=>y.order=2); siblings(b2).forEach(y=>y.order=1); [a,b2].forEach(x=>{ x.edited=Date.now(); (x.log=x.log||[]).push({t:Date.now(),m:"Move order: "+(x.order===1?"1st":"2nd")+" job for "+(g.truck||g.lead)}); }); save(); paint(); say((b2.customer||"Job")+" is now the 1st job"); } return; }
       const kd=e.target.closest("[data-kind]"); if(kd){ e.stopPropagation(); const g=shownCrews[+kd.dataset.kind]; if(g){ const nk=g.kind==="llc"?"fh":"llc"; g.cr.forEach(c=>c.lead&&setKind(c.lead,nk)); save(); paint(); say((g.lead||"Crew")+" is now a"+(nk==="llc"?"n LLC crew · Start @ "+crewSet().crewStart.llc:" Firehouse crew · Meet @ "+crewSet().crewStart.fh)+(jobs().some(x=>g.ids.includes(x.id)&&x.crewTime)?" (this day's own time still applies)":"")); } return; }
@@ -6608,6 +6638,9 @@ ${text.slice(0,40000)}`;
       if(a==="syncon"){ sync().on=true; save(); autoSync(true); }
       if(a==="syncoff"){ sync().on=false; save(); paintSync(); }
       if(a==="setdate"){ const v=$("jbNdDate").value; if(!v) return; let n=0; jobs().forEach(x=>{ if(!x.date){ x.date=v; n++; } }); save(); view=v===today()?"today":v===tomorrow()?"tomorrow":"all"; paint(); say(n+" job"+(n===1?"":"s")+" set to "+dayLabel(v)); }
+      if(a==="nd-refresh"){ const n=ndRefresh(); try{ window.postMessage({source:"firehouse-app",type:"read-now"},"*"); }catch(e){} paint(); say(n?n+" job"+(n===1?"":"s")+" sorted out":"Checked SmartMoving's lists: nothing new yet"); return; }
+      if(a==="nd-set"){ const id=b.dataset.id, x=jobs().find(y=>y.id===id), inp=document.querySelector('[data-nd-date="'+id+'"]'), v=inp&&inp.value; if(!x) return; if(!v){ say("Pick the move date first"); return; } x.date=v; (x.log=x.log||[]).push({t:Date.now(),m:"Date set to "+v+" by hand"}); x.updatedAt=Date.now(); save(); paint(); say((x.customer||"Job")+" set to "+dayLabel(v)); return; }
+      if(a==="nd-del"){ const id=b.dataset.id, x=jobs().find(y=>y.id===id); if(!x) return; state.jobs=jobs().filter(y=>y.id!==id); save(); paint(); say((x.customer||"Job")+" removed"); return; }
       if(a==="call" && j){ try{ chiefCallText(j.phone,j.customer,"call"); }catch(x){} if(j.status==="new"){ j.status="vm"; (j.log=j.log||[]).push({t:Date.now(),m:"Called customer"}); save(); paint(); } }
       if(a==="confirm" && j){ j.status="confirmed"; (j.log=j.log||[]).push({t:Date.now(),m:"Status: Confirmed"}); save(); paint(); say((j.customer||"Job")+" confirmed"); }
       return; }
