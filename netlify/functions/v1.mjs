@@ -3,6 +3,7 @@ import {
   json, CORS, COLS, isApiClient, loadState, updateState, buildItem, briefingText,
   jobFromPayload, classifyJob, ownerFor, confirmationEmail, localToDate, dateToLocal, uid, getJSON, setJSON,
   fetchEquipment, equipmentLine, isFleetReader, fleetFeed, fetchIpads, ipadUpdateStatus, jobChangeFeed,
+  storageMap, custConfData, confForJob, storageForJob, checkinsOf, podWhere, alertLog, forFleet,
 } from "../lib/core.mjs";
 
 export default async (req) => {
@@ -27,8 +28,50 @@ export default async (req) => {
       return json({ ok: true, source: "CHIEF", asOf: new Date().toISOString(), count: events.length, events });
     }
     const d = url.searchParams.get("date"), day = /^\d{4}-\d{2}-\d{2}$/.test(d || "") ? d : dateToLocal(new Date()).slice(0, 10);
+    const asOf = new Date().toISOString();
+    // GET /api/v1/fleet/alerts?since=ISO-time → the same alerts CHIEF sends to Julian's phone, newest first
+    if (b === "alerts") {
+      const since = Date.parse(url.searchParams.get("since") || "") || 0;
+      const alerts = (await alertLog()).filter((a) => a.at > since && forFleet(a.title)).reverse().slice(0, 200).map((a) => ({ id: a.id, at: new Date(a.at).toISOString(), title: a.title, message: a.message, link: a.click || "" }));
+      return json({ ok: true, source: "CHIEF", asOf, count: alerts.length, alerts });
+    }
+    // GET /api/v1/fleet/equipment → what's checked out now, recent check in/out and damage reports
+    if (b === "equipment") {
+      try { const eq = await fetchEquipment(); return json({ ok: true, source: "CHIEF", asOf, checkedOut: eq.checkedOut || [], recent: eq.recent || [], items: (eq.items || []).map(({ photo, ...x }) => ({ ...x, hasPhoto: !!photo })), summary: equipmentLine(eq) }); }
+      catch (e) { return json({ error: String(e.message || e) }, 502); }
+    }
+    // GET /api/v1/fleet/storage → every vault (WHS, WHS B) and FHM POD: who's in it and where it sits, plus empty ones
+    if (b === "storage") {
+      const map = await storageMap(), out = {};
+      for (const [name, w] of Object.entries(map)) {
+        const vs = w.vaults || [], pod = vs.some((v) => v.kind === "pod"), empty = (v) => /^\s*empty\s*$/i.test(v.label);
+        out[name] = { kind: pod ? "pods" : "warehouse", updated: w.updated, total: vs.length, inUse: vs.filter((v) => !empty(v)).length, empty: vs.filter(empty).length,
+          [pod ? "pods" : "vaults"]: vs.map((v) => pod ? { pod: v.spot, customer: empty(v) ? "" : v.label, empty: empty(v), where: podWhere(v), job: v.job || "", since: v.since || "", note: v.note || "" }
+            : { customer: empty(v) ? "" : v.label, empty: empty(v), row: v.row || "", spot: v.spot || "", level: v.level || "" }) };
+      }
+      return json({ ok: true, source: "CHIEF", asOf, storage: out });
+    }
     const { state } = await loadState();
+    // GET /api/v1/fleet/confirmations?date=YYYY-MM-DD → SmartMoving customer confirmations (today + next 3 days when no date)
+    if (b === "confirmations") {
+      const conf = await custConfData(), dates = d ? [day] : Object.keys(conf.days).filter((x) => x >= dateToLocal(new Date()).slice(0, 10)).sort();
+      const days = dates.map((dt) => { const v = conf.days[dt] || { rows: [] };
+        const rows = (v.rows || []).map((r) => { const L = conf.log[r.num]; return { jobNum: r.num, customer: r.name, type: r.type, confirmed: r.status === "Confirmed", status: r.status, trucks: +r.trucks || null, movers: +r.movers || null, from: r.loc, followUp: L ? L.how : null, followUpAt: L ? new Date(L.at).toISOString() : null }; });
+        return { date: dt, checkedAt: v.at ? new Date(v.at).toISOString() : null, total: rows.length, confirmed: rows.filter((r) => r.confirmed).length, notConfirmed: rows.filter((r) => !r.confirmed).length, jobs: rows }; });
+      return json({ ok: true, source: "CHIEF", asOf, days });
+    }
+    // GET /api/v1/fleet/checkins?date=YYYY-MM-DD → crew check-ins (on track, going over, needs a truck, needs help, done by)
+    if (b === "checkins") {
+      const jobs = (state.jobs || []).filter((j) => j.date === day && (j.checkins || []).length).map((j) => ({ id: j.id, smNum: j.smNum || "", customer: j.customer || "", truck: j.truck || "", lead: j.lead || "", status: j.stage || "", checkins: checkinsOf(j), latest: checkinsOf(j).slice(-1)[0] || null }));
+      return json({ ok: true, source: "CHIEF", asOf, date: day, count: jobs.length, jobs });
+    }
     const feed = fleetFeed(state, day);
+    // every job also carries its customer confirmation, its vaults / PODs and its latest crew check-in
+    const [smap, conf] = await Promise.all([storageMap().catch(() => ({})), custConfData().catch(() => ({ days: {}, log: {} }))]);
+    const byId = new Map((state.jobs || []).map((j) => [j.id, j]));
+    const extra = (fj) => { const j = byId.get(fj.id) || { ...fj, date: day }; const ck = checkinsOf(j);
+      return { confirmation: confForJob(conf, { ...j, date: j.date || day }), storage: storageForJob(smap, j), checkin: ck.slice(-1)[0] || null }; };
+    feed.crews.forEach((c) => c.jobs.forEach((jb) => Object.assign(jb, extra(jb))));
     if (b === "crews") return json({ ...feed, crews: feed.crews.map(({ jobs, ...c }) => ({ ...c, jobs: jobs.length })) });
     if (b === "jobs") {
       // one entry per job: a 2- or 3-truck job comes once, with every truck, lead and crew in truckList
@@ -42,7 +85,7 @@ export default async (req) => {
       const jobs = [...byId.values()].map((j) => ({ ...j, trucks: Math.max(j.trucks || 1, j.truckList.length), multiTruck: Math.max(j.trucks || 1, j.truckList.length) > 1, allMembers: [...new Set(j.truckList.flatMap((t) => t.members || []))] }));
       return json({ ...head, jobCount: jobs.length, jobs });
     }
-    if (b && b !== "status") return json({ error: "use /api/v1/fleet, /api/v1/fleet/crews, /api/v1/fleet/jobs, /api/v1/fleet/changes or /api/v1/fleet/ipads" }, 404);
+    if (b && b !== "status") return json({ error: "use /api/v1/fleet, /api/v1/fleet/crews, /api/v1/fleet/jobs, /api/v1/fleet/changes, /api/v1/fleet/confirmations, /api/v1/fleet/storage, /api/v1/fleet/checkins, /api/v1/fleet/equipment, /api/v1/fleet/alerts or /api/v1/fleet/ipads" }, 404);
     return json(feed);
   }
 

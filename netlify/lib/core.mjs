@@ -418,6 +418,7 @@ export async function notify({ title, message, callName, callPhone, click, click
   }
   // keep a copy of every alert so CHIEF's Alerts page (🔔) can list them
   try { await logAlert({ title, message, click: click || "", at: Date.now(), ok: sent.some((x) => /:2\d\d$/.test(x)) }); } catch (e) {}
+  if (forFleet(title)) { try { await fleetPush("alert", { alert: { title, message, link: click || "" } }); } catch (e) {} }
   const { TWILIO_ACCOUNT_SID: sid, TWILIO_AUTH_TOKEN: tok, TWILIO_FROM: from, ALERT_PHONE: to } = process.env;
   if (sid && tok && from && to) {
     for (const num of to.split(",").map((s) => s.trim()).filter(Boolean)) {
@@ -432,6 +433,8 @@ export async function notify({ title, message, callName, callPhone, click, click
   }
   return sent;
 }
+// alerts meant only for Julian's phone (texts to send from it, tests) don't go to the Fleet App
+export const forFleet = (title) => !/^(tap to text|.*chief test alert)/i.test(String(title || "").replace(/^[^A-Za-z]+/, ""));
 export async function logAlert(a) {
   let st; try { st = getStore({ name: "chief", consistency: "strong" }); } catch (e) { st = getStore("chief"); }
   const list = (await st.get("alert-log", { type: "json" })) || [];
@@ -727,4 +730,56 @@ export async function fetchIpads({ fresh = false } = {}) {
   } catch (e) {}
   ipadCache = { at: Date.now(), data: { ok: true, source: "simplemdm", asOf: new Date().toISOString(), devices, updates: updates.slice(0, 50) } };
   return ipadCache.data;
+}
+
+/* ---------- extras for the Fleet App (Peter): customer confirmations, vault & POD locations, crew check-ins ---------- */
+function strongStore() { try { return getStore({ name: "chief", consistency: "strong" }); } catch (e) { return getStore("chief"); } }
+export async function storageMap() {
+  const st = strongStore(), map = {};
+  try { const { blobs } = await st.list({ prefix: "vaults/" }); for (const b of blobs) { const w = await st.get(b.key, { type: "json" }); if (w) map[b.key.slice(7)] = w; } } catch (e) {}
+  const old = await getJSON("vault-map", null); if (old && old.warehouses) for (const [k, v] of Object.entries(old.warehouses)) if (!map[k]) map[k] = v;
+  return map;
+}
+export async function custConfData() {
+  const st = strongStore(), days = {};
+  try { const { blobs } = await st.list({ prefix: "custconf/" }); for (const b of blobs) { const v = await st.get(b.key, { type: "json" }); if (v) days[b.key.slice(9)] = v; } } catch (e) {}
+  return { days, log: (await st.get("custconf-log", { type: "json" })) || {} };
+}
+const FOLLOW = { text: "texted", call: "called", vm: "left voicemail", noanswer: "no answer", confirmed: "confirmed by office", issue: "needs attention" };
+export function confForJob(conf, j) {
+  const rows = ((conf.days[j.date] || {}).rows) || []; if (!rows.length) return null;
+  const n = String(j.smNum || "").trim(), base = n.split("-")[0];
+  let r = (n && rows.find((x) => x.num === n)) || (base && rows.find((x) => String(x.num).split("-")[0] === base));
+  if (!r && j.customer) { const c = String(j.customer).toLowerCase().replace(/\s+/g, " ").trim(); r = rows.find((x) => String(x.name).toLowerCase().replace(/\s+/g, " ").trim() === c); }
+  if (!r) return null;
+  const L = conf.log[r.num];
+  return { confirmed: r.status === "Confirmed", status: r.status, jobNum: r.num, followUp: L ? FOLLOW[L.how] || L.how : null, followUpAt: L ? new Date(L.at).toISOString() : null, checkedAt: new Date((conf.days[j.date] || {}).at || Date.now()).toISOString() };
+}
+export const isStorageJob = (j) => /vault|storage|inbound|outbound|warehouse|\bwhs\b|access|\bpods?\b|portable/i.test([j.type, j.size, j.notes, j.title, j.kind].join(" "));
+export function podWhere(v) { const l = String(v.loc || "").trim(); if (/^(wb|whb|whs ?b|warehouse b)$/i.test(l)) return "WHS B"; if (/^(wa|wha|whs ?a?|warehouse a)$/i.test(l)) return "WHS"; return l ? "customer: " + l.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) : ""; }
+export function storageForJob(map, j) {
+  if (!j || !j.customer) return [];
+  const w = String(j.customer).toUpperCase().replace(/[^A-Z\s'-]/g, " ").split(/\s+/).filter(Boolean); if (!w.length) return [];
+  const last = w[w.length - 1], fi = w[0][0], st = isStorageJob(j), out = [];
+  const vKey = (l) => { const p = String(l || "").toUpperCase().replace(/\(.*?\)/g, " ").split(/[.\s]+/).filter(Boolean); return p[0] && p[0].length === 1 ? { i: p[0], last: p[1] || "" } : { i: "", last: p[0] || "" }; };
+  for (const [wh, d] of Object.entries(map)) for (const v of d.vaults || []) {
+    if (/^\s*empty\s*$/i.test(v.label)) continue;
+    if (v.kind === "pod") { const pw = String(v.label).toUpperCase().replace(/[^A-Z\s'-]/g, " ").split(/\s+/).filter(Boolean);
+      if ((v.job && String(j.smNum || "").split("-")[0] === v.job) || (pw.includes(last) && (pw.includes(w[0]) || st))) out.push({ kind: "pod", pod: v.spot, where: podWhere(v), label: v.label, job: v.job || "", since: v.since || "", note: v.note || "" });
+      continue; }
+    const k = vKey(v.label); if (k.last !== last) continue;
+    if (k.i ? k.i === fi : st) out.push({ kind: "vault", warehouse: wh, label: v.label, row: v.row || "", spot: v.spot || "", level: v.level || "" });
+  }
+  return out;
+}
+const CK_LABEL = { ontrack: "On track", over: "Going over", truck: "Needs another truck", help: "Needs help" };
+export function checkinsOf(j) { return (j.checkins || []).slice(-5).map((c) => ({ at: new Date(c.t).toISOString(), status: c.status, statusText: CK_LABEL[c.status] || c.status, overBy: c.overBy || "", doneBy: c.doneBy || "", needsTruck: !!c.extraTruck, needsHelp: !!c.help, need: c.need || "", note: c.note || "", from: c.who || "" })); }
+// Sends one event to Peter's Fleet App push URL (FLEET_PUSH_URL), signed like jobs.changed
+export async function fleetPush(type, data) {
+  const push = (process.env.FLEET_PUSH_URL || "").trim(); if (!push) return;
+  const body = JSON.stringify({ source: "CHIEF", type, at: new Date().toISOString(), ...data });
+  const headers = { "content-type": "application/json" };
+  const secret = process.env.FLEET_WEBHOOK_SECRET; if (secret) headers["x-chief-signature"] = crypto.createHmac("sha256", secret).update(body).digest("hex");
+  if (process.env.FLEET_ANON) { headers.apikey = process.env.FLEET_ANON; headers.authorization = "Bearer " + process.env.FLEET_ANON; }
+  try { await fetch(push, { method: "POST", headers, body }); } catch (e) {}
 }
