@@ -382,8 +382,26 @@ export function confirmationEmail(ev, business) {
 
 /* ---------- notifications ---------- */
 // ntfy (free push app) and/or Twilio SMS, whichever is configured.
+// The same alert from two open CHIEF pages (or two quick saves) within 2 minutes goes out once.
+// Claimed with a conditional write, so two copies arriving at the same moment can't both win.
+async function claimAlert(title, message) {
+  const key = crypto.createHash("sha1").update(String(title) + "\n" + String(message)).digest("hex").slice(0, 16);
+  let st; try { st = getStore({ name: "chief", consistency: "strong" }); } catch (e) { st = getStore("chief"); }
+  for (let i = 0; i < 4; i++) {
+    const r = await st.getWithMetadata("alert-recent", { type: "json" }).catch(() => null);
+    const now = Date.now(), seen = (r && r.data) || {};
+    for (const [k, t] of Object.entries(seen)) if (now - t > 120e3) delete seen[k];
+    if (seen[key]) return false;
+    seen[key] = now;
+    const opts = r && r.etag ? { onlyIfMatch: r.etag } : { onlyIfNew: true };
+    let res; try { res = await st.setJSON("alert-recent", seen, opts); } catch (e) { return true; } // conditional writes not supported: send
+    if (!res || res.modified !== false) return true;
+  }
+  return false;
+}
 export async function notify({ title, message, callName, callPhone, click, clickLabel }) {
   const sent = [];
+  try { if (!(await claimAlert(title, message))) return ["duplicate-skipped"]; } catch (e) {}
   const site = process.env.URL || "";
   const topic = process.env.NTFY_TOPIC;
   if (topic) {
