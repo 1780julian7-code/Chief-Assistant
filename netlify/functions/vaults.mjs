@@ -2,12 +2,21 @@
 //   GET /api/vaults                 (CHIEF)   → { warehouses: { "WHS B": { updated, source, vaults:[{label,row,spot,level,cell}] } } }
 //   PUT /api/vaults {name, vaults}  (CHIEF or API key) → replaces that warehouse's list
 import { json, CORS, isAppUser, isApiClient, getJSON, setJSON } from "../lib/core.mjs";
+import { getStore } from "@netlify/blobs";
+// each warehouse has its own key (vaults/WHS, vaults/WHS B, vaults/FHM POD) so two uploads close together can't undo each other
+const vstore = () => { try { return getStore({ name: "chief", consistency: "strong" }); } catch (e) { return getStore("chief"); } };
+async function readMap() {
+  const st = vstore(), map = { warehouses: {} };
+  try { const { blobs } = await st.list({ prefix: "vaults/" }); for (const b of blobs) { const w = await st.get(b.key, { type: "json" }); if (w) map.warehouses[b.key.slice(7)] = w; } } catch (e) {}
+  const old = await getJSON("vault-map", null); // the first copy (one key for all), used for any warehouse not moved yet
+  if (old && old.warehouses) for (const [k, v] of Object.entries(old.warehouses)) if (!map.warehouses[k]) map.warehouses[k] = v;
+  return map;
+}
 const s = (v, n = 80) => String(v == null ? "" : v).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
 export default async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (!isAppUser(req) && !isApiClient(req)) return json({ error: "wrong password" }, 401);
-  const map = (await getJSON("vault-map", null)) || { warehouses: {} };
-  if (req.method === "GET") return json(map);
+  if (req.method === "GET") return json(await readMap());
   if (req.method === "PUT" || req.method === "POST") {
     const b = await req.json().catch(() => ({}));
     const name = s(b.name, 30); if (!name) return json({ error: "name needed (WHS, WHS B or FHM POD)" }, 400);
@@ -15,8 +24,7 @@ export default async (req) => {
       // FHM PODs (portable storage): where the POD is, the job #, move-in date and notes from the accountability sheet
       if (v.kind === "pod") { o.kind = "pod"; for (const [k, n] of [["loc", 60], ["job", 20], ["since", 20], ["note", 200]]) if (v[k]) o[k] = s(v[k], n); }
       return o; }).filter((v) => v.label);
-    map.warehouses[name] = { updated: new Date().toISOString(), source: s(b.source, 200), vaults };
-    await setJSON("vault-map", map);
+    await vstore().setJSON("vaults/" + name, { updated: new Date().toISOString(), source: s(b.source, 200), vaults });
     return json({ ok: true, name, count: vaults.length });
   }
   return json({ error: "method not allowed" }, 405);
