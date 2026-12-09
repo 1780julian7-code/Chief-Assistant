@@ -417,8 +417,9 @@ export async function notify({ title, message, callName, callPhone, click, click
     sent.push(`ntfy:${r.status}`);
   }
   // keep a copy of every alert so CHIEF's Alerts page (🔔) can list them
-  try { await logAlert({ title, message, click: click || "", at: Date.now(), ok: sent.some((x) => /:2\d\d$/.test(x)) }); } catch (e) {}
-  if (forFleet(title)) { try { await fleetPush("alert", { alert: { title, message, link: click || "" } }); } catch (e) {} }
+  const at = Date.now(); let entry = null;
+  try { entry = await logAlert({ title, message, click: click || "", at, ok: sent.some((x) => /:2\d\d$/.test(x)) }); } catch (e) {}
+  if (forFleet(title)) { try { await fleetPush("alert", { alert: { id: entry ? entry.id : at.toString(36), at: new Date(at).toISOString(), title, message, link: click || "" } }); } catch (e) {} }
   const { TWILIO_ACCOUNT_SID: sid, TWILIO_AUTH_TOKEN: tok, TWILIO_FROM: from, ALERT_PHONE: to } = process.env;
   if (sid && tok && from && to) {
     for (const num of to.split(",").map((s) => s.trim()).filter(Boolean)) {
@@ -438,8 +439,10 @@ export const forFleet = (title) => !/^(tap to text|.*chief test alert)/i.test(St
 export async function logAlert(a) {
   let st; try { st = getStore({ name: "chief", consistency: "strong" }); } catch (e) { st = getStore("chief"); }
   const list = (await st.get("alert-log", { type: "json" })) || [];
-  list.push({ id: a.at.toString(36) + Math.random().toString(36).slice(2, 6), title: String(a.title || "").slice(0, 160), message: String(a.message || "").slice(0, 1200), click: String(a.click || "").slice(0, 300), at: a.at, ok: !!a.ok });
+  const entry = { id: a.at.toString(36) + Math.random().toString(36).slice(2, 6), title: String(a.title || "").slice(0, 160), message: String(a.message || "").slice(0, 1200), click: String(a.click || "").slice(0, 300), at: a.at, ok: !!a.ok };
+  list.push(entry);
   await st.setJSON("alert-log", list.slice(-300));
+  return entry;
 }
 export async function alertLog() { let st; try { st = getStore({ name: "chief", consistency: "strong" }); } catch (e) { st = getStore("chief"); } return (await st.get("alert-log", { type: "json" })) || []; }
 const asciiHeader = (s) => String(s || "").replace(/[^\x20-\x7E]/g, "").slice(0, 120);
@@ -595,15 +598,8 @@ export async function announceJobChanges(events, settings = {}) {
     const title = mine.length === 1 ? ({ status: "Job status", crew: "Crew change", added: "New job", removed: "Job off the schedule", moved: "Job moved" }[mine[0].kind] || "Job update") : `${mine.length} job updates` + (kinds.size === 1 ? "" : "");
     try { await notify({ title, message: mine.slice(0, 10).map((e) => e.text).join("\n") + (mine.length > 10 ? `\n+${mine.length - 10} more` : "") }); } catch (e) {}
   }
-  const push = (process.env.FLEET_PUSH_URL || "").trim();
-  if (push) {
-    const body = JSON.stringify({ source: "CHIEF", type: "jobs.changed", at: new Date().toISOString(), events });
-    const headers = { "content-type": "application/json" };
-    const secret = process.env.FLEET_WEBHOOK_SECRET;
-    if (secret) { const { createHmac } = await import("node:crypto"); headers["x-chief-signature"] = createHmac("sha256", secret).update(body).digest("hex"); }
-    if (process.env.FLEET_ANON) { headers.apikey = process.env.FLEET_ANON; headers.authorization = "Bearer " + process.env.FLEET_ANON; }
-    try { await fetch(push, { method: "POST", headers, body }); } catch (e) {}
-  }
+  const dates = [...new Set(events.flatMap((e) => [e.date, e.from]).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d || "")))].sort();
+  await fleetPush("jobs.changed", { ...(dates.length === 1 ? { date: dates[0] } : {}), dates, events });
 }
 
 /* ---------- CHIEF → Fleet App (read-only feed for Peter's app) ---------- */
@@ -765,10 +761,10 @@ export function storageForJob(map, j) {
   for (const [wh, d] of Object.entries(map)) for (const v of d.vaults || []) {
     if (/^\s*empty\s*$/i.test(v.label)) continue;
     if (v.kind === "pod") { const pw = String(v.label).toUpperCase().replace(/[^A-Z\s'-]/g, " ").split(/\s+/).filter(Boolean);
-      if ((v.job && String(j.smNum || "").split("-")[0] === v.job) || (pw.includes(last) && (pw.includes(w[0]) || st))) out.push({ kind: "pod", pod: v.spot, where: podWhere(v), label: v.label, job: v.job || "", since: v.since || "", note: v.note || "" });
+      if ((v.job && String(j.smNum || "").split("-")[0] === v.job) || (pw.includes(last) && (pw.includes(w[0]) || st))) out.push({ kind: "pod", pod: v.spot, where: podWhere(v), customer: v.label, label: v.label, jobNum: v.job || String(j.smNum || ""), job: v.job || "", since: v.since || "", note: v.note || "" });
       continue; }
     const k = vKey(v.label); if (k.last !== last) continue;
-    if (k.i ? k.i === fi : st) out.push({ kind: "vault", warehouse: wh, label: v.label, row: v.row || "", spot: v.spot || "", level: v.level || "" });
+    if (k.i ? k.i === fi : st) out.push({ kind: "vault", warehouse: wh, customer: v.label, label: v.label, jobNum: String(j.smNum || ""), row: v.row || "", spot: v.spot || "", level: v.level || "" });
   }
   return out;
 }
@@ -779,7 +775,8 @@ export async function fleetPush(type, data) {
   const push = (process.env.FLEET_PUSH_URL || "").trim(); if (!push) return;
   const body = JSON.stringify({ source: "CHIEF", type, at: new Date().toISOString(), ...data });
   const headers = { "content-type": "application/json" };
-  const secret = process.env.FLEET_WEBHOOK_SECRET; if (secret) headers["x-chief-signature"] = crypto.createHmac("sha256", secret).update(body).digest("hex");
+  // x-chief-signature = HMAC-SHA256 of the raw body, hex, with Peter's signing secret (FLEET_PUSH_SECRET)
+  const secret = process.env.FLEET_PUSH_SECRET || process.env.FLEET_WEBHOOK_SECRET; if (secret) headers["x-chief-signature"] = crypto.createHmac("sha256", secret).update(body).digest("hex");
   if (process.env.FLEET_ANON) { headers.apikey = process.env.FLEET_ANON; headers.authorization = "Bearer " + process.env.FLEET_ANON; }
   try { await fetch(push, { method: "POST", headers, body }); } catch (e) {}
 }

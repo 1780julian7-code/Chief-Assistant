@@ -46,7 +46,7 @@ export default async (req) => {
       for (const [name, w] of Object.entries(map)) {
         const vs = w.vaults || [], pod = vs.some((v) => v.kind === "pod"), empty = (v) => /^\s*empty\s*$/i.test(v.label);
         out[name] = { kind: pod ? "pods" : "warehouse", updated: w.updated, total: vs.length, inUse: vs.filter((v) => !empty(v)).length, empty: vs.filter(empty).length,
-          [pod ? "pods" : "vaults"]: vs.map((v) => pod ? { pod: v.spot, customer: empty(v) ? "" : v.label, empty: empty(v), where: podWhere(v), job: v.job || "", since: v.since || "", note: v.note || "" }
+          [pod ? "pods" : "vaults"]: vs.map((v) => pod ? { pod: v.spot, customer: empty(v) ? "" : v.label, empty: empty(v), where: podWhere(v), jobNum: v.job || "", job: v.job || "", since: v.since || "", note: v.note || "" }
             : { customer: empty(v) ? "" : v.label, empty: empty(v), row: v.row || "", spot: v.spot || "", level: v.level || "" }) };
       }
       return json({ ok: true, source: "CHIEF", asOf, storage: out });
