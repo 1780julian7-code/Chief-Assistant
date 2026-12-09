@@ -399,7 +399,7 @@ async function claimAlert(title, message) {
   }
   return false;
 }
-export async function notify({ title, message, callName, callPhone, click, clickLabel }) {
+export async function notify({ title, message, callName, callPhone, click, clickLabel, kind }) {
   const sent = [];
   try { if (!(await claimAlert(title, message))) return ["duplicate-skipped"]; } catch (e) {}
   const site = process.env.URL || "";
@@ -418,8 +418,9 @@ export async function notify({ title, message, callName, callPhone, click, click
   }
   // keep a copy of every alert so CHIEF's Alerts page (🔔) can list them
   const at = Date.now(); let entry = null;
-  try { entry = await logAlert({ title, message, click: click || "", at, ok: sent.some((x) => /:2\d\d$/.test(x)) }); } catch (e) {}
-  if (forFleet(title)) { try { await fleetPush("alert", { alert: { id: entry ? entry.id : at.toString(36), at: new Date(at).toISOString(), title, message, link: click || "" } }); } catch (e) {} }
+  try { entry = await logAlert({ title, message, click: click || "", at, kind: kind || "", ok: sent.some((x) => /:2\d\d$/.test(x)) }); } catch (e) {}
+  // job changes already reach the Fleet App as jobs.changed, so their phone alert isn't pushed again as an alert
+  if (forFleet(title) && kind !== "job") { try { await fleetPush("alert", { alert: { id: entry ? entry.id : at.toString(36), at: new Date(at).toISOString(), title, message, link: click || "" } }); } catch (e) {} }
   const { TWILIO_ACCOUNT_SID: sid, TWILIO_AUTH_TOKEN: tok, TWILIO_FROM: from, ALERT_PHONE: to } = process.env;
   if (sid && tok && from && to) {
     for (const num of to.split(",").map((s) => s.trim()).filter(Boolean)) {
@@ -439,7 +440,7 @@ export const forFleet = (title) => !/^(tap to text|.*chief test alert)/i.test(St
 export async function logAlert(a) {
   let st; try { st = getStore({ name: "chief", consistency: "strong" }); } catch (e) { st = getStore("chief"); }
   const list = (await st.get("alert-log", { type: "json" })) || [];
-  const entry = { id: a.at.toString(36) + Math.random().toString(36).slice(2, 6), title: String(a.title || "").slice(0, 160), message: String(a.message || "").slice(0, 1200), click: String(a.click || "").slice(0, 300), at: a.at, ok: !!a.ok };
+  const entry = { id: a.at.toString(36) + Math.random().toString(36).slice(2, 6), title: String(a.title || "").slice(0, 160), message: String(a.message || "").slice(0, 1200), click: String(a.click || "").slice(0, 300), at: a.at, kind: String(a.kind || ""), ok: !!a.ok };
   list.push(entry);
   await st.setJSON("alert-log", list.slice(-300));
   return entry;
@@ -596,7 +597,7 @@ export async function announceJobChanges(events, settings = {}) {
   if (mine.length && process.env.NTFY_TOPIC) {
     const kinds = new Set(mine.map((e) => e.kind));
     const title = mine.length === 1 ? ({ status: "Job status", crew: "Crew change", added: "New job", removed: "Job off the schedule", moved: "Job moved" }[mine[0].kind] || "Job update") : `${mine.length} job updates` + (kinds.size === 1 ? "" : "");
-    try { await notify({ title, message: mine.slice(0, 10).map((e) => e.text).join("\n") + (mine.length > 10 ? `\n+${mine.length - 10} more` : "") }); } catch (e) {}
+    try { await notify({ kind: "job", title, message: mine.slice(0, 10).map((e) => e.text).join("\n") + (mine.length > 10 ? `\n+${mine.length - 10} more` : "") }); } catch (e) {}
   }
   const dates = [...new Set(events.flatMap((e) => [e.date, e.from]).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d || "")))].sort();
   await fleetPush("jobs.changed", { ...(dates.length === 1 ? { date: dates[0] } : {}), dates, events });

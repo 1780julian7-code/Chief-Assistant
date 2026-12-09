@@ -32,7 +32,7 @@ export default async (req) => {
     // GET /api/v1/fleet/alerts?since=ISO-time → the same alerts CHIEF sends to Julian's phone, newest first
     if (b === "alerts") {
       const since = Date.parse(url.searchParams.get("since") || "") || 0;
-      const alerts = (await alertLog()).filter((a) => a.at > since && forFleet(a.title)).reverse().slice(0, 200).map((a) => ({ id: a.id, at: new Date(a.at).toISOString(), title: a.title, message: a.message, link: a.click || "" }));
+      const alerts = (await alertLog()).filter((a) => a.at > since && forFleet(a.title) && a.kind !== "job" && !/^(job status|crew change|new job|job off the schedule|job moved|job update|\d+ job updates)$/i.test(a.title)).reverse().slice(0, 200).map((a) => ({ id: a.id, at: new Date(a.at).toISOString(), title: a.title, message: a.message, link: a.click || "" }));
       return json({ ok: true, source: "CHIEF", asOf, count: alerts.length, alerts });
     }
     // GET /api/v1/fleet/equipment → what's checked out now, recent check in/out and damage reports
