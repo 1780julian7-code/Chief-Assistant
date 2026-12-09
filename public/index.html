@@ -7937,6 +7937,11 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
 #pg-vaults .vt-loc:hover{border-color:rgba(255,255,255,.25)}
 #pg-vaults .vt-loc.on{background:#E10600;border-color:#E10600}
 #pg-vaults .vt-loc.on span{color:#ffe3e0}
+#pg-vaults .vt-tile span b.vt-e,#pg-vaults .vt-loc em{font-style:normal;font-weight:800;color:#6ee7a8;display:inline;font-size:inherit}
+#pg-vaults .vt-loc.on em{color:#fff}
+#pg-vaults .vt-card.empty{border-color:rgba(61,220,132,.45);background:linear-gradient(180deg,#17231c,#141a16)}
+#pg-vaults .vt-card.empty .vt-top b{color:#6ee7a8}
+#pg-vaults .vt-ec.on{background:#1d7a3f;border-color:#1d7a3f}
 #pg-vaults .vt-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
 #pg-vaults .vt-bar input{flex:1;min-width:220px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.14);border-radius:10px;color:#f5f1ef;font:500 15px Inter,system-ui,sans-serif;padding:10px 12px}
 #pg-vaults .vt-chip{border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:6px 12px;font:700 12px Inter,system-ui,sans-serif;color:#d6d0cc;background:rgba(255,255,255,.03);cursor:pointer}
@@ -7989,7 +7994,7 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
         ["xl/styles.xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFB71C1C"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF3F3F3"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="0" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
         ...S.map(s=>[s.file,sheet(s.rows,s.widths)])]); }
     return {book}; })();
-  let V=null, err="", wh="all", q="", loc="";
+  let V=null, err="", wh="all", q="", loc="", onlyEmpty=false;
   const OTHER=/^(unclaimed|fhm|misc|training|uniforms|donation|auction|station|colton chairs|happy texas|diamond|ford|isreal|l\.gym|redo|office)/i;
   const rowN=v=>parseInt(v.row,10)||999, spotN=v=>parseInt(String(v.spot||"").replace(/\D/g,""),10)||0;
   const sortV=(a,b)=>rowN(a)-rowN(b)||spotN(a)-spotN(b)||String(a.level).localeCompare(String(b.level));
@@ -7998,16 +8003,16 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
   // a vault's location bucket: its row in WHS / WHS B, or where the POD is
   const locKey=v=>isPod(v)?podWhere(v):(v.row?"Row "+v.row:"No row");
   const locSort=(a,b)=>{ const r=x=>{ const m=x.match(/^Row (\d+)/); if(m) return [0,+m[1]]; if(x==="at WHS B") return [1,0]; if(x==="at WHS") return [2,0]; if(/^at customer/.test(x)) return [3,0]; return [4,0]; }; const A=r(a),B=r(b); return A[0]-B[0]||A[1]-B[1]||a.localeCompare(b); };
-  const inView=(w,v)=>(wh==="all"||w===wh)&&(!loc||locKey(v)===loc);
+  const inView=(w,v)=>(wh==="all"||w===wh)&&(!loc||locKey(v)===loc)&&(!onlyEmpty||isEmpty(v));
   const podLine=v=>({r:String(v.spot||"POD"),t:[podWhere(v),v.job&&"job #"+v.job,v.since&&"in since "+v.since,v.note].filter(Boolean).join(" · ")});
   // "Row 11: Aisle 1 S1/S2/S3, Aisle 2 S1/S2/S3"
   const where=list=>{ const by={}; [...list].sort(sortV).forEach(v=>{ const r=v.row?"Row "+v.row:"No row"; (by[r]=by[r]||{}); const s=v.spot||"?"; (by[r][s]=by[r][s]||[]).push(v.level||"?"); });
     return Object.entries(by).map(([r,sp])=>({r,t:Object.entries(sp).map(([s,l])=>s+" "+l.join("/")).join(", ")})); };
   function groups(){ const out=[]; if(!V||!V.warehouses) return out;
     Object.entries(V.warehouses).forEach(([w,d])=>{ const by={}; (d.vaults||[]).forEach(v=>{ if(!inView(w,v)) return; const k=String(v.label||"").trim().toUpperCase(); if(!k) return; (by[k]=by[k]||{name:String(v.label).trim(),wh:w,vaults:[]}).vaults.push(v); });
-      Object.values(by).forEach(g=>{ g.pod=isPod(g.vaults[0]); if(g.pod){ g.empty=isEmpty(g.vaults[0]); if(g.empty) g.name="Empty PODs"; }
+      Object.values(by).forEach(g=>{ g.pod=isPod(g.vaults[0]); g.empty=isEmpty(g.vaults[0]); if(g.empty) g.name=g.pod?"Empty PODs":"Empty vaults";
         g.other=g.empty||OTHER.test(g.name); g.lines=g.pod?[...g.vaults].sort(sortV).map(podLine):where(g.vaults); g.text=[g.name,g.wh,...g.lines.map(l=>l.r+" "+l.t),...g.vaults.map(v=>v.cell)].join(" ").toLowerCase(); out.push(g); }); });
-    return out.sort((a,b)=>(a.other-b.other)||a.name.localeCompare(b.name)||a.wh.localeCompare(b.wh)); }
+    return out.sort((a,b)=>(a.other-b.other)||((b.empty?1:0)-(a.empty?1:0))||a.name.localeCompare(b.name)||a.wh.localeCompare(b.wh)); }
   const match=(g,ql)=>!ql||ql.split(/\s+/).every(t=>g.text.includes(t));
   const hl=(s,ql)=>{ let h=E(s); if(!ql) return h; ql.split(/\s+/).filter(t=>t.length>1).forEach(t=>{ h=h.replace(new RegExp("("+t.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")","ig"),"<mark>$1</mark>"); }); return h; };
   function paint(){ let box=sec.querySelector(".vt-body"); if(!box){ sec.insertAdjacentHTML("beforeend",`<div class="vt-body"></div>`); box=sec.querySelector(".vt-body"); }
@@ -8016,23 +8021,24 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
     const shown=all.filter(g=>match(g,ql));
     const cust=new Set(Object.values(W).flatMap(d=>(d.vaults||[]).filter(v=>!isEmpty(v)&&!OTHER.test(String(v.label).trim())).map(v=>String(v.label).trim().toUpperCase()))).size;
     const tile=(v,t,k)=>`<button type="button" class="vt-tile ${wh===k?"on":""}" data-vtw="${E(k)}" title="Show ${k==="all"?"everything":E(k)+" by location"}"><b>${v}</b><span>${t}</span></button>`;
-    const whTile=n=>{ const vs=W[n].vaults||[]; if(!isPodWh(W[n])) return tile(vs.length,n+" vaults · tap for rows",n); const used=vs.filter(v=>!isEmpty(v)).length; return tile(used+" / "+vs.length,n+"s in use · "+(vs.length-used)+" empty",n); };
+    const whTile=n=>{ const vs=W[n].vaults||[], used=vs.filter(v=>!isEmpty(v)).length, pod=isPodWh(W[n]); return tile(used+" / "+vs.length,n+(pod?"s":" vaults")+" in use · <b class=\"vt-e\">"+(vs.length-used)+" empty</b>",n); };
     // counts by location for the warehouse you tapped: each row (WHS, WHS B) or where the PODs are
     let brk="";
     if(wh!=="all"&&W[wh]){ const vs=W[wh].vaults||[], pod=isPodWh(W[wh]), by={};
       vs.forEach(v=>{ const k=locKey(v); const o=(by[k]=by[k]||{n:0,empty:0,c:new Set()}); o.n++; if(isEmpty(v)) o.empty++; else o.c.add(String(v.label).trim().toUpperCase()); });
       const keys=Object.keys(by).sort(locSort), unit=pod?"POD":"vault", pl=(n,u)=>n+" "+u+(n===1?"":"s");
       brk=`<div class="vt-brk"><div class="vt-brk-h"><b>${E(wh)} by ${pod?"location":"row"}</b><span>${pl(vs.length,unit)} in ${pl(keys.length,pod?"place":"row")} · tap one to see who's there</span></div>
-        <div class="vt-locs"><button type="button" class="vt-loc ${!loc?"on":""}" data-vtl=""><b>All</b><span>${pl(vs.length,unit)}</span></button>${keys.map(k=>{ const o=by[k];
-          return `<button type="button" class="vt-loc ${loc===k?"on":""}" data-vtl="${E(k)}"><b>${E(k.replace(/^at customer · /,"At customer: ").replace(/^at /,"At "))}</b><span>${pl(o.n,unit)}${o.empty?" · "+o.empty+" empty":""}${o.c.size?" · "+pl(o.c.size,"customer"):""}</span></button>`; }).join("")}</div></div>`; }
+        <div class="vt-locs"><button type="button" class="vt-loc ${!loc?"on":""}" data-vtl=""><b>All</b><span>${pl(vs.length,unit)} · ${vs.filter(isEmpty).length} empty</span></button>${keys.map(k=>{ const o=by[k];
+          return `<button type="button" class="vt-loc ${loc===k?"on":""}" data-vtl="${E(k)}"><b>${E(k.replace(/^at customer · /,"At customer: ").replace(/^at /,"At "))}</b><span>${pl(o.n,unit)}${o.empty?" · <em>"+o.empty+" empty</em>":""}${o.c.size?" · "+pl(o.c.size,"customer"):""}</span></button>`; }).join("")}</div></div>`; }
     const upd=names.map(n=>n+" "+(W[n].updated?new Date(W[n].updated).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"?")).join(" · ");
     box.innerHTML=`<div class="vt-tiles">${names.map(whTile).join("")}${tile(cust,"customers in storage · show all","all")}</div>${brk}
       <div class="vt-bar"><input type="search" id="vtQ" placeholder="Search a customer, row (row 12), spot (A5) or POD (pod 004)" value="${E(q)}" autocomplete="off">
         <button type="button" class="vt-chip ${wh==="all"?"on":""}" data-vtw="all">All</button>${names.map(n=>`<button type="button" class="vt-chip ${wh===n?"on":""}" data-vtw="${E(n)}">${E(n)}</button>`).join("")}
+        <button type="button" class="vt-chip vt-ec ${onlyEmpty?"on":""}" data-vte="1" title="Show only the empty vaults and PODs">Only empty</button>
         <button type="button" class="vt-dl" id="vtXl">⬇ Download Excel</button></div>
       <div class="vt-meta">${loc?"<b>"+E(wh)+" · "+E(loc)+"</b> · ":""}${shown.length} card${shown.length===1?"":"s"} · from the warehouse spreadsheets, refreshed every morning · last read ${E(upd)}</div>
-      <div class="vt-list">${shown.map(g=>`<div class="vt-card ${g.other?"other":""}"><div class="vt-top"><b>${hl(g.name,ql)}</b><span class="vt-wh ${g.pod?"p":g.wh==="WHS B"?"b":""}">${E(g.wh)}</span></div>
-        <div class="vt-n">${g.vaults.length} ${g.pod?"POD":"vault"}${g.vaults.length===1?"":"s"}${g.empty?" · ready to use":g.other?" · company / other":""}</div>
+      <div class="vt-list">${shown.map(g=>`<div class="vt-card ${g.empty?"empty":g.other?"other":""}"><div class="vt-top"><b>${hl(g.name,ql)}</b><span class="vt-wh ${g.pod?"p":g.wh==="WHS B"?"b":""}">${E(g.wh)}</span></div>
+        <div class="vt-n">${g.vaults.length} ${g.pod?"POD":"vault"}${g.vaults.length===1?"":"s"}${g.empty?" · open, ready to use":g.other?" · company / other":""}</div>
         ${g.lines.map(l=>`<div class="vt-row"><i>${hl(l.r,ql)}</i> · ${hl(l.t,ql)}</div>`).join("")}</div>`).join("")||`<div class="vt-empty">No vaults match "${E(q)}".</div>`}</div>`; }
   function download(){ if(!V) return; const all=groups(), ql=q.toLowerCase().trim(), shown=all.filter(g=>match(g,ql));
     const sheets=[{name:"Customers",widths:[26,10,8,16,90],rows:[["Customer","Warehouse","Vaults / PODs","Type","Locations (row · aisle/spot · level, or POD · where)"],...shown.map(g=>[g.name,g.wh,g.vaults.length,g.empty?"Empty":g.other?"Company / other":"Customer",g.lines.map(l=>l.r+": "+l.t).join("; ")])]}];
@@ -8040,12 +8046,12 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
       if(isPodWh(d)){ sheets.push({name:n.slice(0,31),widths:[10,34,10,12,26,50],rows:[["POD #","Customer","Job #","Move in","Where","Notes"],...vs.map(v=>[v.spot||"",v.label,v.job||"",v.since||"",podWhere(v),v.note||""])]}); return; }
       sheets.push({name:n.slice(0,31),widths:[26,8,10,8,11],rows:[["Customer","Row",n==="WHS"?"Aisle":"Spot","Level","Sheet cell"],...vs.map(v=>[v.label,parseInt(v.row,10)||v.row||"",v.spot||"",v.level||"",v.cell||""])]}); });
     const blob=XL.book(sheets), a=document.createElement("a"), d=new Date();
-    a.href=URL.createObjectURL(blob); a.download=`Firehouse Vaults ${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}${wh!=="all"?" "+wh:""}${loc?" "+loc.replace(/^at customer · /,""):""}${ql?" ("+q.trim().replace(/[\\/:*?"<>|]/g,"")+")":""}.xlsx`.replace(/[\\/:*?"<>|]/g,"");
+    a.href=URL.createObjectURL(blob); a.download=`Firehouse Vaults ${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}${onlyEmpty?" empty":""}${wh!=="all"?" "+wh:""}${loc?" "+loc.replace(/^at customer · /,""):""}${ql?" ("+q.trim().replace(/[\\/:*?"<>|]/g,"")+")":""}.xlsx`.replace(/[\\/:*?"<>|]/g,"");
     document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },2000); }
   async function load(){ if(!canLive){ err="open CHIEF on the website to see the vault maps"; paint(); return; } if(!PASS){ setTimeout(load,3000); return; }
     try{ V=await api("/api/vaults"); err=""; }catch(e){ err=String((e&&e.message)||e); }
     if(sec.classList.contains("on")){ const a=document.activeElement; if(!(a&&a.id==="vtQ")) paint(); } }
-  sec.addEventListener("click",e=>{ const c=e.target.closest("[data-vtw]"); if(c){ wh=c.dataset.vtw; loc=""; paint(); return; } const l=e.target.closest("[data-vtl]"); if(l){ loc=l.dataset.vtl; paint(); return; } if(e.target.closest("#vtXl")) download(); });
+  sec.addEventListener("click",e=>{ const c=e.target.closest("[data-vtw]"); if(c){ wh=c.dataset.vtw; loc=""; paint(); return; } const l=e.target.closest("[data-vtl]"); if(l){ loc=l.dataset.vtl; paint(); return; } if(e.target.closest("[data-vte]")){ onlyEmpty=!onlyEmpty; paint(); return; } if(e.target.closest("#vtXl")) download(); });
   sec.addEventListener("input",e=>{ if(e.target.id!=="vtQ") return; q=e.target.value; const pos=e.target.selectionStart; paint(); const i=document.getElementById("vtQ"); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(x){} } });
   let wasOn=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!wasOn){ paint(); load(); } wasOn=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
   setTimeout(load,2500); setInterval(load,10*60000); if(sec.classList.contains("on")) paint();
