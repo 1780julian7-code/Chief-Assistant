@@ -1,0 +1,26 @@
+# CHIEF on Cloudflare Workers (the Netlify address passes everything through to this Worker).
+name = "chief-firehouse"
+main = "cloudflare/worker.mjs"
+compatibility_date = "2025-09-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+# CHIEF's code imports @netlify/blobs; on Cloudflare that becomes the D1-backed stand-in
+[alias]
+"@netlify/blobs" = "./cloudflare/blobs-shim.mjs"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "chief"
+database_id = "REPLACE_WITH_D1_ID"
+
+# the same every-5-minutes alerts Netlify ran
+[triggers]
+crons = ["*/5 * * * *"]
+
+[observability]
+enabled = true
