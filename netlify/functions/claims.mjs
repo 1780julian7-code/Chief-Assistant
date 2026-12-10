@@ -40,11 +40,9 @@ export default async (req) => {
   }
   if (req.method === "POST" && b.detail && b.detail.id) {
     const d = b.detail; if (!/^[0-9a-f-]{36}$/i.test(d.id)) return json({ error: "bad id" }, 400);
-    const det = (await store.get("claims-detail", { type: "json" })) || {};
-    det[d.id] = { status: s(d.status, 80), opportunity: s(d.opportunity, 30), lastActivity: s(d.lastActivity, 30), t: Date.now(),
-      items: (Array.isArray(d.items) ? d.items : []).slice(0, 40).map((i) => ({ commodity: s(i.commodity, 60), item: s(i.item, 120), qty: s(i.qty, 10), damage: s(i.damage, 200), amount: s(i.amount, 20), crew: s(i.crew, 80), settlement: s(i.settlement, 40), settled: s(i.settled, 20) })) };
-    const cut = Date.now() - 90 * 864e5; for (const [k, v] of Object.entries(det)) if ((v.t || 0) < cut) delete det[k];
-    await store.setJSON("claims-detail", det);
+    // one key per claim, so several claims saved at once can't overwrite each other
+    await store.setJSON("claims-detail/" + d.id, { status: s(d.status, 80), opportunity: s(d.opportunity, 30), lastActivity: s(d.lastActivity, 30), t: Date.now(),
+      items: (Array.isArray(d.items) ? d.items : []).slice(0, 40).map((i) => ({ commodity: s(i.commodity, 60), item: s(i.item, 120), qty: s(i.qty, 10), damage: s(i.damage, 200), amount: s(i.amount, 20), crew: s(i.crew, 80), settlement: s(i.settlement, 40), settled: s(i.settled, 20) })) });
     return json({ ok: true });
   }
   return json({ error: "nothing to do" }, 400);

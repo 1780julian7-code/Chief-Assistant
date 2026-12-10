@@ -788,6 +788,8 @@ export async function claimsData() {
   const st = strongStore();
   const sm = (await st.get("claims-sm", { type: "json" })) || { at: 0, claims: [] };
   const details = (await st.get("claims-detail", { type: "json" })) || {};
+  try { const { blobs } = await st.list({ prefix: "claims-detail/" }); const cut = Date.now() - 90 * 864e5;
+    for (const b of blobs) { const v = await st.get(b.key, { type: "json" }); if (!v) continue; if ((v.t || 0) < cut) { try { await st.delete(b.key); } catch (e) {} continue; } details[b.key.slice(14)] = v; } } catch (e) {}
   // Peter's app: claim events pushed to CHIEF's fleet webhook, and its fleet_api "claims" if it has one
   let fleet = [];
   try { fleet = (await fleetEvents()).filter((e) => /claim/i.test(e.event || "") || /claim/i.test((e.data && e.data.type) || "")).map((e) => ({ id: (e.data && e.data.id) || e.id, at: e.sentAt || e.receivedAt, ...(e.data || {}) })); } catch (e) {}
