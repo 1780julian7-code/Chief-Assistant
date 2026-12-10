@@ -16,7 +16,7 @@ binding = "ASSETS"
 [[d1_databases]]
 binding = "DB"
 database_name = "chief"
-database_id = "REPLACE_WITH_D1_ID"
+database_id = "61ec8464-d73a-4cc6-85c0-712921fa1450"
 
 # the same every-5-minutes alerts Netlify ran
 [triggers]
