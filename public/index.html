@@ -2557,7 +2557,7 @@ const fx = (()=>{
   panel.querySelector(".eq-launch").insertAdjacentElement("afterend", live);
   const foot=panel.querySelector(".eq-foot");
   function render(){
-    if(err){ live.innerHTML=`<div class="empty" style="color:#ffb547">${E(err)}</div>`; if(foot) foot.textContent=""; return; }
+    if(err && !eq){ live.innerHTML=`<div class="empty" style="color:#ffb547">${E(err)}</div>`; if(foot) foot.textContent=""; return; }
     if(!eq){ live.innerHTML=`<div class="empty">Loading equipment status…</div>`; return; }
     const late=new Set((eq.overdue||[]).map(o=>o.id));
     const PH={}; (eq.items||[]).forEach(i=>{ if(i.photo) PH[String(i.name||"").toLowerCase().trim()]=i.photo; });
@@ -2583,7 +2583,7 @@ const fx = (()=>{
             <div class="eq-cb"><b>${E(i.name)}</b><span class="eq-st ${st[0]}">${E(st[1])}</span>${i.out&&i.truck?`<small>${E(i.truck)}</small>`:i.home?`<small>Home: ${E(i.home)}</small>`:""}</div></div>`; }).join("")}</div>`; })():""}
       ${(eq.needsRepair||[]).length?`<div class="eq-sec">NEEDS REPAIR</div><div class="list">${eq.needsRepair.map(r=>`<div class="item"><div class="when">🛠</div><div class="body"><div class="title">${E(r.name)}</div><div class="sub">${E(r.note||"")}</div></div></div>`).join("")}</div>`:""}`;
     const sel=document.getElementById("eqTruck"); if(sel) sel.onchange=()=>{ truckFilter=sel.value; render(); };
-    if(foot) foot.textContent = "Live from the equipment app · updated "+new Date(eq.updated||Date.now()).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}) + (eq.checkedOut?"":" · update the app's script to see everything checked out");
+    if(foot) foot.textContent = (eq.stale||err ? "Equipment app is slow right now · showing info from " : "Live from the equipment app · updated ")+new Date(eq.updated||Date.now()).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}) + (eq.stale||err ? " · retrying every minute" : "") + (eq.checkedOut?"":" · update the app's script to see everything checked out");
   }
   async function load(fresh){
     if(typeof PASS!=="undefined" && !PASS){ setTimeout(()=>load(fresh), 3000); return; } // wait until signed in

@@ -469,13 +469,38 @@ export function briefingText(state, now = new Date()) {
 /* ---------- Firehouse equipment app (Google Apps Script status feed) ---------- */
 // EQUIPMENT_STATUS_URL = the equipment app's web app address (…/exec). CHIEF adds ?api=status itself.
 let equipCache = { at: 0, data: null };
-export async function fetchEquipment({ maxAgeMs = 60000 } = {}) {
+// Google sometimes stalls on the equipment app (about 1 request in 13 hangs for 30+ seconds), which made
+// Netlify give up with a 504. So: give Google 6.5 seconds, try once more (3 seconds), and if it's still stuck, hand back the
+// last good answer (marked stale) instead of an error. The last good answer is also kept in Blobs, so a fresh
+// function instance can still show equipment while Google is slow.
+async function equipFetchOnce(url, ms) {
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), ms);
+  try { return await fetch(url, { redirect: "follow", headers: { accept: "application/json" }, signal: ac.signal }); }
+  finally { clearTimeout(timer); }
+}
+async function equipStale(why) {
+  let last = equipCache.data ? { at: equipCache.at, data: equipCache.data } : null;
+  if (!last) { try { last = await getJSON("equip-last", null); } catch (e) {} }
+  if (last && last.data) return { ...last.data, stale: true, staleSince: new Date(last.at).toISOString(), staleWhy: why };
+  return null;
+}
+export async function fetchEquipment({ maxAgeMs = 60000, allowStale = true } = {}) {
   const base = (process.env.EQUIPMENT_STATUS_URL || "").trim();
   if (!base) { const e = new Error("Add EQUIPMENT_STATUS_URL in Netlify (your equipment app's …/exec address)."); e.code = "not_configured"; throw e; }
   if (equipCache.data && Date.now() - equipCache.at < maxAgeMs) return equipCache.data;
   const u = new URL(base); u.searchParams.set("api", "status");
-  const r = await fetch(u.toString(), { redirect: "follow", headers: { accept: "application/json" } });
-  const text = await r.text();
+  let r, text, lastErr;
+  for (const ms of [6500, 3000]) {
+    try { r = await equipFetchOnce(u.toString(), ms); text = await r.text(); if (r.status < 500) break; lastErr = new Error("Equipment app error " + r.status); }
+    catch (e) { lastErr = e; r = null; }
+  }
+  if (!r || r.status >= 500) {
+    const why = lastErr && lastErr.name === "AbortError" ? "Google was slow to answer" : String((lastErr && lastErr.message) || "no answer");
+    const old = allowStale ? await equipStale(why) : null;
+    if (old) return old;
+    const err = new Error("The equipment app is slow to answer right now (Google). It will try again in a minute."); err.code = "timeout"; throw err;
+  }
   let data; try { data = JSON.parse(text); } catch (e) {
     const err = new Error(/<html/i.test(text) ? "The equipment app answered with a web page instead of data. In Apps Script, deploy it with “Who has access: Anyone”, and use the …/exec address." : "The equipment app's answer wasn't readable.");
     err.code = "bad_response"; throw err;
@@ -484,6 +509,7 @@ export async function fetchEquipment({ maxAgeMs = 60000 } = {}) {
   data.checkedOut = Array.isArray(data.checkedOut) ? data.checkedOut : null; // null = older app version without the full list
   data.appUrl = u.origin + u.pathname; // the app itself, for CHIEF's "Open app" buttons
   equipCache = { at: Date.now(), data };
+  try { await setJSON("equip-last", equipCache); } catch (e) {}
   return data;
 }
 /* Equipment check in/out alerts: a snapshot of who has what, compared run to run (every 5 minutes). */

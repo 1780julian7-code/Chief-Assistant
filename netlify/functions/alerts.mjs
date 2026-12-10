@@ -62,7 +62,7 @@ export async function runAlerts(now = new Date()) {
     const nowHM = dateToLocal(now).slice(11, 16);
     if (!log[key] && nowHM >= at && nowHM < "23:00") {
       try {
-        const eq = await fetchEquipment({ maxAgeMs: 0 });
+        const eq = await fetchEquipment({ maxAgeMs: 0, allowStale: false });
         const late = eq.overdue || [], rep = eq.needsRepair || [];
         if (late.length || rep.length) {
           const lines = late.slice(0, 6).map(o => `${o.name}: ${o.with}, ${o.days} days`).concat(rep.slice(0, 4).map(r => `Repair: ${r.name}${r.note ? " (" + r.note + ")" : ""}`));
@@ -75,7 +75,7 @@ export async function runAlerts(now = new Date()) {
   // Every check out, check in and damage report in the equipment app (Settings → Phone alerts → Equipment to turn off)
   if (process.env.EQUIPMENT_STATUS_URL && state.settings.equipAlerts !== false) {
     try {
-      const cur = equipSnap(await fetchEquipment({ maxAgeMs: 0 }));
+      const cur = equipSnap(await fetchEquipment({ maxAgeMs: 0, allowStale: false }));
       const prev = await getJSON("equip-snap", null);
       if (prev) { const ch = equipChanges(prev, cur); if (ch) jobs.unshift({ key: `equipmove:${nowMs}`, title: ch.title, message: ch.message }); }
       await setJSON("equip-snap", cur);
