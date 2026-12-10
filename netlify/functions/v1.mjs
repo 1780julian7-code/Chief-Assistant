@@ -3,7 +3,7 @@ import {
   json, CORS, COLS, isApiClient, loadState, updateState, buildItem, briefingText,
   jobFromPayload, classifyJob, ownerFor, confirmationEmail, localToDate, dateToLocal, uid, getJSON, setJSON,
   fetchEquipment, equipmentLine, isFleetReader, fleetFeed, fetchIpads, ipadUpdateStatus, jobChangeFeed,
-  storageMap, custConfData, confForJob, storageForJob, checkinsOf, podWhere, alertLog, forFleet,
+  storageMap, custConfData, confForJob, storageForJob, checkinsOf, podWhere, alertLog, forFleet, claimsData, claimJobs,
 } from "../lib/core.mjs";
 
 export default async (req) => {
@@ -32,8 +32,16 @@ export default async (req) => {
     // GET /api/v1/fleet/alerts?since=ISO-time → the same alerts CHIEF sends to Julian's phone, newest first
     if (b === "alerts") {
       const since = Date.parse(url.searchParams.get("since") || "") || 0;
-      const alerts = (await alertLog()).filter((a) => a.at > since && forFleet(a.title) && a.kind !== "job" && !/^(job status|crew change|new job|job off the schedule|job moved|job update|\d+ job updates)$/i.test(a.title)).reverse().slice(0, 200).map((a) => ({ id: a.id, at: new Date(a.at).toISOString(), title: a.title, message: a.message, link: a.click || "" }));
+      const alerts = (await alertLog()).filter((a) => a.at > since && forFleet(a.title) && a.kind !== "job" && a.kind !== "claim" && !/^(job status|crew change|new job|job off the schedule|job moved|job update|\d+ job updates)$/i.test(a.title)).reverse().slice(0, 200).map((a) => ({ id: a.id, at: new Date(a.at).toISOString(), title: a.title, message: a.message, link: a.click || "" }));
       return json({ ok: true, source: "CHIEF", asOf, count: alerts.length, alerts });
+    }
+    // GET /api/v1/fleet/claims?all=1 → SmartMoving claims (open ones unless all=1), each with its items and the job / crew it came from
+    if (b === "claims") {
+      const d = await claimsData(); let st = { jobs: [] }; try { ({ state: st } = await loadState()); } catch (e) {}
+      const list = (d.sm.claims || []).filter((c) => url.searchParams.get("all") || !/closed/i.test(c.lifecycle));
+      const jobs = claimJobs(st, list.map((c) => c.ref));
+      return json({ ok: true, source: "CHIEF", asOf, readAt: d.sm.at ? new Date(d.sm.at).toISOString() : null, count: list.length,
+        claims: list.map((c) => ({ ...c, items: (d.details[c.id] || {}).items || [], lastActivity: (d.details[c.id] || {}).lastActivity || "", jobs: jobs[String(c.ref).split("-")[0]] || [] })) });
     }
     // GET /api/v1/fleet/equipment → what's checked out now, recent check in/out and damage reports
     if (b === "equipment") {
@@ -85,7 +93,7 @@ export default async (req) => {
       const jobs = [...byId.values()].map((j) => ({ ...j, trucks: Math.max(j.trucks || 1, j.truckList.length), multiTruck: Math.max(j.trucks || 1, j.truckList.length) > 1, allMembers: [...new Set(j.truckList.flatMap((t) => t.members || []))] }));
       return json({ ...head, jobCount: jobs.length, jobs });
     }
-    if (b && b !== "status") return json({ error: "use /api/v1/fleet, /api/v1/fleet/crews, /api/v1/fleet/jobs, /api/v1/fleet/changes, /api/v1/fleet/confirmations, /api/v1/fleet/storage, /api/v1/fleet/checkins, /api/v1/fleet/equipment, /api/v1/fleet/alerts or /api/v1/fleet/ipads" }, 404);
+    if (b && b !== "status") return json({ error: "use /api/v1/fleet, /api/v1/fleet/crews, /api/v1/fleet/jobs, /api/v1/fleet/changes, /api/v1/fleet/confirmations, /api/v1/fleet/storage, /api/v1/fleet/checkins, /api/v1/fleet/equipment, /api/v1/fleet/claims, /api/v1/fleet/alerts or /api/v1/fleet/ipads" }, 404);
     return json(feed);
   }
 

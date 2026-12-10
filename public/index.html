@@ -4203,6 +4203,7 @@ body.pro .mnav button.on,body.pro .mnav button.on span{color:#ff6b70!important}
     {id:"custconf", title:"Customer Confirmations", sub:"SmartMoving's customer confirmations for today and the next 3 days: who's confirmed, who still needs a text or a call, and what you've done so far. Checked every 5 minutes."},
     {id:"jobtrack", title:"Job Tracker", sub:"Every SmartMoving move for the day: the truck & crew board, times, and where each job stands."},
     {id:"alerts", title:"Alerts", sub:"Every alert CHIEF has sent to your phone, newest first: job status, crews, customer confirmations, equipment and reminders. New ones chime and pop up here too."},
+    {id:"claims", title:"Claims", sub:"Open claims from SmartMoving (Customer Service › Claims) with their items and the job and crew each one came from, plus claims from Peter's Fleet App."},
     {id:"vaults", title:"Vaults", sub:"Every customer's storage in WHS, WHS B and the FHM PODs: where each vault and POD sits. Search, filter, or download it as Excel."},
     {id:"devices", title:"iPads", sub:"Your Field iPads from SimpleMDM: iPadOS updates, where they are, battery and phone numbers. Kept current on its own."},
     {id:"equipment", title:"Equipment", sub:"Live from the equipment app: what's checked out, who has it, which trailer, and every check in and check out.", panel:"p-equip"},
@@ -4235,7 +4236,7 @@ body.pro .mnav button.on,body.pro .mnav button.on span{color:#ff6b70!important}
   PAGES.forEach(p=>{ if(p.panel){ const w=document.createElement("div"); w.className="pg-wide"; w.appendChild($(p.panel)); sec[p.id].appendChild(w); } });
   // sidebar: one entry per page
   const nav=document.querySelector("#proSide .ps-nav");
-  const ICON={jobs:"✅",crewjobs:"🚚",jobtrack:"📡",custconf:"✅",alerts:"🔔",vaults:"🔐",inspect:"🛡",devices:"📱",motivation:"🔥",tips:"💡",documents:"📄",overview:"◧",schedule:"▦",calls:"☎",duties:"☑",team:"👷",inbox:"✉",equipment:"⌁",notes:"✍",music:"♫"};
+  const ICON={jobs:"✅",crewjobs:"🚚",jobtrack:"📡",custconf:"✅",alerts:"🔔",claims:"🧾",vaults:"🔐",inspect:"🛡",devices:"📱",motivation:"🔥",tips:"💡",documents:"📄",overview:"◧",schedule:"▦",calls:"☎",duties:"☑",team:"👷",inbox:"✉",equipment:"⌁",notes:"✍",music:"♫"};
   const TILE={schedule:"p-events",calls:"p-reminders",duties:"p-duties",team:"p-crew",inbox:"p-inbox",equipment:"p-equip",notes:"p-notes",music:"p-music"};
   const GRP={crewjobs:"Dispatch",schedule:"Day planner",team:"People & mail",tips:"Crew corner"};
   if(nav) nav.innerHTML=PAGES.map(p=>`${GRP[p.id]?`<div class="ps-grp">${GRP[p.id]}</div>`:""}<button class="ps-item" data-pg="${p.id}"><span class="ic">${ICON[p.id]||"•"}</span>${E(p.id==="duties"?"Daily duties":p.id==="calls"?"Calls":p.title)}${TILE[p.id]?`<span class="ct" data-ct="${TILE[p.id]}"></span>`:""}</button>`).join("");
@@ -6992,7 +6993,9 @@ ${text.slice(0,40000)}`;
   { let lastAsk=0; const ask=()=>{ if(Date.now()-lastAsk<60000) return; lastAsk=Date.now(); try{ window.postMessage({source:"firehouse-app",type:"read-now"},"*"); }catch(e){} };
     document.addEventListener("visibilitychange",()=>{ if(!document.hidden) ask(); }); window.addEventListener("focus",ask); setTimeout(ask,4000); }
   window.addEventListener("message",e=>{ const d=e.data; if(d && d.source==="firehouse-ext" && d.type==="ext-hello" && (e.origin==="https://claude.ai"||e.origin===location.origin)){ { const vn=v=>String(v||"0").split(".").map(x=>+x||0).reduce((a,b)=>a*1000+b,0); if(!extSeen || vn(d.version)>=vn(extSeen.v)) extSeen={v:d.version,t:Date.now()}; else extSeen.t=Date.now(); } liveLine(); return; }
-    if(d && d.source==="firehouse-ext" && (d.type==="sm-addr"||d.type==="sm-crew"||d.type==="sm-sms"||d.type==="sm-office"||d.type==="sm-cust"||d.type==="sm-notes") && (e.origin==="https://claude.ai"||e.origin===location.origin)){
+    if(d && d.source==="firehouse-ext" && (d.type==="sm-addr"||d.type==="sm-crew"||d.type==="sm-sms"||d.type==="sm-office"||d.type==="sm-cust"||d.type==="sm-notes"||d.type==="sm-claims"||d.type==="sm-claim") && (e.origin==="https://claude.ai"||e.origin===location.origin)){
+      if(d.type==="sm-claims"){ if(typeof window.takeSmClaims==="function") window.takeSmClaims(d.claims||[]); return; }
+      if(d.type==="sm-claim"){ if(typeof window.takeSmClaim==="function") window.takeSmClaim(d.claim||null); return; }
       if(d.type==="sm-notes"){ if(typeof window.takeCustNotes==="function") window.takeCustNotes(d.notes||{}); return; }
       if(d.type==="sm-cust"){ if(typeof window.takeCustConf==="function") window.takeCustConf(String(d.date||""),Array.isArray(d.rows)?d.rows:[]); return; }
       if(d.type==="sm-office"){ const r=syncOffice(String(d.text||"")); if(r.added||r.removed) toast("📅 Office calendar: "+[r.added?r.added+" new":"",r.removed?r.removed+" removed":""].filter(Boolean).join(", ")); return; } if(d.type==="sm-addr") takeAddr(d.jobs); else if(d.type==="sm-sms") takeSms(d.jobs); else { if(d.date && d.rows) takeCrewDay(d.date,d.rows); takeCrewNames(d.names); } return; }
@@ -7009,11 +7012,11 @@ ${text.slice(0,40000)}`;
     let txt, cls="";
     if(!L.on){ txt="Live sync off"; }
     else if(ago!=null && ago<=120){ txt=`Live · checked ${when(L.checked)} · updates every 30 seconds`+(L.last&&L.date===k?` · ${L.n} jobs`:"")+(extSeen?"":" · from your computer")
-      +(L.monAt && Date.now()-L.monAt<180000?" · job status on":" · ⚠ job status not coming in: update the Firehouse extension to 1.25")+(extSeen?` · extension ${extSeen.v}`:"")+(()=>{ const ck=Math.max(0,...jobs().filter(j=>j.date===k&&j.smNum).map(j=>j.crewPageAt||0)); if(!jobs().some(j=>j.date===k&&j.smNum)) return "";
+      +(L.monAt && Date.now()-L.monAt<180000?" · job status on":" · ⚠ job status not coming in: update the Firehouse extension to 1.26")+(extSeen?` · extension ${extSeen.v}`:"")+(()=>{ const ck=Math.max(0,...jobs().filter(j=>j.date===k&&j.smNum).map(j=>j.crewPageAt||0)); if(!jobs().some(j=>j.date===k&&j.smNum)) return "";
         return !ck?" · ⏳ checking crews with SmartMoving…":Date.now()-ck<3*60000?` · ✓ crews match SmartMoving (${when(ck)})`:` · ⚠ crews last checked ${when(ck)}`; })(); cls=(L.monAt && Date.now()-L.monAt<180000)?"ok":"wait"; }
     else if(extSeen){ txt=`Extension ${extSeen.v} connected · now open SmartMoving Dispatch → Schedule in another Chrome tab`+(ago!=null?` (last board ${when(L.checked)})`:""); cls="wait"; }
     else if(Date.now()-BOOT<6000){ txt="Looking for the Firehouse extension…"; cls="wait"; }
-    else { txt=ago!=null?`No word from SmartMoving since ${when(L.checked)} · on your computer, keep CHIEF and SmartMoving open in Chrome`:"Not connected · the Firehouse extension isn't in this browser. Install extension 1.25 in Chrome on your computer, then open CHIEF there (iPad can't run extensions, but it shows the same live updates once the computer is connected)."; cls="off"; }
+    else { txt=ago!=null?`No word from SmartMoving since ${when(L.checked)} · on your computer, keep CHIEF and SmartMoving open in Chrome`:"Not connected · the Firehouse extension isn't in this browser. Install extension 1.26 in Chrome on your computer, then open CHIEF there (iPad can't run extensions, but it shows the same live updates once the computer is connected)."; cls="off"; }
     el.textContent=txt; const bar=el.parentElement; if(bar){ bar.classList.toggle("stale",cls==="wait"); bar.classList.toggle("off",cls==="off"); bar.classList.toggle("ok",cls==="ok"||bar.classList.contains("ok")&&cls!=="off"); } }
   setTimeout(liveLine,6500);
   // pasting the board into the normal import box also uses this reader
@@ -8356,6 +8359,74 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
   sec.addEventListener("input",e=>{ if(e.target.id!=="alQ") return; q=e.target.value; const pos=e.target.selectionStart; paint(); const i=document.getElementById("alQ"); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(x){} } });
   let wasOn=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!wasOn){ paint(); load(); markSeen(); } wasOn=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
   setTimeout(()=>{ mountBell(); badge(); },1500); setTimeout(load,2000); setInterval(load,30000); if(sec.classList.contains("on")) paint();
+})();
+</script>
+<style id="claimsCss">
+#pg-claims .clm-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px}
+#pg-claims .clm-tile{border-radius:12px;background:linear-gradient(180deg,#1f1f22,#18181a);border:1px solid rgba(255,255,255,.08);border-top:2px solid #E10600;padding:12px 14px}
+#pg-claims .clm-tile b{display:block;font:800 26px Inter,system-ui,sans-serif;color:#F5B301}
+#pg-claims .clm-tile span{font-size:12px;color:#a8a29e}
+#pg-claims .clm-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+#pg-claims .clm-bar input{flex:1;min-width:200px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.14);border-radius:10px;color:#f5f1ef;font:500 15px Inter,system-ui,sans-serif;padding:9px 12px}
+#pg-claims .clm-chip{border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:6px 11px;font:700 12px Inter,system-ui,sans-serif;color:#d6d0cc;background:rgba(255,255,255,.03);cursor:pointer}
+#pg-claims .clm-chip.on{background:#E10600;border-color:#E10600;color:#fff}
+#pg-claims .clm-meta{font-size:12px;color:#8c8580;margin:0 0 10px}
+#pg-claims .clm-card{border-radius:12px;background:linear-gradient(180deg,#1f1f22,#18181a);border:1px solid rgba(255,255,255,.08);border-left:4px solid #f97316;padding:12px 14px;margin-bottom:8px}
+#pg-claims .clm-card.old{border-left-color:#ef4444}
+#pg-claims .clm-card.closed{border-left-color:#6b7280;opacity:.75}
+#pg-claims .clm-top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start}
+#pg-claims .clm-top b{font:800 16px Inter,system-ui,sans-serif;color:#fff}
+#pg-claims .clm-top a{color:#93c5fd;text-decoration:none;font-weight:700}
+#pg-claims .clm-sub{font-size:12.5px;color:#bdb6b1;margin-top:2px}
+#pg-claims .clm-pill{border-radius:6px;padding:3px 8px;font:800 11.5px Inter,system-ui,sans-serif;background:rgba(249,115,22,.18);color:#fdba74;white-space:nowrap}
+#pg-claims .clm-days{font:800 12px Inter,system-ui,sans-serif;color:#fbbf24}
+#pg-claims .clm-days.old{color:#f87171}
+#pg-claims .clm-sec{margin-top:8px;font-size:13px;color:#d6d0cc;line-height:1.5}
+#pg-claims .clm-sec i{font-style:normal;font-weight:800;color:#ff6a5f;margin-right:6px}
+#pg-claims .clm-crew{background:rgba(59,130,246,.1);border-radius:9px;padding:6px 9px;margin-top:6px;font-size:12.5px;color:#bfdbfe}
+#pg-claims .clm-empty{color:#8c8580;padding:18px 4px}
+#pg-claims h3.clm-h{font:800 12px Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#ff3b2f;margin:18px 0 8px}
+</style>
+<script id="claimsPage">
+/* ===== CLAIMS: SmartMoving's claims (extension 1.26 reads Customer Service → Claims every 15 min), each claim's items,
+   the job and crew it came from, and claims from Peter's Fleet App ===== */
+(()=>{ const sec=document.getElementById("pg-claims"); if(!sec) return; const live=typeof api==="function" && typeof PASS!=="undefined";
+  const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  let D={sm:{at:0,claims:[]},details:{},jobs:{},fleet:[]}, err="", show="open", q="";
+  const sent={list:"",det:{}};
+  const dl=d=>{ try{ return new Date(d+"T12:00:00").toLocaleDateString([],{weekday:"short",month:"short",day:"numeric"}); }catch(e){ return d; } };
+  const crewOf=j=>{ const t=[[j.truck,j.lead],[j.truck2,j.lead2],...(j.more||[]).map(m=>[m.truck,m.lead])].filter(([a,b])=>a||b).map(([a,b])=>[a,b].filter(Boolean).join(" ")).join(" & ");
+    return `${j.date?dl(j.date)+" · ":""}${E(j.type||"")}${t?" · 🚚 "+E(t):""}${(j.movers||[]).length?" · 👥 "+E(j.movers.join(", ")):""}`; };
+  window.takeSmClaims=list=>{ if(!Array.isArray(list)) return; const k=JSON.stringify(list.map(c=>[c.num,c.status,c.lifecycle,c.daysOpen]));
+    D.sm={at:Date.now(),claims:list}; if(live&&PASS&&sent.list!==k){ sent.list=k; api("/api/claims",{method:"PUT",body:{claims:list}}).catch(()=>{ sent.list=""; }); } if(sec.classList.contains("on")) paint(); };
+  window.takeSmClaim=c=>{ if(!c||!c.id) return; const k=JSON.stringify([c.status,c.lastActivity,c.items]); D.details[c.id]={...c,t:Date.now()};
+    if(live&&PASS&&sent.det[c.id]!==k){ sent.det[c.id]=k; api("/api/claims",{method:"POST",body:{detail:c}}).catch(()=>{ sent.det[c.id]=""; }); } if(sec.classList.contains("on")) paint(); };
+  async function load(){ if(!live){ err="Open CHIEF on the website to see claims."; return; } if(!PASS){ setTimeout(load,3000); return; }
+    try{ const r=await api("/api/claims"); if((r.sm&&r.sm.at||0)>=(D.sm.at||0)) D.sm=r.sm||D.sm; D.details=Object.assign({},r.details||{},D.details); D.jobs=r.jobs||{}; D.fleet=r.fleet||[]; err=""; }catch(e){ err=String((e&&e.message)||e); }
+    if(sec.classList.contains("on")){ const a=document.activeElement; if(!(a&&a.id==="clmQ")) paint(); } }
+  function paint(){ let box=sec.querySelector(".clm-body"); if(!box){ sec.insertAdjacentHTML("beforeend",`<div class="clm-body"></div>`); box=sec.querySelector(".clm-body"); }
+    const all=D.sm.claims||[], open=all.filter(c=>!/closed/i.test(c.lifecycle)), ql=q.toLowerCase().trim();
+    const list=(show==="open"?open:all).filter(c=>!ql||JSON.stringify([c,D.details[c.id]||{},D.jobs[String(c.ref).split("-")[0]]||[]]).toLowerCase().includes(ql)).sort((a,b)=>(+b.daysOpen||0)-(+a.daysOpen||0));
+    const old=open.filter(c=>+c.daysOpen>=30).length, noAck=open.filter(c=>!c.ack).length;
+    const tile=(v,t)=>`<div class="clm-tile"><b>${v}</b><span>${t}</span></div>`;
+    const card=c=>{ const d=D.details[c.id]||{}, jobs=D.jobs[String(c.ref).split("-")[0]]||[], days=+c.daysOpen||0, closed=/closed/i.test(c.lifecycle);
+      const items=(d.items||[]).map(i=>`<div>• ${E(i.item||i.commodity)}${i.damage?" — "+E(i.damage):""}${i.amount&&i.amount!=="$0.00"?" · "+E(i.amount):""}${i.crew?` · <b>crew: ${E(i.crew)}</b>`:""}${i.settlement&&i.settlement!=="TBD"?" · "+E(i.settlement):""}</div>`).join("");
+      const crew=jobs.length?jobs.map(j=>`<div class="clm-crew">#${E(j.smNum)} · ${crewOf(j)}</div>`).join(""):`<div class="clm-crew" style="color:#a8a29e;background:rgba(255,255,255,.04)">The job (#${E(c.ref)}) isn't in CHIEF's job history, so the crew isn't known here. Open the job in SmartMoving to see who worked it.</div>`;
+      return `<div class="clm-card ${closed?"closed":days>=30?"old":""}"><div class="clm-top"><div><b>${E(c.claimant)}</b> ${c.id?`<a href="https://app.smartmoving.com/customer-service/claims/${E(c.id)}" target="_blank" rel="noopener">${E(c.num)}</a>`:E(c.num)}
+        <div class="clm-sub">Job ${c.opp?`<a href="https://app.smartmoving.com/opportunities/${E(c.opp)}/estimate" target="_blank" rel="noopener" style="color:#93c5fd">#${E(c.ref)}</a>`:"#"+E(c.ref)} · ${E(c.type)} · received ${E(c.received)}${c.assigned?" · "+E(c.assigned):""}${c.ack?"":" · <b style='color:#fbbf24'>not acknowledged</b>"}${c.due&&c.due!=="--"?" · due "+E(c.due):""}${d.lastActivity?" · last activity "+E(d.lastActivity):""}</div></div>
+        <div style="text-align:right"><span class="clm-pill">${E(c.status||c.lifecycle)}</span><div class="clm-days ${days>=30?"old":""}" style="margin-top:4px">${days} day${days===1?"":"s"} open</div></div></div>
+        ${items?`<div class="clm-sec"><i>Items</i>${items}</div>`:d.t?`<div class="clm-sec" style="color:#8c8580">No items listed on the claim yet.</div>`:""}
+        <div class="clm-sec"><i>Job &amp; crew</i>${crew}</div></div>`; };
+    const fl=(D.fleet||[]).map(f=>`<div class="clm-card"><div class="clm-top"><div><b>${E(f.customer||f.claimant||f.title||"Claim")}</b> ${f.jobNum||f.job?`· #${E(f.jobNum||f.job)}`:""}<div class="clm-sub">${E([f.unit,f.by||f.reportedBy,f.crew&&[].concat(f.crew).join(", "),f.status].filter(Boolean).join(" · "))}${f.at?" · "+E(new Date(f.at).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})):""}</div></div></div>${f.description||f.note?`<div class="clm-sec">${E(f.description||f.note)}</div>`:""}</div>`).join("");
+    box.innerHTML=`<div class="clm-tiles">${tile(open.length,"open claims")}${tile(old,"open 30+ days")}${tile(noAck,"not acknowledged")}${tile((D.fleet||[]).length,"from Peter's Fleet App")}</div>
+      <div class="clm-bar"><input type="search" id="clmQ" placeholder="Search a customer, job #, item or crew" value="${E(q)}" autocomplete="off"><button type="button" class="clm-chip ${show==="open"?"on":""}" data-clm="open">Open (${open.length})</button><button type="button" class="clm-chip ${show==="all"?"on":""}" data-clm="all">All (${all.length})</button></div>
+      <div class="clm-meta">${D.sm.at?"From SmartMoving (Customer Service › Claims) at "+E(new Date(D.sm.at).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"}))+" · checked every 15 minutes":err?E(err):"Waiting for the Firehouse extension (1.26) to read SmartMoving's claims"} · oldest first</div>
+      ${list.map(card).join("")||`<div class="clm-empty">${all.length?"No claims match.":"No claims yet."}</div>`}
+      <h3 class="clm-h">From Peter's Fleet App</h3>${fl||`<div class="clm-empty">None yet. Peter's app needs to send its claims to CHIEF; when it does they show here and on the 🔔 bell.</div>`}`; }
+  sec.addEventListener("click",e=>{ const c=e.target.closest("[data-clm]"); if(c){ show=c.dataset.clm; paint(); } });
+  sec.addEventListener("input",e=>{ if(e.target.id!=="clmQ") return; q=e.target.value; const pos=e.target.selectionStart; paint(); const i=document.getElementById("clmQ"); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(x){} } });
+  let wasOn=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!wasOn){ paint(); load(); } wasOn=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
+  setTimeout(load,3500); setInterval(load,5*60000); if(sec.classList.contains("on")) paint();
 })();
 </script>
 </body>

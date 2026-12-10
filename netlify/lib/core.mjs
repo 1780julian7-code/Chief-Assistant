@@ -420,7 +420,7 @@ export async function notify({ title, message, callName, callPhone, click, click
   const at = Date.now(); let entry = null;
   try { entry = await logAlert({ title, message, click: click || "", at, kind: kind || "", ok: sent.some((x) => /:2\d\d$/.test(x)) }); } catch (e) {}
   // job changes already reach the Fleet App as jobs.changed, so their phone alert isn't pushed again as an alert
-  if (forFleet(title) && kind !== "job") { try { await fleetPush("alert", { alert: { id: entry ? entry.id : at.toString(36), at: new Date(at).toISOString(), title, message, link: click || "" } }); } catch (e) {} }
+  if (forFleet(title) && kind !== "job" && kind !== "claim") { try { await fleetPush("alert", { alert: { id: entry ? entry.id : at.toString(36), at: new Date(at).toISOString(), title, message, link: click || "" } }); } catch (e) {} }
   const { TWILIO_ACCOUNT_SID: sid, TWILIO_AUTH_TOKEN: tok, TWILIO_FROM: from, ALERT_PHONE: to } = process.env;
   if (sid && tok && from && to) {
     for (const num of to.split(",").map((s) => s.trim()).filter(Boolean)) {
@@ -781,4 +781,24 @@ export async function fleetPush(type, data) {
   const secret = process.env.FLEET_PUSH_SECRET || process.env.FLEET_WEBHOOK_SECRET; if (secret) headers["x-chief-signature"] = crypto.createHmac("sha256", secret).update(body).digest("hex");
   if (process.env.FLEET_ANON) { headers.apikey = process.env.FLEET_ANON; headers.authorization = "Bearer " + process.env.FLEET_ANON; }
   try { const r = await fetch(push, { method: "POST", headers, body }); return { status: r.status, body: (await r.text().catch(() => "")).slice(0, 300) }; } catch (e) { return { status: 0, body: String(e.message || e) }; }
+}
+
+/* ---------- Claims (SmartMoving + Peter's Fleet App) ---------- */
+export async function claimsData() {
+  const st = strongStore();
+  const sm = (await st.get("claims-sm", { type: "json" })) || { at: 0, claims: [] };
+  const details = (await st.get("claims-detail", { type: "json" })) || {};
+  // Peter's app: claim events pushed to CHIEF's fleet webhook, and its fleet_api "claims" if it has one
+  let fleet = [];
+  try { fleet = (await fleetEvents()).filter((e) => /claim/i.test(e.event || "") || /claim/i.test((e.data && e.data.type) || "")).map((e) => ({ id: (e.data && e.data.id) || e.id, at: e.sentAt || e.receivedAt, ...(e.data || {}) })); } catch (e) {}
+  try { const r = await fetchFleet("claims", {}, { maxAgeMs: 300000 }); const list = Array.isArray(r) ? r : (r && (r.claims || r.data)) || []; if (Array.isArray(list) && list.length) { const seen = new Set(fleet.map((x) => String(x.id))); list.forEach((c) => { if (!seen.has(String(c.id))) fleet.push(c); }); } } catch (e) {}
+  return { sm, details, fleet };
+}
+// The CHIEF jobs a claim's job # (SmartMoving reference) points to: day, trucks, leads and movers
+export function claimJobs(state, refs) {
+  const out = {}, want = new Set((refs || []).map((r) => String(r || "").split("-")[0]).filter(Boolean));
+  for (const j of state.jobs || []) { const b = String(j.smNum || "").split("-")[0]; if (!want.has(b)) continue;
+    (out[b] = out[b] || []).push({ smNum: j.smNum, date: j.date || "", type: j.type || "", truck: j.truck || "", lead: j.lead || "", truck2: j.truck2 || "", lead2: j.lead2 || "", more: (j.more || []).map((m) => ({ truck: m.truck || "", lead: m.lead || "" })), movers: j.movers || [], stage: j.stage || "" }); }
+  for (const k of Object.keys(out)) out[k].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  return out;
 }
