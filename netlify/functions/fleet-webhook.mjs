@@ -4,7 +4,7 @@
 import crypto from "node:crypto";
 import { json, saveFleetEvent, notify } from "../lib/core.mjs";
 
-const ALERT = { unsafe: "🔴 Out of service", issues: "⚠ Inspection problems", missed: "⚠ Missed inspections", equipment: "📦 Equipment overdue", request: "🧰 Crew request", claim: "🛑 Damage reported", test: "✅ Fleet app test" };
+const ALERT = { unsafe: "🔴 Out of service", issues: "⚠ Inspection problems", missed: "⚠ Missed inspections", equipment: "📦 Equipment overdue", request: "🧰 Crew request", claim: "🛑 Damage reported", "claim.created": "🛑 Damage reported", test: "✅ Fleet app test" };
 
 function same(a, b) {
   if (!a || !b) return false;
@@ -23,7 +23,10 @@ export default async (req) => {
   // phone alert for the ones that need someone now (every finished inspection is saved but not pushed)
   if (ALERT[ev.event]) {
     const d = ev.data || {};
-    try { await notify({ title: ALERT[ev.event] + (d.unit ? " · " + d.unit : ""), message: [d.title, d.body, d.message].filter(Boolean).join("\n") || ev.event }); } catch (e) {}
+    const isClaim = /claim/i.test(ev.event), site = process.env.URL || "";
+    const msg = isClaim ? [[d.customer, d.jobNum || d.job ? "#" + (d.jobNum || d.job) : ""].filter(Boolean).join(" · "), [d.reportedBy || d.by, d.crew && [].concat(d.crew).join(", ")].filter(Boolean).join(" · "), d.description || d.body || d.message, d.items && [].concat(d.items).map((i) => typeof i === "string" ? i : [i.item, i.damage].filter(Boolean).join(" — ")).join("; ")].filter(Boolean).join("\n")
+      : [d.title, d.body, d.message].filter(Boolean).join("\n");
+    try { await notify({ kind: isClaim ? "claim" : "", title: ALERT[ev.event] + (isClaim && d.customer ? ": " + d.customer : "") + (d.unit ? " · " + d.unit : ""), message: msg || ev.event, click: isClaim && site ? site + "/#claims" : "", clickLabel: isClaim ? "Open claims" : "" }); } catch (e) {}
   }
   return json({ ok: true });
 };

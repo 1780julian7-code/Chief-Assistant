@@ -14,7 +14,7 @@ export default async (req) => {
   if (req.method === "GET") {
     const d = await claimsData();
     let state = { jobs: [] }; try { ({ state } = await loadState()); } catch (e) {}
-    return json({ ...d, jobs: claimJobs(state, (d.sm.claims || []).map((c) => c.ref), await crewHistory().catch(() => ({}))) });
+    return json({ ...d, jobs: claimJobs(state, [...(d.sm.claims || []).map((c) => c.ref), ...(d.fleet || []).map((c) => c.jobNum || c.job || "")], await crewHistory().catch(() => ({}))) });
   }
   const b = await req.json().catch(() => ({}));
   const store = st();
