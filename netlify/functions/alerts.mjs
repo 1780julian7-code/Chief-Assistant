@@ -1,5 +1,6 @@
 // Runs every 5 minutes on Netlify. Pushes due reminders, daily duties, upcoming events and emails-to-send
 // to your phone (ntfy and/or Twilio SMS), even when the CHIEF page is closed.
+import { getStore } from "@netlify/blobs";
 import { loadState, getJSON, setJSON, notify, localToDate, dateToLocal, fmtTime, fetchEquipment, equipSnap, equipChanges } from "../lib/core.mjs";
 
 const isWholeCrew = (n) => /^(the\s+)?(crew|whole crew|all|everyone|team|all crew)$/i.test(String(n || "").trim());
@@ -78,6 +79,18 @@ export async function runAlerts(now = new Date()) {
       const cur = equipSnap(await fetchEquipment({ maxAgeMs: 0, allowStale: false }));
       const prev = await getJSON("equip-snap", null);
       if (prev) { const ch = equipChanges(prev, cur); if (ch) jobs.unshift({ key: `equipmove:${nowMs}`, title: ch.title, message: ch.message }); }
+      // a fuel card a crew checked back in goes to the red box on CHIEF's Fuel Cards page (until the office puts it away)
+      if (prev && prev.full && cur.full) {
+        const back = Object.entries(prev.held).filter(([k, h]) => /fuel card/i.test(h.item) && !(cur.held[k] && cur.held[k].n >= h.n))
+          .map(([, h]) => String(h.item).replace(/^fuel card\s+/i, "").split(" (")[0].trim().toUpperCase());
+        if (back.length) {
+          let fst; try { fst = getStore({ name: "chief", consistency: "strong" }); } catch (e) { fst = getStore("chief"); }
+          const fc = await fst.get("fuel-cards", { type: "json" });
+          if (fc && Array.isArray(fc.cards)) { let ch = false; const at = new Date().toISOString();
+            for (const c of fc.cards) if (back.includes(String(c.label).toUpperCase())) { c.place = "box"; c.placeAt = at; ch = true; }
+            if (ch) await fst.setJSON("fuel-cards", fc); }
+        }
+      }
       await setJSON("equip-snap", cur);
     } catch (e) { /* equipment app unreachable: try next run */ }
   }

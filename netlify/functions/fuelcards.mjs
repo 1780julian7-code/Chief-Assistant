@@ -49,7 +49,8 @@ export default async (req) => {
     const cards = (Array.isArray(b.cards) ? b.cards : []).slice(0, 100).map((c) => ({
       label: clean(c.label, 30), vehicle: clean(c.vehicle, 80), restrictions: clean(c.restrictions, 40),
       cardId: /^\d{4}-\d$/.test(String(c.cardId || "")) ? c.cardId : "", expires: clean(c.expires, 20), status: clean(c.status, 30),
-      withWho: clean(c.withWho, 60), notes: clean(c.notes, 200), check: clean(c.check, 120) })).filter((c) => c.label);
+      withWho: clean(c.withWho, 60), notes: clean(c.notes, 200), check: clean(c.check, 120),
+      place: c.place === "box" ? "box" : "office", placeAt: isNaN(Date.parse(c.placeAt || "")) ? "" : new Date(c.placeAt).toISOString() })).filter((c) => c.label);
     const doc = { cards, updated: new Date().toISOString() };
     await store.setJSON("fuel-cards", doc);
     return json({ ok: true, count: cards.length });
