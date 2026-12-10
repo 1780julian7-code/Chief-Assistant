@@ -2,10 +2,11 @@
 // out or in, reports damage, undoes a move, or an admin marks gear fixed. CHIEF then:
 //   • sends the phone alert right away (and logs it on CHIEF's Alerts page / Peter's Fleet App, like every alert)
 //   • keeps the last 300 equipment events for CHIEF
-//   (fuel card places stay with the 5-minute check in alerts.mjs, which also syncs them with the Fleet App)
+//   • fuel cards: out → in that truck, back in → red box on CHIEF's Fuel Cards page, sent to the Fleet App right away
+//     (the 5-minute check in alerts.mjs does the same as a backup; neither repeats a move CHIEF already has)
 // Auth: the same private key the equipment app's linkChief() handed CHIEF (kept in Blobs as "eq-write-key").
 // The 5-minute check in alerts.mjs stays as a backup: it only alerts if these live updates stop arriving.
-import { json, CORS, notify, loadState } from "../lib/core.mjs";
+import { json, CORS, notify, loadState, fuelCardsDoc, fuelCardMoves, fcNorm } from "../lib/core.mjs";
 import { getStore } from "@netlify/blobs";
 
 const st = () => { try { return getStore({ name: "chief", consistency: "strong" }); } catch (e) { return getStore("chief"); } };
@@ -38,6 +39,19 @@ export default async (req) => {
     const log = (await store.get("equip-events", { type: "json" })) || [];
     await store.setJSON("equip-events", events.slice().reverse().concat(log).slice(0, 300));
     await store.setJSON("equip-push-at", { at: now });
+  } catch (e) {}
+
+  // fuel cards: record where each one went and tell the Fleet App (skipped when CHIEF already has it there, e.g. its own moves)
+  try {
+    const fc = events.filter((e) => /fuel card/i.test(e.name) && (e.a === "out" || e.a === "in"));
+    if (fc.length) {
+      const doc = await fuelCardsDoc();
+      const lbl = (e) => String(e.name).replace(/^fuel card\s+/i, "").split(" (")[0].trim();
+      const where = (l) => { const c = (doc.cards || []).find((x) => fcNorm(x.label) === fcNorm(l)); return c ? c.place || "office" : ""; };
+      const moves = fc.filter((e) => (e.a === "in" ? ["truck", "job"] : ["office", "box", ""]).includes(where(lbl(e))))
+        .map((e) => ({ label: lbl(e), place: e.a === "in" ? "box" : "truck", truck: e.a === "out" ? e.truck : "", by: e.who, via: "equipment app", at: e.t, push: true }));
+      if (moves.length) await fuelCardMoves(moves);
+    }
   } catch (e) {}
 
   // phone alert (Settings → Phone alerts → Equipment turns these off)
