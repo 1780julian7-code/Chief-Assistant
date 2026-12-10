@@ -914,3 +914,32 @@ export async function fuelCardsFromFleet() {
   const shape = (v) => (v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x && typeof x === "object" ? "object" : typeof x === "string" ? (/\d{5,}/.test(x) ? "string(number)" : x.length > 40 ? "string" : x) : typeof x])) : typeof v === "string" ? (/\d{5,}/.test(v) ? "string(number)" : v) : typeof v);
   return { count: list.length, topKeys: Array.isArray(d) ? ["(list)"] : Object.keys(d), cardKeys: Object.keys(first), location: list.slice(0, 16).map((x) => [x.label, shape(x.location), shape(x.status), shape(x.notTurnedIn)]), results: res };
 }
+
+// Check an item out or in, in the equipment app (Google), with the private key its linkChief() gave CHIEF. Used for fuel cards.
+export async function equipAppMove(id, action, truck, person, notes) {
+  const link = await strongStore().get("eq-write-key", { type: "json" });
+  if (!link || !link.key) return { ok: false, error: "CHIEF isn't linked to the equipment app yet. In Apps Script, run linkChief once." };
+  const base = (process.env.EQUIPMENT_STATUS_URL || "").trim();
+  if (!base) return { ok: false, error: "EQUIPMENT_STATUS_URL is missing in Netlify." };
+  const u = new URL(base); const exec = u.origin + u.pathname;
+  const call = async (act) => {
+    const ac = new AbortController(); const timer = setTimeout(() => ac.abort(), 20000);
+    try {
+      const r = await fetch(exec, { method: "POST", redirect: "follow", headers: { "content-type": "application/json" }, signal: ac.signal,
+        body: JSON.stringify({ key: link.key, action: act, ids: [id], truck: fcClean(truck, 40), person: fcClean(person, 60) || "Dispatch", notes: notes || (act === "out" ? "Put in truck from CHIEF" : "Checked in from CHIEF") }) });
+      const text = await r.text(); let d; try { d = JSON.parse(text); } catch (e) { return { ok: false, error: /<html/i.test(text) ? "The equipment app needs its new version deployed (Deploy › Manage deployments)." : "The equipment app's answer wasn't readable." }; }
+      if (!d.ok) return { ok: false, error: d.error || "The equipment app said no." };
+      return { ok: true, done: (d.result && d.result.done) || [], skipped: (d.result && d.result.skipped) || [] };
+    } catch (e) { return { ok: false, error: e.name === "AbortError" ? "The equipment app (Google) was slow. Try again." : String(e.message || e) }; }
+    finally { clearTimeout(timer); }
+  };
+  let r = await call(action);
+  if (!r.ok) return r;
+  const already = r.skipped.some((s) => /already/i.test(s));
+  // the Fleet App moved it but the equipment app still has the old state: check in, then out again
+  if (action === "out" && !r.done.length && already) { const i = await call("in"); if (i.ok) r = await call("out"); }
+  // checking in a card the equipment app already shows as in is fine: we just record where it went
+  if (action === "in" && !r.done.length && already) r = { ...r, ok: true, skipped: [] };
+  return { ...r, ok: r.ok && (r.done.length > 0 || !r.skipped.length) };
+}
+export const fuelEquipId = (label) => "fuelcard-" + String(label || "").toLowerCase().replace(/[^a-z0-9]+/g, "");

@@ -2,7 +2,7 @@
 // Peter pastes https://<this site>/api/fleet-webhook into the fleet app under Settings → Connections → Webhooks
 // and the secret it shows goes into Netlify as FLEET_WEBHOOK_SECRET.
 import crypto from "node:crypto";
-import { json, saveFleetEvent, notify, fuelCardMoves, fcClean } from "../lib/core.mjs";
+import { json, saveFleetEvent, notify, fuelCardMoves, fcClean, equipAppMove, fuelEquipId, FC_TO } from "../lib/core.mjs";
 
 const ALERT = { unsafe: "🔴 Out of service", issues: "⚠ Inspection problems", missed: "⚠ Missed inspections", equipment: "📦 Equipment overdue", request: "🧰 Crew request", claim: "🛑 Damage reported", "claim.created": "🛑 Damage reported", test: "✅ Fleet app test" };
 
@@ -12,7 +12,7 @@ function same(a, b) {
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 
-export default async (req) => {
+export default async (req, context) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const secret = process.env.FLEET_WEBHOOK_SECRET;
   if (!secret) return json({ error: "Set FLEET_WEBHOOK_SECRET in Netlify first." }, 503);
@@ -31,7 +31,18 @@ export default async (req) => {
         place: ev.event === "fuelcard.moved" ? d.to || (d.location && d.location.kind) : "", truck: d.truck, jobNum: d.jobNum, by: d.by, via: d.via || "Fleet App", note: d.note || d.text, at: d.at || ev.sentAt }]);
     } catch (e) { res = [{ ok: false, error: String(e.message || e) }]; }
     await saveFleetEvent(ev);
-    return json({ ok: true, fuelcard: res[0] || null });
+    // the same move in the Firehouse equipment app: truck / job → checked out, ops desk / red box → checked in.
+    // CHIEF already has the card there, so the equipment app's own update back to CHIEF isn't sent to the Fleet App again.
+    const r0 = res[0] || {};
+    if (ev.event === "fuelcard.moved" && r0.moved && r0.label) {
+      const place = FC_TO[d.to || (d.location && d.location.kind)] || "";
+      const who = String(d.by || "Fleet App").includes("@") ? String(d.by).split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : d.by || "Fleet App";
+      const eq = place === "truck" || place === "job"
+        ? equipAppMove(fuelEquipId(r0.label), "out", d.truck || (d.jobNum ? "Job " + d.jobNum : ""), who, "From the Fleet App" + (d.jobNum ? " · job #" + d.jobNum : ""))
+        : place ? equipAppMove(fuelEquipId(r0.label), "in", "", who, place === "box" ? "Red box (Fleet App)" : "Ops desk (Fleet App)") : null;
+      if (eq) { const p = eq.catch(() => null); if (context && typeof context.waitUntil === "function") context.waitUntil(p); else await p; }
+    }
+    return json({ ok: true, fuelcard: r0 || null });
   }
   await saveFleetEvent(ev);
   // phone alert for the ones that need someone now (every finished inspection is saved but not pushed)
