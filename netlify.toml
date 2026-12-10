@@ -1,15 +1,17 @@
+# CHIEF now runs on Cloudflare (Worker "chief-assistant", see wrangler.toml). This Netlify site only keeps the old address
+# (chief-assistant7.netlify.app) working: every page, API call, QR code, crew link, Peter's webhook, the equipment app and
+# the Chrome extension are passed straight through to Cloudflare. No functions and no schedule run here any more.
 [build]
-  publish = "public"
-  command = "echo 'no build step'"
-  # Cloudflare-only changes (cloudflare/, wrangler.toml) don't need a Netlify deploy (each one costs credits)
-  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- public netlify netlify.toml package.json"
+  publish = "netlify-proxy"
+  command = "echo 'CHIEF runs on Cloudflare; Netlify only passes requests through'"
+  # only a change to this pass-through needs a Netlify deploy (each one costs credits)
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- netlify.toml netlify-proxy"
 
 [functions]
-  directory = "netlify/functions"
-  node_bundler = "esbuild"
+  directory = "netlify-proxy/no-functions"
 
-[[headers]]
-  for = "/*"
-  [headers.values]
-    X-Frame-Options = "DENY"
-    Referrer-Policy = "same-origin"
+[[redirects]]
+  from = "/*"
+  to = "https://chief-assistant.julian-73b.workers.dev/:splat"
+  status = 200
+  force = true
