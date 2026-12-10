@@ -8645,7 +8645,14 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
     const cd=e.target.closest(".rb-tray .fcard.go, .of-tray .fcard.go"); if(cd){ const c=cardAt(cd.dataset.fci); if(c&&!busy.has(c.label)) askOut(c); } });
   sec.addEventListener("change",e=>{ const s=e.target.closest("[data-fcs]"); if(s){ C.cards[+s.dataset.fcs].status=s.value; editing=""; save(); paint(); } });
   let wasOn=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!wasOn){ paint(); load(); loadEq(); } wasOn=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
-  setTimeout(load,4000); setTimeout(loadEq,4500); setInterval(loadEq,60000); if(sec.classList.contains("on")) paint();
+  // keep up with moves from the Fleet App, crews and other CHIEF screens: card places every 20 seconds while this page
+  // is open (and right away when you come back to it), equipment every minute
+  const onNow=()=>sec.classList.contains("on")&&!document.hidden;
+  setTimeout(load,4000); setTimeout(loadEq,4500);
+  setInterval(()=>{ if(onNow()&&!busy.size&&!editing&&!document.querySelector("#modalBg.on")) load(); },20000);
+  setInterval(()=>{ if(onNow()) loadEq(); },60000);
+  document.addEventListener("visibilitychange",()=>{ if(onNow()){ load(); loadEq(); } });
+  if(sec.classList.contains("on")) paint();
 })();
 </script>
 <style id="eqPageCss">
