@@ -8440,7 +8440,7 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
 #pg-fuelcards .fc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
 #pg-fuelcards .fc-card{border-radius:12px;background:linear-gradient(180deg,#1f1f22,#18181a);border:1px solid rgba(255,255,255,.08);border-left:4px solid #22c55e;padding:11px 13px}
 #pg-fuelcards .fc-card.wait{border-left-color:#f97316}
-#pg-fuelcards .fc-card.chk{box-shadow:inset 0 0 0 1px rgba(250,204,21,.45)}
+#pg-fuelcards .fc-card.fc-chk{box-shadow:inset 0 0 0 1px rgba(250,204,21,.45)}
 #pg-fuelcards .fc-top{display:flex;justify-content:space-between;gap:8px;align-items:center}
 #pg-fuelcards .fc-top b{font:800 17px Inter,system-ui,sans-serif;color:#fff}
 #pg-fuelcards .fc-pill{border-radius:6px;padding:2px 8px;font:800 11px Inter,system-ui,sans-serif;background:rgba(34,197,94,.16);color:#86efac}
@@ -8466,7 +8466,7 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
     const tile=(v,t)=>`<div class="fc-tile"><b>${v}</b><span>${t}</span></div>`;
     box.innerHTML=`<div class="fc-tiles">${tile(cs.length,"cards")}${tile(act.length,"active")}${tile(fo.length,"fuel only")}${tile(wait.length,"waiting on card")}${tile(chk.length,"to double-check")}</div>
       <p class="fc-note">QT Fleet Plus (WEX) · all active cards good thru Jul 31, 2031. Card and account numbers aren't kept in CHIEF; they stay on your private sheet. ${err?E(err):""}</p>
-      <div class="fc-grid">${cs.map((c,i)=>`<div class="fc-card ${/wait/i.test(c.status)?"wait":""} ${c.check?"chk":""}"><div class="fc-top"><b>${E(c.label)}</b><span class="fc-pill">${E(c.status||"Active")}</span></div>
+      <div class="fc-grid">${cs.map((c,i)=>`<div class="fc-card ${/wait/i.test(c.status)?"wait":""} ${c.check?"fc-chk":""}"><div class="fc-top"><b>${E(c.label)}</b><span class="fc-pill">${E(c.status||"Active")}</span></div>
         ${c.vehicle?`<div class="fc-l">${E(c.vehicle)}</div>`:""}<div class="fc-l">${c.cardId?"Card "+E(c.cardId)+" · ":""}${c.expires?"expires "+E(c.expires):""}</div>
         ${/fuel only/i.test(c.restrictions)?`<span class="fc-fo">⛽ Fuel only</span>`:""}${c.notes?`<div class="fc-l" style="color:#a8a29e">${E(c.notes)}</div>`:""}${c.check?`<div class="fc-warn">⚠ Double-check: ${E(c.check)}</div>`:""}
         <div class="fc-with"><input data-fcw="${i}" placeholder="Who has it now (in truck, office…)" value="${E(c.withWho||"")}"><select data-fcs="${i}">${["Active","Waiting on card","Lost","Cancelled"].map(o=>`<option ${o===(c.status||"Active")?"selected":""}>${o}</option>`).join("")}</select></div></div>`).join("")||`<div class="fc-note">No fuel cards yet.</div>`}</div>`; }
