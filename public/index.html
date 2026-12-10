@@ -6064,14 +6064,15 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><input type="date" data-nd-date="${E(j.id)}" value="${E(f.last&&f.last>=today()?f.last:"")}" style="background:#0b0b0c;border:1px solid rgba(255,59,47,.24);color:#eef0f3;border-radius:8px;padding:5px 8px"><button type="button" class="dc-btn sm pri" data-jb="nd-set" data-id="${E(j.id)}">Set date</button><button type="button" class="dc-btn sm" data-jb="nd-del" data-id="${E(j.id)}" title="Take it off CHIEF (cancelled)">Remove</button></div></div>`; }).join("")}</div>`; }
   window.addEventListener("chief-custconf",()=>{ try{ if(ndRefresh()) paint(); }catch(e){} });
   // customer confirmation from SmartMoving's Customer Confirmation page (filled in by the Customer Confirmations page)
-  const CONF_HOW={text:"texted",call:"called",vm:"left voicemail",noanswer:"no answer",confirmed:"confirmed by us",issue:"needs attention"};
+  const CONF_HOW={text:"texted",call:"called",email:"emailed",vm:"left voicemail",noanswer:"no answer",confirmed:"confirmed by us",issue:"needs attention"};
   function confFor(j){ const C=window.CUSTCONF; if(!C||!j||!j.date) return null; const rows=(C.days[j.date]||{}).rows; if(!rows||!rows.length) return null;
     const n=String(j.smNum||"").trim(), base=n.split("-")[0]; let r=n&&rows.find(x=>x.num===n); if(!r&&base) r=rows.find(x=>String(x.num).split("-")[0]===base);
     if(!r&&j.customer){ const c=String(j.customer).toLowerCase().replace(/\s+/g," ").trim(); r=rows.find(x=>String(x.name).toLowerCase().replace(/\s+/g," ").trim()===c); }
     return r?{r,log:(C.log||{})[r.num]}:null; }
   function confTag(j){ const c=confFor(j); if(!c) return ""; const y=c.r.status==="Confirmed", L=c.log, h=L&&CONF_HOW[L.how];
     const t=L?new Date(L.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):"";
-    return `<small class="cj-conf ${y?"yes":"no"}" title="SmartMoving · Customer Confirmation · #${E(c.r.num)}">${y?"✅ Customer confirmed":"⏳ Customer not confirmed yet"}${h?` · ${E(h)} ${E(t)}`:""}</small>`; }
+    const pf=!y&&typeof window.custPrefFor==="function"?window.custPrefFor(j):null, pw={call:"prefers a call",text:"prefers a text",email:"prefers email"}[pf]||"";
+    return `<small class="cj-conf ${y?"yes":"no"}" title="SmartMoving · Customer Confirmation · #${E(c.r.num)}">${y?"✅ Customer confirmed":"⏳ Customer not confirmed yet"}${pw?` · ${pw}`:""}${h?` · ${E(h)} ${E(t)}`:""}</small>`; }
   window.addEventListener("chief-custconf",()=>{ try{ paintCrews(); }catch(e){} try{ paintTrack(); }catch(e){} });
   function vaultTag(j){ const v=vaultsFor(j); if(!v.length) return ""; const labels=[...new Set(v.map(x=>x.label))];
     return `<small class="cj-vault" title="${E("From the "+[...new Set(v.map(x=>x.wh))].join(" & ")+" map · "+labels.join(", "))}">🔐 ${(()=>{ const pc=v.filter(x=>x.kind==="pod").length, vc=v.length-pc; return [vc?vc+" vault"+(vc===1?"":"s"):"", pc?pc+" POD"+(pc===1?"":"s"):""].filter(Boolean).join(" + "); })()} (${E(labels.join(", "))}) · ${E(vaultLine(v))}</small>`; }
@@ -6991,7 +6992,8 @@ ${text.slice(0,40000)}`;
   { let lastAsk=0; const ask=()=>{ if(Date.now()-lastAsk<60000) return; lastAsk=Date.now(); try{ window.postMessage({source:"firehouse-app",type:"read-now"},"*"); }catch(e){} };
     document.addEventListener("visibilitychange",()=>{ if(!document.hidden) ask(); }); window.addEventListener("focus",ask); setTimeout(ask,4000); }
   window.addEventListener("message",e=>{ const d=e.data; if(d && d.source==="firehouse-ext" && d.type==="ext-hello" && (e.origin==="https://claude.ai"||e.origin===location.origin)){ { const vn=v=>String(v||"0").split(".").map(x=>+x||0).reduce((a,b)=>a*1000+b,0); if(!extSeen || vn(d.version)>=vn(extSeen.v)) extSeen={v:d.version,t:Date.now()}; else extSeen.t=Date.now(); } liveLine(); return; }
-    if(d && d.source==="firehouse-ext" && (d.type==="sm-addr"||d.type==="sm-crew"||d.type==="sm-sms"||d.type==="sm-office"||d.type==="sm-cust") && (e.origin==="https://claude.ai"||e.origin===location.origin)){
+    if(d && d.source==="firehouse-ext" && (d.type==="sm-addr"||d.type==="sm-crew"||d.type==="sm-sms"||d.type==="sm-office"||d.type==="sm-cust"||d.type==="sm-notes") && (e.origin==="https://claude.ai"||e.origin===location.origin)){
+      if(d.type==="sm-notes"){ if(typeof window.takeCustNotes==="function") window.takeCustNotes(d.notes||{}); return; }
       if(d.type==="sm-cust"){ if(typeof window.takeCustConf==="function") window.takeCustConf(String(d.date||""),Array.isArray(d.rows)?d.rows:[]); return; }
       if(d.type==="sm-office"){ const r=syncOffice(String(d.text||"")); if(r.added||r.removed) toast("📅 Office calendar: "+[r.added?r.added+" new":"",r.removed?r.removed+" removed":""].filter(Boolean).join(", ")); return; } if(d.type==="sm-addr") takeAddr(d.jobs); else if(d.type==="sm-sms") takeSms(d.jobs); else { if(d.date && d.rows) takeCrewDay(d.date,d.rows); takeCrewNames(d.names); } return; }
     if(!d || d.source!=="firehouse-ext" || d.type!=="sm-board") return;
@@ -7007,11 +7009,11 @@ ${text.slice(0,40000)}`;
     let txt, cls="";
     if(!L.on){ txt="Live sync off"; }
     else if(ago!=null && ago<=120){ txt=`Live · checked ${when(L.checked)} · updates every 30 seconds`+(L.last&&L.date===k?` · ${L.n} jobs`:"")+(extSeen?"":" · from your computer")
-      +(L.monAt && Date.now()-L.monAt<180000?" · job status on":" · ⚠ job status not coming in: update the Firehouse extension to 1.24")+(extSeen?` · extension ${extSeen.v}`:"")+(()=>{ const ck=Math.max(0,...jobs().filter(j=>j.date===k&&j.smNum).map(j=>j.crewPageAt||0)); if(!jobs().some(j=>j.date===k&&j.smNum)) return "";
+      +(L.monAt && Date.now()-L.monAt<180000?" · job status on":" · ⚠ job status not coming in: update the Firehouse extension to 1.25")+(extSeen?` · extension ${extSeen.v}`:"")+(()=>{ const ck=Math.max(0,...jobs().filter(j=>j.date===k&&j.smNum).map(j=>j.crewPageAt||0)); if(!jobs().some(j=>j.date===k&&j.smNum)) return "";
         return !ck?" · ⏳ checking crews with SmartMoving…":Date.now()-ck<3*60000?` · ✓ crews match SmartMoving (${when(ck)})`:` · ⚠ crews last checked ${when(ck)}`; })(); cls=(L.monAt && Date.now()-L.monAt<180000)?"ok":"wait"; }
     else if(extSeen){ txt=`Extension ${extSeen.v} connected · now open SmartMoving Dispatch → Schedule in another Chrome tab`+(ago!=null?` (last board ${when(L.checked)})`:""); cls="wait"; }
     else if(Date.now()-BOOT<6000){ txt="Looking for the Firehouse extension…"; cls="wait"; }
-    else { txt=ago!=null?`No word from SmartMoving since ${when(L.checked)} · on your computer, keep CHIEF and SmartMoving open in Chrome`:"Not connected · the Firehouse extension isn't in this browser. Install extension 1.24 in Chrome on your computer, then open CHIEF there (iPad can't run extensions, but it shows the same live updates once the computer is connected)."; cls="off"; }
+    else { txt=ago!=null?`No word from SmartMoving since ${when(L.checked)} · on your computer, keep CHIEF and SmartMoving open in Chrome`:"Not connected · the Firehouse extension isn't in this browser. Install extension 1.25 in Chrome on your computer, then open CHIEF there (iPad can't run extensions, but it shows the same live updates once the computer is connected)."; cls="off"; }
     el.textContent=txt; const bar=el.parentElement; if(bar){ bar.classList.toggle("stale",cls==="wait"); bar.classList.toggle("off",cls==="off"); bar.classList.toggle("ok",cls==="ok"||bar.classList.contains("ok")&&cls!=="off"); } }
   setTimeout(liveLine,6500);
   // pasting the board into the normal import box also uses this reader
@@ -8139,6 +8141,10 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
 #pg-custconf .cc-btn.txt{background:#1d4ed8;border-color:#1d4ed8}
 #pg-custconf .cc-btn.call{background:#1d7a3f;border-color:#1d7a3f}
 #pg-custconf .cc-out{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;justify-content:flex-end}
+#pg-custconf .cc-pref{font-size:11.5px;font-weight:800;color:#93c5fd;background:rgba(59,130,246,.14);border-radius:6px;padding:2px 7px}
+#pg-custconf .cc-btn.mail{background:#7c3aed;border-color:#7c3aed}
+#pg-custconf .cc-btn.pref{box-shadow:0 0 0 2px #fff inset,0 0 0 2px #F5B301;font-size:13px}
+#pg-custconf .cc-sel{background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.16);border-radius:9px;color:#f5f1ef;font:700 12px Inter,system-ui,sans-serif;padding:6px 8px}
 #pg-custconf .cc-empty{color:#8c8580;padding:18px 4px}
 #pg-custconf .cc-tpl{margin-top:14px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);padding:10px 12px}
 #pg-custconf .cc-tpl summary{cursor:pointer;font:800 12px Inter,system-ui,sans-serif;color:#d6d0cc}
@@ -8157,13 +8163,28 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
   const nice=(d,long)=>new Date(d+"T12:00:00").toLocaleDateString([], long?{weekday:"long",month:"long",day:"numeric"}:{weekday:"short",month:"short",day:"numeric"});
   const tm=t=>new Date(t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
   const when=t=>{ const d=new Date(t), n=new Date(); return (key(d)===key(n)?"":d.toLocaleDateString([],{weekday:"short"})+" ")+tm(t); };
-  let D={days:{},log:{}}, err="", day=dayN(1), show="need", openOut="";
+  let D={days:{},log:{},prefs:{}}, err="", day=dayN(1), show="need", openOut="";
   window.CUSTCONF=D; const tell=()=>{ try{ window.dispatchEvent(new Event("chief-custconf")); }catch(e){} };
-  const HOW={text:["📱 Texted","",0],call:["📞 Called","",0],vm:["📞 Left voicemail","",0],noanswer:["📞 No answer","",0],confirmed:["✓ Confirmed by us","good",1],issue:["⚠ Needs attention","",0]};
+  const HOW={text:["📱 Texted","",0],call:["📞 Called","",0],email:["✉ Emailed","",0],vm:["📞 Left voicemail","",0],noanswer:["📞 No answer","",0],confirmed:["✓ Confirmed by us","good",1],issue:["⚠ Needs attention","",0]};
   const DEF_TPL="Hi {first}, this is Firehouse Movers confirming your {type} on {day}. Please reply YES to confirm, or let us know if anything has changed. Thank you!";
   const tpl=()=>((typeof state!=="undefined"&&state.settings&&state.settings.custConfTpl)||DEF_TPL);
   const first=n=>String(n||"").trim().split(/\s+/)[0]||"there";
   const msgFor=r=>tpl().replace(/\{first\}/g,first(r.name)).replace(/\{name\}/g,r.name||"").replace(/\{type\}/g,String(r.type||"move").toLowerCase()).replace(/\{day\}/g,nice(day,true)).replace(/\{job\}/g,r.num||"");
+  // how the customer wants to be confirmed: from the job's SmartMoving notes ("Confirmation Email", "Call to confirm"…) or picked here
+  const oppOf=r=>(String(r.href||"").match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i)||[""])[0];
+  const prefOf=r=>{ const P=(D.prefs||{})[oppOf(r)]; return P||null; };
+  const PREF={email:["✉","Prefers email"],call:["📞","Prefers a call"],text:["📱","Prefers a text"]};
+  const subjFor=r=>"Firehouse Movers: please confirm your "+String(r.type||"move").toLowerCase()+" on "+nice(day,true);
+  const pendingPrefs={}; let prefTimer=null;
+  function sendPrefs(map){ Object.assign(pendingPrefs,map); clearTimeout(prefTimer); prefTimer=setTimeout(async()=>{ const body={...pendingPrefs}; for(const k in pendingPrefs) delete pendingPrefs[k];
+    if(!live||!PASS||!Object.keys(body).length) return; try{ await api("/api/confirmations",{method:"POST",body:{prefs:body}}); }catch(e){ Object.assign(pendingPrefs,body); } },1500); }
+  window.takeCustNotes=notes=>{ if(!notes||typeof notes!=="object") return; const up={}; D.prefs=D.prefs||{};
+    for(const [opp,v] of Object.entries(notes)){ const cur=D.prefs[opp]; if(cur&&cur.manual){ if(v.email&&!cur.email){ cur.email=v.email; up[opp]={...cur}; } continue; }
+      if(cur&&cur.pref===(v.pref||"")&&cur.line===(v.line||"")&&cur.email===(v.email||"")) continue;
+      D.prefs[opp]={pref:v.pref||"",line:v.line||"",email:v.email||"",t:Date.now()}; up[opp]=D.prefs[opp]; }
+    if(Object.keys(up).length){ sendPrefs(up); tell(); if(sec.classList.contains("on")) paint(); } };
+  window.custPrefFor=j=>{ const C=window.CUSTCONF; if(!C||!j) return null; const rows=((C.days[j.date]||{}).rows)||[]; const n=String(j.smNum||"").trim();
+    const r=rows.find(x=>x.num===n)||rows.find(x=>n&&String(x.num).split("-")[0]===n.split("-")[0]); const P=r&&prefOf(r); return P&&P.pref?P.pref:null; };
   const digits=p=>String(p||"").replace(/\D/g,"").replace(/^1(?=\d{10}$)/,"");
   const isYes=r=>r.status==="Confirmed";
   // also mark the matching job confirmed on CHIEF's SmartMoving Jobs page
@@ -8181,7 +8202,7 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
     if(prev&&prev.rows){ const was=new Map(prev.rows.map(r=>[r.num,r.status])); const nw=rows.filter(r=>isYes(r)&&was.get(r.num)==="Not Confirmed"); if(nw.length) say("✅ "+(nw.length===1?nw[0].name+" confirmed":nw.length+" customers confirmed")+" · "+nice(date)); }
     tell(); if(sec.classList.contains("on")) paint(); };
   async function load(){ if(!live) { err="Open CHIEF on the website to see confirmations."; paint(); return; } if(!PASS){ setTimeout(load,3000); return; }
-    try{ const r=await api("/api/confirmations"); D.log=r.log||{}; Object.entries(r.days||{}).forEach(([d,v])=>{ if(!D.days[d]||(v.at||0)>(D.days[d].at||0)) D.days[d]=v; }); err=""; Object.entries(D.days).forEach(([d,v])=>syncJobs(d,v.rows||[])); }catch(e){ err=String((e&&e.message)||e); }
+    try{ const r=await api("/api/confirmations"); D.log=r.log||{}; D.prefs=Object.assign(D.prefs||{},r.prefs||{}); Object.entries(r.days||{}).forEach(([d,v])=>{ if(!D.days[d]||(v.at||0)>(D.days[d].at||0)) D.days[d]=v; }); err=""; Object.entries(D.days).forEach(([d,v])=>syncJobs(d,v.rows||[])); }catch(e){ err=String((e&&e.message)||e); }
     tell(); if(sec.classList.contains("on")&&!sec.contains(document.activeElement&&document.activeElement.tagName==="TEXTAREA"?document.activeElement:null)) paint(); }
   async function mark(num,how){ const prev=D.log[num]; const at=Date.now();
     D.log[num]=how==="clear"?undefined:{...(prev||{}),how,at,date:day,hist:[...((prev&&prev.hist)||[]),{how,at}]}; if(how==="clear") delete D.log[num]; paint(); tell();
@@ -8194,17 +8215,20 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
     const need=rows.filter(r=>!isYes(r)), yes=rows.filter(isYes);
     const list=(show==="need"?need:show==="yes"?yes:[...need,...yes]);
     const row=r=>{ const L=D.log[r.num], h=L&&HOW[L.how], ph=digits(r.phone), y=isYes(r);
-      const st=`<span class="cc-pill ${y?"yes":"no"}">${y?"Confirmed":"Not Confirmed"}</span>${h?`<span class="cc-how ${h[1]}">${h[0]} · ${E(when(L.at))}</span>`:""}`;
+      const P=prefOf(r), pf=P&&P.pref, em=P&&P.email;
+      const st=`<span class="cc-pill ${y?"yes":"no"}">${y?"Confirmed":"Not Confirmed"}</span>${pf?`<span class="cc-pref" title="${E(P.manual?"Set in CHIEF":"From SmartMoving notes: "+(P.line||""))}">${PREF[pf][0]} ${PREF[pf][1]}</span>`:""}${h?`<span class="cc-how ${h[1]}">${h[0]} · ${E(when(L.at))}</span>`:""}`;
+      const mail=em?`mailto:${encodeURIComponent(em)}?subject=${encodeURIComponent(subjFor(r))}&body=${encodeURIComponent(msgFor(r))}`:"";
       const sms=ph?`sms:+1${ph}${/iPhone|iPad|Mac/i.test(navigator.userAgent)?"&":"?"}body=${encodeURIComponent(msgFor(r))}`:"";
       const act=y?`${L?`<button type="button" class="cc-btn" data-cch="clear" data-n="${E(r.num)}" title="Clear the follow-up note">Clear note</button>`:""}`:
-        `${ph?`<a class="cc-btn txt" href="${E(sms)}" data-cch="text" data-n="${E(r.num)}">📱 Text</a><a class="cc-btn call" href="tel:+1${ph}" data-cch="call" data-n="${E(r.num)}">📞 Call</a>`:""}<button type="button" class="cc-btn" data-cccopy="${E(r.num)}" title="Copy the confirmation text">Copy text</button><button type="button" class="cc-btn" data-ccout="${E(r.num)}">Result ▾</button>`;
+        `${ph?`<a class="cc-btn txt ${pf==="text"?"pref":""}" href="${E(sms)}" data-cch="text" data-n="${E(r.num)}">📱 Text</a><a class="cc-btn call ${pf==="call"?"pref":""}" href="tel:+1${ph}" data-cch="call" data-n="${E(r.num)}">📞 Call</a>`:""}${mail?`<a class="cc-btn mail ${pf==="email"?"pref":""}" href="${E(mail)}" data-cch="email" data-n="${E(r.num)}">✉ Email</a>`:""}<button type="button" class="cc-btn" data-cccopy="${E(r.num)}" title="Copy the confirmation text">Copy text</button><button type="button" class="cc-btn" data-ccout="${E(r.num)}">Result ▾</button>
+        <select class="cc-sel" data-ccpref="${E(oppOf(r))}" title="How this customer wants to be confirmed"><option value="">Prefers…</option><option value="call" ${pf==="call"?"selected":""}>📞 Call</option><option value="text" ${pf==="text"?"selected":""}>📱 Text</option><option value="email" ${pf==="email"?"selected":""}>✉ Email</option></select>`;
       const out=!y&&openOut===r.num?`<div class="cc-out">${[["confirmed","✓ Confirmed"],["vm","Left voicemail"],["noanswer","No answer"],["issue","⚠ Needs attention"],["clear","Clear"]].map(([k,l])=>`<button type="button" class="cc-btn" data-cch="${k}" data-n="${E(r.num)}">${l}</button>`).join("")}</div>`:"";
       return `<div class="cc-row ${y?"yes":""}"><div class="cc-st">${st}</div>
         <div class="cc-who"><b>${E(r.name)}</b><span>${r.href?`<a href="${E(r.href)}" target="_blank" rel="noopener">#${E(r.num)}</a>`:"#"+E(r.num)} · ${E(r.type)}${r.phone?` · <a href="tel:+1${ph}">${E(r.phone)}</a>`:""}</span></div>
         <div class="cc-what"><span>${E(r.loc)}</span><span>${E(r.dur)}${r.trucks?` · 🚚 ${E(r.trucks)}`:""}${r.movers?` · 👤 ${E(r.movers)}`:""}${r.assigned?" · "+E(r.assigned):""}</span></div>
         <div><div class="cc-act">${act}</div>${out}</div></div>`; };
     box.innerHTML=`<div class="cc-days">${tiles}</div>
-      <div class="cc-bar"><button type="button" class="cc-chip ${show==="need"?"on":""}" data-ccs="need">Need confirming (${need.length})</button><button type="button" class="cc-chip ${show==="yes"?"on":""}" data-ccs="yes">Confirmed (${yes.length})</button><button type="button" class="cc-chip ${show==="all"?"on":""}" data-ccs="all">All (${rows.length})</button></div>
+      <div class="cc-bar"><button type="button" class="cc-chip ${show==="need"?"on":""}" data-ccs="need">Need confirming (${need.length})</button><span class="cc-meta" style="margin:0 6px">${(()=>{ const c={call:0,text:0,email:0,none:0}; need.forEach(r=>{ const p=prefOf(r); c[p&&p.pref?p.pref:"none"]++; }); return need.length?`To confirm: 📞 ${c.call} call · 📱 ${c.text} text · ✉ ${c.email} email${c.none?` · ${c.none} not noted`:""}`:""; })()}</span><button type="button" class="cc-chip ${show==="yes"?"on":""}" data-ccs="yes">Confirmed (${yes.length})</button><button type="button" class="cc-chip ${show==="all"?"on":""}" data-ccs="all">All (${rows.length})</button></div>
       <div class="cc-meta">${E(nice(day,true))} · ${v?"from SmartMoving at "+E(tm(v.at))+" · checked every 5 minutes":err?E(err):"waiting for the Firehouse extension (1.24) to read SmartMoving's Customer Confirmation page"} · Text / Call / Result are CHIEF notes only: mark the job confirmed in SmartMoving too.</div>
       <div class="cc-list">${list.map(row).join("")||`<div class="cc-empty">${v?(show==="need"?"Everyone is confirmed for this day ✓":"Nothing here."):"No list for this day yet."}</div>`}</div>
       <details class="cc-tpl"><summary>✏ Confirmation text message</summary><textarea id="ccTpl">${E(tpl())}</textarea><p>Fill-ins: {first} first name · {name} full name · {type} job type · {day} the move day · {job} job #. Saved for every device.</p></details>`; }
@@ -8215,6 +8239,7 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
     const h=e.target.closest("[data-cch]"); if(h){ const how=h.dataset.cch, num=h.dataset.n; if(how==="call") openOut=num; else if(how!=="text") openOut="";
       // let the text / call link open first, then note it
       if(h.tagName==="A") setTimeout(()=>mark(num,how),400); else mark(num,how); } });
+  sec.addEventListener("change",e=>{ const ps=e.target.closest&&e.target.closest("[data-ccpref]"); if(ps){ const opp=ps.dataset.ccpref; if(!opp) return; D.prefs=D.prefs||{}; const cur=D.prefs[opp]||{}; D.prefs[opp]={...cur,pref:ps.value,manual:true,t:Date.now()}; sendPrefs({[opp]:D.prefs[opp]}); paint(); tell(); say(ps.value?"Saved: prefers "+(ps.value==="call"?"a call":ps.value==="text"?"a text":"email"):"Preference cleared"); return; } });
   sec.addEventListener("change",e=>{ if(e.target.id!=="ccTpl"||typeof state==="undefined") return; state.settings=state.settings||{}; state.settings.custConfTpl=e.target.value.trim()||DEF_TPL; state.settings.updatedAt=Date.now(); try{ save(); }catch(x){} say("Text saved"); });
   let wasOn=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!wasOn){ paint(); load(); } wasOn=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
   setTimeout(load,3000); setInterval(load,60000); if(sec.classList.contains("on")) paint();

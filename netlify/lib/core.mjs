@@ -740,9 +740,9 @@ export async function storageMap() {
 export async function custConfData() {
   const st = strongStore(), days = {};
   try { const { blobs } = await st.list({ prefix: "custconf/" }); for (const b of blobs) { const v = await st.get(b.key, { type: "json" }); if (v) days[b.key.slice(9)] = v; } } catch (e) {}
-  return { days, log: (await st.get("custconf-log", { type: "json" })) || {} };
+  return { days, log: (await st.get("custconf-log", { type: "json" })) || {}, prefs: (await st.get("custconf-prefs", { type: "json" })) || {} };
 }
-const FOLLOW = { text: "texted", call: "called", vm: "left voicemail", noanswer: "no answer", confirmed: "confirmed by office", issue: "needs attention" };
+const FOLLOW = { text: "texted", call: "called", email: "emailed", vm: "left voicemail", noanswer: "no answer", confirmed: "confirmed by office", issue: "needs attention" };
 export function confForJob(conf, j) {
   const rows = ((conf.days[j.date] || {}).rows) || []; if (!rows.length) return null;
   const n = String(j.smNum || "").trim(), base = n.split("-")[0];
@@ -750,7 +750,8 @@ export function confForJob(conf, j) {
   if (!r && j.customer) { const c = String(j.customer).toLowerCase().replace(/\s+/g, " ").trim(); r = rows.find((x) => String(x.name).toLowerCase().replace(/\s+/g, " ").trim() === c); }
   if (!r) return null;
   const L = conf.log[r.num];
-  return { confirmed: r.status === "Confirmed", status: r.status, jobNum: r.num, followUp: L ? FOLLOW[L.how] || L.how : null, followUpAt: L ? new Date(L.at).toISOString() : null, checkedAt: new Date((conf.days[j.date] || {}).at || Date.now()).toISOString() };
+  const P = (conf.prefs || {})[(String(r.href || "").match(/[0-9a-f]{8}-[0-9a-f-]{27}/i) || [""])[0]];
+  return { confirmed: r.status === "Confirmed", status: r.status, jobNum: r.num, prefers: P && P.pref ? P.pref : null, prefersNote: P ? P.line || "" : "", followUp: L ? FOLLOW[L.how] || L.how : null, followUpAt: L ? new Date(L.at).toISOString() : null, checkedAt: new Date((conf.days[j.date] || {}).at || Date.now()).toISOString() };
 }
 export const isStorageJob = (j) => /vault|storage|inbound|outbound|warehouse|\bwhs\b|access|\bpods?\b|portable/i.test([j.type, j.size, j.notes, j.title, j.kind].join(" "));
 export function podWhere(v) { const l = String(v.loc || "").trim(); if (/^(wb|whb|whs ?b|warehouse b)$/i.test(l)) return "WHS B"; if (/^(wa|wha|whs ?a?|warehouse a)$/i.test(l)) return "WHS"; return l ? "customer: " + l.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) : ""; }

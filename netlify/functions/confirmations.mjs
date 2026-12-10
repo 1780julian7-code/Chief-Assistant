@@ -8,7 +8,7 @@ import { getStore } from "@netlify/blobs";
 
 const st = () => { try { return getStore({ name: "chief", consistency: "strong" }); } catch (e) { return getStore("chief"); } };
 const s = (v, n = 80) => String(v == null ? "" : v).replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
-const HOW = ["text", "call", "vm", "noanswer", "confirmed", "issue", "clear"];
+const HOW = ["text", "call", "email", "vm", "noanswer", "confirmed", "issue", "clear"];
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 const addDays = (d, n) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const nice = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
@@ -24,7 +24,8 @@ async function readAll() {
     }
   } catch (e) {}
   const log = (await store.get("custconf-log", { type: "json" })) || {};
-  return { days, log };
+  const prefs = (await store.get("custconf-prefs", { type: "json" })) || {};
+  return { days, log, prefs };
 }
 
 export default async (req) => {
@@ -59,6 +60,21 @@ export default async (req) => {
     return json({ ok: true, date, count: rows.length });
   }
 
+  if (req.method === "POST" && b.prefs && typeof b.prefs === "object") {
+    // how each customer wants to be confirmed, read from the job's SmartMoving notes ("Confirmation Email", "Call to confirm"…),
+    // or picked by hand in CHIEF (manual: true wins over the notes)
+    const store = st(), prefs = (await store.get("custconf-prefs", { type: "json" })) || {}, now = Date.now();
+    let n = 0;
+    for (const [opp, v] of Object.entries(b.prefs).slice(0, 200)) {
+      if (!/^[0-9a-f-]{36}$/i.test(opp) || !v) continue;
+      const pref = ["email", "call", "text", ""].includes(v.pref) ? v.pref : "";
+      if (prefs[opp] && prefs[opp].manual && !v.manual) { prefs[opp].email = s(v.email, 120) || prefs[opp].email; prefs[opp].line = s(v.line, 200); continue; }
+      prefs[opp] = { pref, line: s(v.line, 200), email: s(v.email, 120) || (prefs[opp] && prefs[opp].email) || "", manual: !!v.manual, t: now }; n++;
+    }
+    for (const [k, v] of Object.entries(prefs)) if (now - (v.t || 0) > 45 * 864e5) delete prefs[k];
+    await store.setJSON("custconf-prefs", prefs);
+    return json({ ok: true, saved: n });
+  }
   if (req.method === "POST") {
     const num = s(b.num, 20), how = s(b.how, 12);
     if (!num || !HOW.includes(how)) return json({ error: "num and how (" + HOW.join(", ") + ") needed" }, 400);

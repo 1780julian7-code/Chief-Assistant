@@ -56,7 +56,7 @@ export default async (req) => {
     if (b === "confirmations") {
       const conf = await custConfData(), dates = d ? [day] : Object.keys(conf.days).filter((x) => x >= dateToLocal(new Date()).slice(0, 10)).sort();
       const days = dates.map((dt) => { const v = conf.days[dt] || { rows: [] };
-        const rows = (v.rows || []).map((r) => { const L = conf.log[r.num]; return { jobNum: r.num, customer: r.name, type: r.type, confirmed: r.status === "Confirmed", status: r.status, trucks: +r.trucks || null, movers: +r.movers || null, from: r.loc, followUp: L ? L.how : null, followUpAt: L ? new Date(L.at).toISOString() : null }; });
+        const rows = (v.rows || []).map((r) => { const L = conf.log[r.num]; const P = (conf.prefs || {})[(String(r.href || "").match(/[0-9a-f]{8}-[0-9a-f-]{27}/i) || [""])[0]]; return { jobNum: r.num, customer: r.name, type: r.type, confirmed: r.status === "Confirmed", status: r.status, prefers: P && P.pref ? P.pref : null, prefersNote: P ? P.line || "" : "", trucks: +r.trucks || null, movers: +r.movers || null, from: r.loc, followUp: L ? L.how : null, followUpAt: L ? new Date(L.at).toISOString() : null }; });
         return { date: dt, checkedAt: v.at ? new Date(v.at).toISOString() : null, total: rows.length, confirmed: rows.filter((r) => r.confirmed).length, notConfirmed: rows.filter((r) => !r.confirmed).length, jobs: rows }; });
       return json({ ok: true, source: "CHIEF", asOf, days });
     }
