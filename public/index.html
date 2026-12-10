@@ -8479,17 +8479,17 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
 #pg-fuelcards .rb-plate{font:900 14px Inter,system-ui,sans-serif;letter-spacing:.22em;color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.5)}
 #pg-fuelcards .rb-plate small{display:block;font:700 10.5px Inter,system-ui,sans-serif;letter-spacing:.12em;color:rgba(255,255,255,.75);margin-top:2px}
 #pg-fuelcards .rb-count{min-width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.28);box-shadow:inset 0 2px 4px rgba(0,0,0,.5);font:900 18px Inter,system-ui,sans-serif;color:#fff}
-#pg-fuelcards .fcard{position:relative;aspect-ratio:1.586;border-radius:10px;padding:9px 10px;color:#fff;background:linear-gradient(135deg,#2b2f36 0%,#15181d 55%,#262a31 100%);box-shadow:0 6px 12px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.12);overflow:hidden;display:flex;flex-direction:column;transform:rotate(var(--r,0deg));transition:transform .2s}
+#pg-fuelcards .fcard{position:relative;aspect-ratio:1.586;min-height:92px;border-radius:10px;padding:9px 10px;color:#fff;background:linear-gradient(135deg,#2b2f36 0%,#15181d 55%,#262a31 100%);box-shadow:0 6px 12px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.12);overflow:hidden;display:flex;flex-direction:column;transform:rotate(var(--r,0deg));transition:transform .2s}
 #pg-fuelcards .fcard:hover{transform:rotate(0) translateY(-3px) scale(1.03);z-index:2}
 #pg-fuelcards .fcard::before{content:"";position:absolute;right:-30%;top:-60%;width:90%;height:160%;background:linear-gradient(120deg,transparent,rgba(255,255,255,.08),transparent);transform:rotate(20deg)}
 #pg-fuelcards .fcard.fuel{background:linear-gradient(135deg,#1e3a8a 0%,#0f1f4d 55%,#1d3577 100%)}
-#pg-fuelcards .fcard .brand{display:flex;justify-content:space-between;align-items:center;font:900 9.5px Inter,system-ui,sans-serif;letter-spacing:.12em;color:rgba(255,255,255,.8)}
-#pg-fuelcards .fcard .brand b{color:#F5B301}
-#pg-fuelcards .fcard .chip{width:24px;height:18px;border-radius:4px;margin-top:6px;background:linear-gradient(135deg,#e6c46a,#b8923a);box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
-#pg-fuelcards .fcard .unit{margin-top:auto;font:900 17px Inter,system-ui,sans-serif;letter-spacing:.04em}
-#pg-fuelcards .fcard .meta{display:flex;justify-content:space-between;align-items:flex-end;gap:6px;font:700 9.5px ui-monospace,Menlo,monospace;color:rgba(255,255,255,.72);margin-top:2px}
-#pg-fuelcards .fcard .flag{position:absolute;right:8px;top:24px;font-size:12px}
-#pg-fuelcards .fcard .ret{position:absolute;left:0;right:0;bottom:0;padding:3px 8px;font:700 9.5px Inter,system-ui,sans-serif;background:rgba(225,6,0,.75);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pg-fuelcards .fcard .fcb{display:flex;justify-content:space-between;align-items:center;font:900 9.5px Inter,system-ui,sans-serif;letter-spacing:.12em;color:rgba(255,255,255,.8)}
+#pg-fuelcards .fcard .fcb b{color:#F5B301}
+#pg-fuelcards .fcard .fcc{width:24px;height:18px;border-radius:4px;margin-top:6px;background:linear-gradient(135deg,#e6c46a,#b8923a);box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+#pg-fuelcards .fcard .fcu{margin-top:auto;font:900 17px Inter,system-ui,sans-serif;letter-spacing:.04em}
+#pg-fuelcards .fcard .fcm{display:flex;justify-content:space-between;align-items:flex-end;gap:6px;font:700 9.5px ui-monospace,Menlo,monospace;color:rgba(255,255,255,.72);margin-top:2px}
+#pg-fuelcards .fcard .fcf{position:absolute;right:8px;top:24px;font-size:12px}
+#pg-fuelcards .fcard .fcr{position:absolute;left:0;right:0;bottom:0;padding:3px 8px;font:700 9.5px Inter,system-ui,sans-serif;background:rgba(225,6,0,.75);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #pg-fuelcards .fcard .fc-edit{top:auto;bottom:4px;right:4px;color:rgba(255,255,255,.55);font-size:14px;z-index:3}
 #pg-fuelcards .fcard select{position:absolute;left:6px;right:6px;bottom:6px;z-index:4}
 #pg-fuelcards .fcard.drop{animation:fcDrop .9s cubic-bezier(.2,1.3,.4,1) both}
@@ -8520,8 +8520,8 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
   // a fuel card drawn as a card: blue = fuel only, dark = regular; tilt is fixed per card so the box looks hand-filled
   const tilt=c=>{ let h=0; for(const ch of String(c.label)) h=(h*31+ch.charCodeAt(0))%997; return ((h%9)-4)*0.9; };
   const fcard=(c,cls,extra)=>`<div class="fcard ${/fuel only/i.test(c.restrictions)?"fuel":""} ${cls||""}" style="--r:${cls&&/out/.test(cls)?0:tilt(c)}deg" title="${E([c.label,String(c.vehicle||"").replace(/^Firehouse Movers\s*·?\s*/,""),/fuel only/i.test(c.restrictions)?"Fuel only":"",c.check?"Double-check: "+c.check:""].filter(Boolean).join(" · "))}">
-      <div class="brand"><span>QT <b>FLEET</b> PLUS</span><span>${/fuel only/i.test(c.restrictions)?"⛽ FUEL":"WEX"}</span></div><div class="chip"></div>${c.check?`<span class="flag">⚠</span>`:""}
-      <div class="unit">${E(c.label)}</div><div class="meta"><span>${c.cardId?"•••• "+E(c.cardId):""}</span><span>07/31</span></div>${extra||""}</div>`;
+      <div class="fcb"><span>QT <b>FLEET</b> PLUS</span><span>${/fuel only/i.test(c.restrictions)?"⛽ FUEL":"WEX"}</span></div><div class="fcc"></div>${c.check?`<span class="fcf">⚠</span>`:""}
+      <div class="fcu">${E(c.label)}</div><div class="fcm"><span>${c.cardId?"•••• "+E(c.cardId):""}</span><span>07/31</span></div>${extra||""}</div>`;
   function paint(){ let box=sec.querySelector(".fc-body"); if(!box){ sec.insertAdjacentHTML("beforeend",`<div class="fc-body"></div>`); box=sec.querySelector(".fc-body"); }
     const cs=(C.cards||[]).map((c,i)=>({...c,i,it:eqFor(c)})), live=cs.filter(c=>!/wait|lost|cancel/i.test(c.status||""));
     const out=live.filter(c=>c.it&&c.it.out).sort((a,b)=>String(since(a.it.id)||"").localeCompare(String(since(b.it.id)||"")));
@@ -8532,7 +8532,7 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
     const chips=c=>`${/fuel only/i.test(c.restrictions)?`<span class="fc-chip fuel">⛽ Fuel only</span>`:""}${c.cardId?`<span class="fc-chip">#${E(c.cardId)}</span>`:""}${c.check?`<span class="fc-chip chk" title="${E("Double-check: "+c.check)}">⚠ Check #</span>`:""}`;
     const editor=c=>editing===String(c.i)?`<select data-fcs="${c.i}">${["Active","Waiting on card","Lost","Cancelled"].map(o=>`<option ${o===(c.status||"Active")?"selected":""}>${o}</option>`).join("")}</select>`:"";
     const nowOut=new Set(out.map(c=>c.label)), back=new Set(wasOut?[...wasOut].filter(l=>!nowOut.has(l)):[]); wasOut=nowOut;
-    const card=c=>{ const mv=lastMove(c.it); return fcard(c, back.has(c.label)?"drop":"", `${mv&&mv.a!=="out"?`<div class="ret">Back ${E(tm(mv.t))} · ${E(mv.who||"")}</div>`:""}<button type="button" class="fc-edit" data-fce="${c.i}" title="Change status">⋯</button>${editor(c)}`); };
+    const card=c=>{ const mv=lastMove(c.it); return fcard(c, back.has(c.label)?"drop":"", `${mv&&mv.a!=="out"?`<div class="fcr">Back ${E(tm(mv.t))} · ${E(mv.who||"")}</div>`:""}<button type="button" class="fc-edit" data-fce="${c.i}" title="Change status">⋯</button>${editor(c)}`); };
     box.innerHTML=`<div class="fc-hero">${stat(inBox.length,"In the red box","#E10600","🟥")}${stat(out.length,"Out in trucks","#F5B301","🚚")}${stat(late,"Out 24 hrs or more",late?"#ef4444":"#3f3f46",late?"⚠️":"✅")}</div>
       <div class="fc-sub"><span>${cs.length} cards</span><span class="dot"></span><span>${cs.filter(c=>/fuel only/i.test(c.restrictions)).length} fuel only</span><span class="dot"></span><span>QT Fleet Plus (WEX) · good thru Jul 31, 2031</span><span class="dot"></span><span>${EQ?"Live from the equipment app · "+E(tm(EQ.updated)):"Loading the equipment app…"}</span></div>
       <div class="fc-sec"><h3>Out now</h3><i>${out.length}</i><hr></div>
