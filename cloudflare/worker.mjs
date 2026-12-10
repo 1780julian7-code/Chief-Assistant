@@ -79,10 +79,11 @@ export default {
         await setup(env);
         if (url.pathname === "/api/_migrate/import" && req.method === "POST") return await importBatch(req, env);
         if (url.pathname === "/api/_health") { const p = await env.DB.prepare("SELECT value FROM config WHERE key = '__primary'").first().catch(() => null); return J({ ok: true, where: "cloudflare", settings: cfg.keys.length, primary: !!(p && p.value === "1"), at: new Date().toISOString() }); }
-        // the switch: turn this Worker's 5-minute alerts on (same pairing token as the copy)
+        // the switch: turn this Worker's 5-minute alerts on (CHIEF's API key, or the copy's pairing token)
         if (url.pathname === "/api/_migrate/primary" && req.method === "POST") {
           const b = await req.json().catch(() => ({})); const have = await env.DB.prepare("SELECT value FROM config WHERE key = '__migrate_token'").first();
-          if (!have || !same(have.value, String(b.token || ""))) return J({ ok: false, error: "not allowed" }, 403);
+          const byKey = same(req.headers.get("x-api-key") || "", process.env.CHIEF_API_KEY || "");
+          if (!byKey && (!have || !same(have.value, String(b.token || "")))) return J({ ok: false, error: "not allowed" }, 403);
           await env.DB.prepare("INSERT INTO config (key, value) VALUES ('__primary', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(b.on === false ? "0" : "1").run();
           return J({ ok: true, primary: b.on !== false });
         }
