@@ -894,8 +894,8 @@ export async function fuelCardMoves(moves) {
   if (res.some((r) => r.moved || r.added || r.ok)) await fcSave(doc);
   // tell Peter's app about moves made on CHIEF's side (never echo his own moves back)
   for (let i = 0; i < moves.length; i++) { const m = moves[i], r = res[i];
-    if (m.push && r.moved) await fleetPush("fuelcard", { card: r.card.label, to: FC_FROM[r.card.place], truck: r.card.truck || undefined, jobNum: r.card.jobNum || undefined, by: r.card.by || "Dispatch", via: r.card.via || "CHIEF", at: r.card.placeAt }); }
-  return res.map((r) => ({ ok: r.ok, error: r.error, label: r.card && r.card.label, moved: !!r.moved, stale: !!r.stale, added: !!r.added }));
+    if (m.push && r.moved) r.pushed = await fleetPush("fuelcard", { card: r.card.label, to: FC_FROM[r.card.place], truck: r.card.truck || undefined, jobNum: r.card.jobNum || undefined, by: r.card.by || "Dispatch", via: r.card.via || "CHIEF", at: r.card.placeAt }); }
+  return res.map((r) => ({ ok: r.ok, error: r.error, label: r.card && r.card.label, moved: !!r.moved, stale: !!r.stale, added: !!r.added, fleet: r.pushed ? r.pushed.status : undefined, fleetSaid: r.pushed && r.pushed.status >= 300 ? r.pushed.body : undefined }));
 }
 // load everything from Peter's app (fleet_api what:"fuelcards"); shape kept for checking, never card numbers
 export async function fuelCardsFromFleet() {
