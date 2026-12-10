@@ -4205,6 +4205,7 @@ body.pro .mnav button.on,body.pro .mnav button.on span{color:#ff6b70!important}
     {id:"alerts", title:"Alerts", sub:"Every alert CHIEF has sent to your phone, newest first: job status, crews, customer confirmations, equipment and reminders. New ones chime and pop up here too."},
     {id:"claims", title:"Claims", sub:"Open claims from SmartMoving (Customer Service › Claims) with their items and the job and crew each one came from, plus claims from Peter's Fleet App."},
     {id:"vaults", title:"Vaults", sub:"Every customer's storage in WHS, WHS B and the FHM PODs: where each vault and POD sits. Search, filter, or download it as Excel."},
+    {id:"fuelcards", title:"Fuel Cards", sub:"QT Fleet Plus (WEX) fuel cards: which truck each one belongs to, fuel-only cards, status, expiry and who has it. No card numbers are kept here."},
     {id:"devices", title:"iPads", sub:"Your Field iPads from SimpleMDM: iPadOS updates, where they are, battery and phone numbers. Kept current on its own."},
     {id:"equipment", title:"Equipment", sub:"Live from the equipment app: what's checked out, who has it, which trailer, and every check in and check out.", panel:"p-equip"},
     {id:"inspect", title:"Inspections", sub:"Truck and trailer inspections, units out of service, equipment and alerts from the Firehouse Fleet App."},
@@ -4236,7 +4237,7 @@ body.pro .mnav button.on,body.pro .mnav button.on span{color:#ff6b70!important}
   PAGES.forEach(p=>{ if(p.panel){ const w=document.createElement("div"); w.className="pg-wide"; w.appendChild($(p.panel)); sec[p.id].appendChild(w); } });
   // sidebar: one entry per page
   const nav=document.querySelector("#proSide .ps-nav");
-  const ICON={jobs:"✅",crewjobs:"🚚",jobtrack:"📡",custconf:"✅",alerts:"🔔",claims:"🧾",vaults:"🔐",inspect:"🛡",devices:"📱",motivation:"🔥",tips:"💡",documents:"📄",overview:"◧",schedule:"▦",calls:"☎",duties:"☑",team:"👷",inbox:"✉",equipment:"⌁",notes:"✍",music:"♫"};
+  const ICON={jobs:"✅",crewjobs:"🚚",jobtrack:"📡",custconf:"✅",alerts:"🔔",claims:"🧾",fuelcards:"⛽",vaults:"🔐",inspect:"🛡",devices:"📱",motivation:"🔥",tips:"💡",documents:"📄",overview:"◧",schedule:"▦",calls:"☎",duties:"☑",team:"👷",inbox:"✉",equipment:"⌁",notes:"✍",music:"♫"};
   const TILE={schedule:"p-events",calls:"p-reminders",duties:"p-duties",team:"p-crew",inbox:"p-inbox",equipment:"p-equip",notes:"p-notes",music:"p-music"};
   const GRP={crewjobs:"Dispatch",schedule:"Day planner",team:"People & mail",tips:"Crew corner"};
   if(nav) nav.innerHTML=PAGES.map(p=>`${GRP[p.id]?`<div class="ps-grp">${GRP[p.id]}</div>`:""}<button class="ps-item" data-pg="${p.id}"><span class="ic">${ICON[p.id]||"•"}</span>${E(p.id==="duties"?"Daily duties":p.id==="calls"?"Calls":p.title)}${TILE[p.id]?`<span class="ct" data-ct="${TILE[p.id]}"></span>`:""}</button>`).join("");
@@ -8428,6 +8429,51 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
   sec.addEventListener("input",e=>{ if(e.target.id!=="clmQ") return; q=e.target.value; const pos=e.target.selectionStart; paint(); const i=document.getElementById("clmQ"); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(x){} } });
   let wasOn=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!wasOn){ paint(); load(); } wasOn=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
   setTimeout(load,3500); setInterval(load,5*60000); if(sec.classList.contains("on")) paint();
+})();
+</script>
+<style id="fuelCss">
+#pg-fuelcards .fc-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+#pg-fuelcards .fc-tile{border-radius:12px;background:linear-gradient(180deg,#1f1f22,#18181a);border:1px solid rgba(255,255,255,.08);border-top:2px solid #E10600;padding:12px 14px}
+#pg-fuelcards .fc-tile b{display:block;font:800 26px Inter,system-ui,sans-serif;color:#F5B301}
+#pg-fuelcards .fc-tile span{font-size:12px;color:#a8a29e}
+#pg-fuelcards .fc-note{font-size:12.5px;color:#a8a29e;margin:0 0 10px}
+#pg-fuelcards .fc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+#pg-fuelcards .fc-card{border-radius:12px;background:linear-gradient(180deg,#1f1f22,#18181a);border:1px solid rgba(255,255,255,.08);border-left:4px solid #22c55e;padding:11px 13px}
+#pg-fuelcards .fc-card.wait{border-left-color:#f97316}
+#pg-fuelcards .fc-card.chk{box-shadow:inset 0 0 0 1px rgba(250,204,21,.45)}
+#pg-fuelcards .fc-top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+#pg-fuelcards .fc-top b{font:800 17px Inter,system-ui,sans-serif;color:#fff}
+#pg-fuelcards .fc-pill{border-radius:6px;padding:2px 8px;font:800 11px Inter,system-ui,sans-serif;background:rgba(34,197,94,.16);color:#86efac}
+#pg-fuelcards .fc-card.wait .fc-pill{background:rgba(249,115,22,.18);color:#fdba74}
+#pg-fuelcards .fc-l{font-size:12.5px;color:#cfc9c4;margin-top:3px;line-height:1.45}
+#pg-fuelcards .fc-fo{display:inline-block;margin-top:5px;border-radius:6px;padding:2px 7px;font:800 11px Inter,system-ui,sans-serif;background:rgba(59,130,246,.16);color:#93c5fd}
+#pg-fuelcards .fc-warn{margin-top:5px;font-size:12px;color:#fde047}
+#pg-fuelcards .fc-with{margin-top:7px;display:flex;gap:6px;align-items:center}
+#pg-fuelcards .fc-with input,#pg-fuelcards .fc-with select{flex:1;min-width:0;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#f5f1ef;font:600 12.5px Inter,system-ui,sans-serif;padding:6px 8px}
+</style>
+<script id="fuelPage">
+/* ===== FUEL CARDS: which truck each QT Fleet Plus (WEX) card belongs to, fuel-only, status, expiry, who has it.
+   Card and account numbers are never stored in CHIEF. ===== */
+(()=>{ const sec=document.getElementById("pg-fuelcards"); if(!sec) return; const live=typeof api==="function"&&typeof PASS!=="undefined";
+  const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const say=m=>{ try{ toast(m); }catch(e){} };
+  let C={cards:[],updated:null}, err="";
+  async function load(){ if(!live){ err="Open CHIEF on the website to see fuel cards."; return; } if(!PASS){ setTimeout(load,3000); return; }
+    try{ C=await api("/api/fuelcards"); err=""; }catch(e){ err=String(e.message||e); } if(sec.classList.contains("on")) paint(); }
+  async function save(){ try{ await api("/api/fuelcards",{method:"PUT",body:{cards:C.cards}}); say("Fuel cards saved"); }catch(e){ say("Couldn't save: "+(e.message||e)); } }
+  function paint(){ let box=sec.querySelector(".fc-body"); if(!box){ sec.insertAdjacentHTML("beforeend",`<div class="fc-body"></div>`); box=sec.querySelector(".fc-body"); }
+    const cs=C.cards||[], act=cs.filter(c=>/active/i.test(c.status)), wait=cs.filter(c=>/wait/i.test(c.status)), fo=cs.filter(c=>/fuel only/i.test(c.restrictions)), chk=cs.filter(c=>c.check);
+    const tile=(v,t)=>`<div class="fc-tile"><b>${v}</b><span>${t}</span></div>`;
+    box.innerHTML=`<div class="fc-tiles">${tile(cs.length,"cards")}${tile(act.length,"active")}${tile(fo.length,"fuel only")}${tile(wait.length,"waiting on card")}${tile(chk.length,"to double-check")}</div>
+      <p class="fc-note">QT Fleet Plus (WEX) · all active cards good thru Jul 31, 2031. Card and account numbers aren't kept in CHIEF; they stay on your private sheet. ${err?E(err):""}</p>
+      <div class="fc-grid">${cs.map((c,i)=>`<div class="fc-card ${/wait/i.test(c.status)?"wait":""} ${c.check?"chk":""}"><div class="fc-top"><b>${E(c.label)}</b><span class="fc-pill">${E(c.status||"Active")}</span></div>
+        ${c.vehicle?`<div class="fc-l">${E(c.vehicle)}</div>`:""}<div class="fc-l">${c.cardId?"Card "+E(c.cardId)+" · ":""}${c.expires?"expires "+E(c.expires):""}</div>
+        ${/fuel only/i.test(c.restrictions)?`<span class="fc-fo">⛽ Fuel only</span>`:""}${c.notes?`<div class="fc-l" style="color:#a8a29e">${E(c.notes)}</div>`:""}${c.check?`<div class="fc-warn">⚠ Double-check: ${E(c.check)}</div>`:""}
+        <div class="fc-with"><input data-fcw="${i}" placeholder="Who has it now (in truck, office…)" value="${E(c.withWho||"")}"><select data-fcs="${i}">${["Active","Waiting on card","Lost","Cancelled"].map(o=>`<option ${o===(c.status||"Active")?"selected":""}>${o}</option>`).join("")}</select></div></div>`).join("")||`<div class="fc-note">No fuel cards yet.</div>`}</div>`; }
+  sec.addEventListener("change",e=>{ const w=e.target.closest("[data-fcw]"), s=e.target.closest("[data-fcs]");
+    if(w){ C.cards[+w.dataset.fcw].withWho=w.value.trim(); save(); } if(s){ C.cards[+s.dataset.fcs].status=s.value; save(); paint(); } });
+  let wasOn=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!wasOn){ paint(); load(); } wasOn=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
+  setTimeout(load,4000); if(sec.classList.contains("on")) paint();
 })();
 </script>
 </body>
