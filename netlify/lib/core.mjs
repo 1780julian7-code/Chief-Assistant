@@ -907,5 +907,6 @@ export async function fuelCardsFromFleet() {
     by: x.by || x.movedBy || x.moved_by, via: x.via || "Fleet App", note: x.note, soft: true, at: x.at || x.movedAt || x.moved_at || x.updatedAt || x.updated_at }));
   const res = moves.length ? await fuelCardMoves(moves) : [];
   const first = list[0] || {};
-  return { count: list.length, topKeys: Array.isArray(d) ? ["(list)"] : Object.keys(d), cardKeys: Object.keys(first), results: res };
+  const shape = (v) => (v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x && typeof x === "object" ? "object" : typeof x === "string" ? (/\d{5,}/.test(x) ? "string(number)" : x.length > 40 ? "string" : x) : typeof x])) : typeof v === "string" ? (/\d{5,}/.test(v) ? "string(number)" : v) : typeof v);
+  return { count: list.length, topKeys: Array.isArray(d) ? ["(list)"] : Object.keys(d), cardKeys: Object.keys(first), location: list.slice(0, 16).map((x) => [x.label, shape(x.location), shape(x.status), shape(x.notTurnedIn)]), results: res };
 }
