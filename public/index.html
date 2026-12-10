@@ -8609,8 +8609,8 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
 #pg-equipment .eqp-th2{width:44px;height:44px;border-radius:9px;object-fit:cover;background:#111;border:1px solid rgba(255,255,255,.1);display:grid;place-items:center;font:800 18px Inter,system-ui,sans-serif;color:var(--eq-red)}
 #pg-equipment .eqp-o b{display:block;font:700 14px Inter,system-ui,sans-serif;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #pg-equipment .eqp-o small{display:block;font-size:12px;color:#a8a29e;margin-top:2px}
-#pg-equipment .eqp-o .tm{font:800 12px Inter,system-ui,sans-serif;color:var(--eq-amber);text-align:right;white-space:nowrap}
-#pg-equipment .eqp-o.late .tm{color:#fca5a5}
+#pg-equipment .eqp-o .eqp-tm{font:800 12px Inter,system-ui,sans-serif;color:var(--eq-amber);text-align:right;white-space:nowrap}
+#pg-equipment .eqp-o.late .eqp-tm{color:#fca5a5}
 /* activity */
 #pg-equipment .eqp-feed{border-radius:14px;background:#17171a;border:1px solid rgba(255,255,255,.08);padding:6px 0;max-height:520px;overflow:auto}
 #pg-equipment .eqp-day{padding:10px 16px 4px;font:800 10.5px Inter,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#7d7672}
@@ -8620,7 +8620,7 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
 #pg-equipment .eqp-a b{display:block;font:700 13.5px Inter,system-ui,sans-serif;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #pg-equipment .eqp-a small{display:block;font-size:12px;color:#a8a29e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #pg-equipment .eqp-a small em{font-style:normal;font-weight:800;color:var(--k)}
-#pg-equipment .eqp-a .tm{font:700 11.5px Inter,system-ui,sans-serif;color:#8c8580;white-space:nowrap}
+#pg-equipment .eqp-a .eqp-tm{font:700 11.5px Inter,system-ui,sans-serif;color:#8c8580;white-space:nowrap}
 /* problems */
 #pg-equipment .eqp-pb{display:flex;flex-direction:column;gap:8px}
 #pg-equipment .eqp-p{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;border-radius:12px;padding:11px 14px;background:linear-gradient(90deg,rgba(239,68,68,.12),rgba(239,68,68,.02));border:1px solid rgba(239,68,68,.35)}
@@ -8718,11 +8718,11 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
     const byT={}; co.forEach(o=>{ const t=o.truck||"No trailer"; (byT[t]=byT[t]||[]).push(o); });
     const tks=Object.keys(byT).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
     const outHtml=tks.length?`<div class="eqp-trk">${tks.map(t=>{ const xs=byT[t].sort((a,b)=>String(a.since||"").localeCompare(String(b.since||""))); const anyLate=xs.some(isLate);
-      return `<div class="eqp-t ${anyLate?"late":""}"><div class="eqp-th"><b>🚛 ${E(t)}</b><span>${xs.length} out</span></div>${xs.map(o=>`<div class="eqp-o ${isLate(o)?"late":""}">${thumb(o.id,o.name)}<div><b>${E(base(o.name))}</b><small>👤 ${E(o.with||"Unknown")}${o.since?" · since "+E(hrs(o.since)<24?clock(o.since):new Date(o.since).toLocaleDateString([],{month:"short",day:"numeric"})):""}</small></div><div class="tm">${isLate(o)?"⚠ ":""}${E(o.since?ago(o.since):(o.days?o.days+" days":"Today"))}</div></div>`).join("")}</div>`; }).join("")}</div>`
+      return `<div class="eqp-t ${anyLate?"late":""}"><div class="eqp-th"><b>🚛 ${E(t)}</b><span>${xs.length} out</span></div>${xs.map(o=>`<div class="eqp-o ${isLate(o)?"late":""}">${thumb(o.id,o.name)}<div><b>${E(base(o.name))}</b><small>👤 ${E(o.with||"Unknown")}${o.since?" · since "+E(hrs(o.since)<24?clock(o.since):new Date(o.since).toLocaleDateString([],{month:"short",day:"numeric"})):""}</small></div><div class="eqp-tm">${isLate(o)?"⚠ ":""}${E(o.since?ago(o.since):(o.days?o.days+" days":"Today"))}</div></div>`).join("")}</div>`; }).join("")}</div>`
       :`<div class="eqp-empty"><b>✅</b>Everything is checked in.</div>`;
     // activity, grouped by day
     let lastDay=""; const feed=(EQ.recent||[]).slice(0,25).map(h=>{ const a=ACT[h.a]||["•",h.a,"#94a3b8"], dl=dayLbl(h.t), head=dl!==lastDay?`<div class="eqp-day">${E(dl)}</div>`:""; lastDay=dl;
-      return `${head}<div class="eqp-a" style="--k:${a[2]}"><div class="d">${a[0]}</div><div><b>${E(base(h.name))}${h.q>1?" ×"+E(h.q):""}</b><small><em>${E(a[1])}</em> · ${E(h.who||"")}${h.truck?" · "+E(h.truck):""}${h.note?" · "+E(h.note):""}</small></div><div class="tm">${E(clock(h.t))}</div></div>`; }).join("");
+      return `${head}<div class="eqp-a" style="--k:${a[2]}"><div class="d">${a[0]}</div><div><b>${E(base(h.name))}${h.q>1?" ×"+E(h.q):""}</b><small><em>${E(a[1])}</em> · ${E(h.who||"")}${h.truck?" · "+E(h.truck):""}${h.note?" · "+E(h.note):""}</small></div><div class="eqp-tm">${E(clock(h.t))}</div></div>`; }).join("");
     // problems: equipment app repairs + problems logged in CHIEF
     const pb=[...rep.map(r=>`<div class="eqp-p"><div><b>🛠 ${E(r.name)}</b><small>Needs repair in the equipment app${r.note?" · "+E(r.note):""}</small></div><span></span></div>`),
       ...notes.map(n=>`<div class="eqp-p"><div><b>${E(n.text.replace(/^🛠 Equipment:\s*/,""))}</b><small>Logged in CHIEF${n.created?" · "+E(new Date(n.created).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})):""}</small></div><button type="button" data-eqfix="${E(n.id)}">Fixed ✓</button></div>`)].join("");
