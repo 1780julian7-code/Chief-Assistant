@@ -794,7 +794,7 @@ export async function claimsData() {
   let fleet = [];
   // newest first; a claim sent again ("claim.updated") replaces the older copy
   try { const seen = new Set(); fleet = (await fleetEvents()).filter((e) => /claim/i.test(e.event || "") || /claim/i.test((e.data && e.data.type) || "")).map((e) => ({ id: (e.data && e.data.id) || e.id, at: e.sentAt || e.receivedAt, ...(e.data || {}) })).filter((c) => { const k = String(c.id); if (seen.has(k)) return false; seen.add(k); return true; }); } catch (e) {}
-  try { const r = await fetchFleet("claims", {}, { maxAgeMs: 300000 }); const list = Array.isArray(r) ? r : (r && (r.claims || r.data)) || []; if (Array.isArray(list) && list.length) { const seen = new Set(fleet.map((x) => String(x.id))); list.forEach((c) => { if (!seen.has(String(c.id))) fleet.push(c); }); } } catch (e) {}
+  try { const r = await fetchFleet("claims", { status: "all" }, { maxAgeMs: 120000 }); const list = Array.isArray(r) ? r : (r && (r.claims || r.data)) || []; if (Array.isArray(list) && list.length) { const seen = new Set(fleet.map((x) => String(x.id))); list.forEach((c) => { if (!seen.has(String(c.id))) fleet.push(c); }); } } catch (e) {}
   return { sm, details, fleet };
 }
 // The CHIEF jobs a claim's job # (SmartMoving reference) points to: day, trucks, leads and movers
