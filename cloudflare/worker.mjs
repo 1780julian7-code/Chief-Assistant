@@ -78,7 +78,14 @@ export default {
       try {
         await setup(env);
         if (url.pathname === "/api/_migrate/import" && req.method === "POST") return await importBatch(req, env);
-        if (url.pathname === "/api/_health") return J({ ok: true, where: "cloudflare", settings: cfg.keys.length, at: new Date().toISOString() });
+        if (url.pathname === "/api/_health") { const p = await env.DB.prepare("SELECT value FROM config WHERE key = '__primary'").first().catch(() => null); return J({ ok: true, where: "cloudflare", settings: cfg.keys.length, primary: !!(p && p.value === "1"), at: new Date().toISOString() }); }
+        // the switch: turn this Worker's 5-minute alerts on (same pairing token as the copy)
+        if (url.pathname === "/api/_migrate/primary" && req.method === "POST") {
+          const b = await req.json().catch(() => ({})); const have = await env.DB.prepare("SELECT value FROM config WHERE key = '__migrate_token'").first();
+          if (!have || !same(have.value, String(b.token || ""))) return J({ ok: false, error: "not allowed" }, 403);
+          await env.DB.prepare("INSERT INTO config (key, value) VALUES ('__primary', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(b.on === false ? "0" : "1").run();
+          return J({ ok: true, primary: b.on !== false });
+        }
         const h = route(url.pathname);
         if (h) return await h(req, { waitUntil: (p) => ctx.waitUntil(p) });
         return J({ error: "not found" }, 404);
@@ -88,6 +95,9 @@ export default {
   },
   async scheduled(event, env, ctx) {
     await setup(env);
+    // until the Netlify address points here, Netlify's own 5-minute schedule is still running: don't alert twice
+    const on = await env.DB.prepare("SELECT value FROM config WHERE key = '__primary'").first().catch(() => null);
+    if (!on || on.value !== "1") { console.log("CHIEF alerts: waiting for the switch from Netlify"); return; }
     ctx.waitUntil(runAlerts().then((r) => console.log("CHIEF alerts", JSON.stringify(r))).catch((e) => console.log("CHIEF alerts failed", String(e && e.message || e))));
   },
 };
