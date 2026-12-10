@@ -8535,6 +8535,7 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
 #pg-fuelcards .fcard.go:hover .fcgo,#pg-fuelcards .fcard .fcgo.on{opacity:1}
 @media (hover:none){#pg-fuelcards .fcard.go .fcgo{inset:auto 4px 4px 4px;flex-direction:row;padding:0;background:none;opacity:1}
   #pg-fuelcards .fcard.go .fcgo button{flex:1;padding:4px 4px;font-size:10px;box-shadow:0 2px 6px rgba(0,0,0,.5)}#pg-fuelcards .fcard.go .fcr{display:none}#pg-fuelcards .fcard.go .fc-edit{top:26px;bottom:auto}}
+#pg-fuelcards .fc-via{display:inline-block;margin-left:6px;border-radius:999px;padding:1px 8px;font:800 10.5px Inter,system-ui,sans-serif;background:rgba(96,165,250,.16);color:#93c5fd;vertical-align:1px}
 #pg-fuelcards .fc-backs{display:flex;gap:6px;justify-content:flex-end;margin-top:8px}
 #pg-fuelcards .fc-backs .fc-back{margin:0}
 #pg-fuelcards .fc-back.off{border-color:rgba(96,165,250,.5);background:rgba(59,130,246,.12);color:#bfdbfe}
@@ -8558,29 +8559,36 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
   const since=id=>{ const o=(EQ&&EQ.checkedOut||[]).find(x=>String(x.id).split("#")[0]===id); return o&&o.since; };
   const tm=t=>t?new Date(t).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"}):"";
   const ms=t=>{ const n=Date.parse(t||""); return isNaN(n)?0:n; };
-  // where a card is: out → in a truck; checked in after the office last put it away → red box; otherwise → office
-  const placeOf=c=>{ if(c.it&&c.it.out) return "out"; const li=lastIn(c.it); if(li&&ms(li.t)>ms(c.placeAt)) return "box"; return c.place==="box"?"box":"office"; };
+  // where a card is, newest move wins: what CHIEF / the Fleet App recorded (office desk, red box, truck, job) or the latest
+  // equipment app scan (out → in a truck, checked back in → red box)
+  const stateOf=c=>{ const s={pl:c.place==="truck"||c.place==="job"?"out":c.place==="box"?"box":"office",at:ms(c.placeAt),truck:c.truck||"",jobNum:c.jobNum||"",by:c.by||"",via:c.via||""};
+    let e=null; if(c.it&&c.it.out) e={pl:"out",at:ms(since(c.it.id)),truck:c.it.truck||"",jobNum:"",by:c.it.with||"",via:"equipment app"};
+    else { const li=lastIn(c.it); if(li) e={pl:"box",at:ms(li.t),truck:"",jobNum:"",by:li.who||"",via:"equipment app"}; }
+    return e&&e.at>s.at?e:s; };
+  const placeOf=c=>stateOf(c).pl;
   async function loadEq(fresh){ if(!live||!PASS) return; try{ EQ=await api("/api/equipment"+(fresh?"?fresh=1":"")); }catch(e){} if(sec.classList.contains("on")) paint(); }
   const busy=new Set();
   const TRUCKS=[...Array.from({length:13},(_,i)=>"TRK "+String(i+1).padStart(2,"0")),"BOX TRK","FUEL TRK"];
-  function setPlace(i, place, quiet){ const c=C.cards[i]; if(!c) return; const li=lastIn(eqFor(c)); c.place=place; c.placeAt=new Date(Math.max(Date.now(), li?ms(li.t)+1000:0)).toISOString(); save(quiet); }
+  // moves with no equipment app change (put away in the office / red box, or a card the equipment app doesn't have): server records it and tells the Fleet App
+  async function places(list){ list.forEach(p=>busy.add(p.label)); paint();
+    try{ await api("/api/fuelcards",{method:"POST",body:{places:list}}); }catch(e){ say("Couldn't move: "+(e.message||e)); }
+    await load(); list.forEach(p=>busy.delete(p.label)); paint(); }
   // put a card in a truck, or check it back in, from CHIEF: goes through the equipment app so crews and Peter see it too
-  async function move(c, action, truck, person, to){ if(!c.it){ say("This card isn't in the equipment app yet."); return; }
+  async function move(c, action, truck, person, to, jobNum){
+    const msg=action==="out"?`⛽ ${c.label} card is in ${truck}${jobNum?" on job #"+jobNum:""} with ${person}`:to==="office"?`🏢 ${c.label} card is back in the office`:`🟥 ${c.label} card is in the red box`;
+    if(!c.it){ await places([{label:c.label,place:action==="out"?"truck":to==="office"?"office":"box",truck,jobNum,by:person||"Dispatch"}]); say(msg); return; }
     busy.add(c.label); paint(); say(action==="out"?`Putting the ${c.label} card in ${truck}…`:`Checking the ${c.label} card back in…`);
-    let ok=false;
-    try{ const r=await api("/api/fuelcards",{method:"POST",body:{move:{id:c.it.id,action,truck,person}}}); ok=!!(r&&r.ok);
-      if(ok) say(action==="out"?`⛽ ${c.label} card is in ${truck} with ${person}`:to==="office"?`🏢 ${c.label} card is back in the office`:`🟥 ${c.label} card is in the red box`);
-      else say("Didn't move: "+((r&&r.skipped||[]).join(", ")||(r&&r.error)||"the equipment app said no")); }
+    try{ const r=await api("/api/fuelcards",{method:"POST",body:{move:{id:c.it.id,label:c.label,action,truck,person,to,jobNum}}});
+      if(r&&r.ok) say(msg); else say("Didn't move: "+((r&&r.skipped||[]).join(", ")||(r&&r.error)||"the equipment app said no")); }
     catch(e){ say("Couldn't move the card: "+(e.message||e)); }
-    await loadEq(true); busy.delete(c.label);
-    if(ok&&action==="in"&&to==="office") setPlace(c.i,"office",true);
-    paint(); }
+    await Promise.all([loadEq(true), load()]); busy.delete(c.label); paint(); }
   function askOut(c){ const crew=[...new Set((state.crew||[]).map(x=>String(x.name||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
     openModal(`PUT ${c.label} FUEL CARD IN A TRUCK`,[
       {name:"truck",label:"Which truck?",type:"select",value:TRUCKS.includes(c.label)?c.label:"",options:[{v:"",l:"— pick a truck —"},...TRUCKS.map(t=>({v:t,l:t+(t===c.label?" (this card's truck)":"")}))]},
-      {name:"person",label:"Who has it?",type:"select",value:"Dispatch",options:[{v:"Dispatch",l:"Dispatch (me)"},...crew.map(n=>({v:n,l:n}))]}],
-      d=>{ if(!d.truck){ say("Pick a truck"); return; } move(c,"out",d.truck,d.person||"Dispatch"); },
-      `<p style="margin:2px 0 10px;font-size:12.5px;color:#a8a29e">It shows as checked out in the equipment app, the same as if the crew scanned it. When the crew checks it back in, it goes to the red box.</p>`); }
+      {name:"person",label:"Who has it?",type:"select",value:"Dispatch",options:[{v:"Dispatch",l:"Dispatch (me)"},...crew.map(n=>({v:n,l:n}))]},
+      {name:"job",label:"Job # (optional)",placeholder:"e.g. 151142-1"}],
+      d=>{ if(!d.truck){ say("Pick a truck"); return; } move(c,"out",d.truck,d.person||"Dispatch","",String(d.job||"").trim().replace(/^#/,"")); },
+      `<p style="margin:2px 0 10px;font-size:12.5px;color:#a8a29e">It shows as checked out in the equipment app and in the Fleet App. When the crew checks it back in, it goes to the red box.</p>`); }
   async function load(){ if(!live){ err="Open CHIEF on the website to see fuel cards."; return; } if(!PASS){ setTimeout(load,3000); return; }
     try{ C=await api("/api/fuelcards"); err=""; }catch(e){ err=String(e.message||e); } if(sec.classList.contains("on")) paint(); }
   let saveT=null;
@@ -8593,46 +8601,45 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
       <div class="fcu">${E(c.label)}</div><div class="fcm"><span>${c.cardId?"•••• "+E(c.cardId):""}</span><span>07/31</span></div>${extra||""}</div>`;
   function paint(){ let box=sec.querySelector(".fc-body"); if(!box){ sec.insertAdjacentHTML("beforeend",`<div class="fc-body"></div>`); box=sec.querySelector(".fc-body"); }
     const cs=(C.cards||[]).map((c,i)=>({...c,i,it:eqFor(c)})), active=cs.filter(c=>!/wait|lost|cancel/i.test(c.status||""));
-    active.forEach(c=>c.pl=placeOf(c));
-    // remember returns: a crew check-in stays "red box" even after it drops off the equipment app's recent list
-    let fix=false; active.forEach(c=>{ if(c.pl==="box"&&C.cards[c.i].place!=="box"){ const li=lastIn(c.it); if(li){ C.cards[c.i].place="box"; C.cards[c.i].placeAt=li.t; fix=true; } } }); if(fix&&EQ) save(true);
-    const out=active.filter(c=>c.pl==="out").sort((a,b)=>String(since(a.it.id)||"").localeCompare(String(since(b.it.id)||"")));
-    const rbox=active.filter(c=>c.pl==="box").sort((a,b)=>ms((lastIn(b.it)||{}).t)-ms((lastIn(a.it)||{}).t)), office=active.filter(c=>c.pl==="office");
+    active.forEach(c=>{ c.st=stateOf(c); c.pl=c.st.pl; });
+    const out=active.filter(c=>c.pl==="out").sort((a,b)=>a.st.at-b.st.at);
+    const rbox=active.filter(c=>c.pl==="box").sort((a,b)=>b.st.at-a.st.at), office=active.filter(c=>c.pl==="office");
     const waiting=cs.filter(c=>/wait/i.test(c.status||"")), gone=cs.filter(c=>/lost|cancel/i.test(c.status||""));
     const hrs=t=>t?(Date.now()-new Date(t).getTime())/36e5:0, ago=t=>{ const h=hrs(t); return h<1?Math.max(1,Math.round(h*60))+" min":h<24?Math.round(h)+" hr":Math.round(h/24)+" days"; };
-    const late=out.filter(c=>hrs(since(c.it.id))>=24).length;
+    const late=out.filter(c=>c.st.at&&hrs(c.st.at)>=24).length;
     const t=tab||(rbox.length?"box":"office");
     const stat=(n,l,c,e,k)=>`<button type="button" class="fc-stat ${k&&k===t?"sel":""}" ${k?`data-fctab="${k}"`:""} style="--c:${c}"><em>${e}</em><b>${n}</b><span>${l}</span></button>`;
     const editor=c=>editing===String(c.i)?`<select data-fcs="${c.i}">${["Active","Waiting on card","Lost","Cancelled"].map(o=>`<option ${o===(c.status||"Active")?"selected":""}>${o}</option>`).join("")}</select>`:"";
     const nowOut=new Set(out.map(c=>c.label)), back=new Set(wasOut?[...wasOut].filter(l=>!nowOut.has(l)):[]); wasOut=nowOut;
     const acts=(c,where)=>busy.has(c.label)?`<div class="fcgo on"><span>Moving…</span></div>`
       :`<div class="fcgo"><button type="button" data-fcact="truck" data-i="${c.i}">🚚 Put in truck</button>${where==="box"?`<button type="button" class="alt" data-fcact="office" data-i="${c.i}">🏢 To office</button>`:`<button type="button" class="alt" data-fcact="box" data-i="${c.i}">🟥 To red box</button>`}</div>`;
-    const boxCard=c=>{ const li=lastIn(c.it); return fcard(c,(back.has(c.label)?"drop ":"")+(busy.has(c.label)?"busy":"go"),`${acts(c,"box")}${li?`<div class="fcr">Back ${E(tm(li.t))} · ${E(li.who||"")}</div>`:""}<button type="button" class="fc-edit" data-fce="${c.i}" title="Change status">⋯</button>${editor(c)}`, li?`Returned ${tm(li.t)} by ${li.who||"?"}`:""); };
-    const offCard=c=>fcard(c,"flat "+(busy.has(c.label)?"busy":"go"),`${acts(c,"office")}<button type="button" class="fc-edit" data-fce="${c.i}" title="Change status">⋯</button>${editor(c)}`);
+    const viaTxt=s=>/fleet/i.test(s.via||"")?" · Fleet App":"";
+    const boxCard=c=>{ const s=c.st; return fcard(c,(back.has(c.label)?"drop ":"")+(busy.has(c.label)?"busy":"go"),`${acts(c,"box")}${s.at>1?`<div class="fcr">Back ${E(tm(s.at))}${s.by?" · "+E(s.by):""}${viaTxt(s)}</div>`:""}<button type="button" class="fc-edit" data-fce="${c.i}" title="Change status">⋯</button>${editor(c)}`, s.at>1?`In the red box since ${tm(s.at)}${s.by?" · "+s.by:""}${viaTxt(s)}`:""); };
+    const offCard=c=>fcard(c,"flat "+(busy.has(c.label)?"busy":"go"),`${acts(c,"office")}<button type="button" class="fc-edit" data-fce="${c.i}" title="Change status">⋯</button>${editor(c)}`, c.st.at>1?`At the ops desk since ${tm(c.st.at)}${c.st.by?" · "+c.st.by:""}${viaTxt(c.st)}`:"");
     box.innerHTML=`<div class="fc-hero">${stat(office.length,"In the office","#60a5fa","🏢","office")}${stat(rbox.length,"Red box · returned","#E10600","🟥","box")}${stat(out.length,"Out in trucks","#F5B301","🚚")}${stat(late,"Out 24 hrs or more",late?"#ef4444":"#3f3f46",late?"⚠️":"✅")}</div>
       <div class="fc-sub"><span>${cs.length} cards</span><span class="dot"></span><span>${cs.filter(c=>/fuel only/i.test(c.restrictions)).length} fuel only</span><span class="dot"></span><span>QT Fleet Plus (WEX) · good thru Jul 31, 2031</span><span class="dot"></span><span>${EQ?"Live from the equipment app · "+E(tm(EQ.updated)):"Loading the equipment app…"}</span></div>
       <div class="fc-sec"><h3>Out now</h3><i>${out.length}</i><hr>${office.length+rbox.length?`<button type="button" class="fc-put" data-fcpick>🚚 Put a card in a truck</button>`:""}</div>
-      <div class="fc-out">${out.map(c=>{ const s=since(c.it.id), b=busy.has(c.label); return `<div class="fc-orow ${hrs(s)>=24?"late":""}">${fcard(c,"out")}<div class="fc-who">With <b>${E(c.it.with||"?")}</b>${c.it.truck?" · "+E(c.it.truck):""}<small>${E(String(c.vehicle||"").replace(/^Firehouse Movers\s*·?\s*/,""))}${/fuel only/i.test(c.restrictions)?" · fuel only":""}</small></div><div class="fc-time">${s?E(ago(s))+" out<br><small style='color:#a8a29e;font-weight:600'>since "+E(tm(s))+"</small>":"out"}<div class="fc-backs">${b?`<button type="button" class="fc-back" disabled>Moving…</button>`:`<button type="button" class="fc-back" data-fcback="${c.i}" data-to="box" title="The crew gave it back: check it in and put it in the red box">↩ Red box</button><button type="button" class="fc-back off" data-fcback="${c.i}" data-to="office" title="Check it in and put it straight in the office">↩ Office</button>`}</div></div></div>`; }).join("")||`<div class="fc-empty">No fuel cards are out right now.</div>`}</div>
+      <div class="fc-out">${out.map(c=>{ const st=c.st, s=st.at>1?new Date(st.at).toISOString():"", b=busy.has(c.label); return `<div class="fc-orow ${s&&hrs(s)>=24?"late":""}">${fcard(c,"out")}<div class="fc-who">With <b>${E(st.by||"?")}</b>${st.truck?" · "+E(st.truck):""}${st.jobNum?" · job #"+E(st.jobNum):""}${/fleet/i.test(st.via)?` <span class="fc-via">Fleet App</span>`:""}<small>${E(String(c.vehicle||"").replace(/^Firehouse Movers\s*·?\s*/,""))}${/fuel only/i.test(c.restrictions)?" · fuel only":""}</small></div><div class="fc-time">${s?E(ago(s))+" out<br><small style='color:#a8a29e;font-weight:600'>since "+E(tm(s))+"</small>":"out"}<div class="fc-backs">${b?`<button type="button" class="fc-back" disabled>Moving…</button>`:`<button type="button" class="fc-back" data-fcback="${c.i}" data-to="box" title="The crew gave it back: check it in and put it in the red box">↩ Red box</button><button type="button" class="fc-back off" data-fcback="${c.i}" data-to="office" title="Check it in and put it straight in the office">↩ Office</button>`}</div></div></div>`; }).join("")||`<div class="fc-empty">No fuel cards are out right now.</div>`}</div>
       <div class="fc-tabs"><button type="button" data-fctab="office" class="${t==="office"?"on":""}">🏢 In office <i>${office.length}</i></button><button type="button" data-fctab="box" class="red ${t==="box"?"on":""}">🟥 Red box <i>${rbox.length}</i></button>
-        <span class="fc-hint">${t==="box"?"Cards crews brought back. Put them away in the office, or straight into a truck.":"Cards ready to go out. Tap one to put it in a truck."}</span>
+        <span class="fc-hint">${t==="box"?"Cards crews brought back to the red box at the clock-in kiosk. Put them away at the ops desk, or straight into a truck.":"Cards at the ops desk, ready to go out. Tap one to put it in a truck."}</span>
         ${t==="box"&&rbox.length?`<button type="button" class="fc-all" data-fcall>🏢 Move all ${rbox.length} to office</button>`:""}</div>
       ${t==="box"?`<div class="rb-wrap"><div class="rb-lid"></div><div class="rb-body"><div class="rb-tray">${rbox.map(boxCard).join("")||`<div class="rb-empty">The red box is empty. Cards land here when crews check them back in.</div>`}</div>
-        <div class="rb-front"><div class="rb-plate">RED BOX<small>RETURNED FUEL CARDS</small></div><div class="rb-count">${rbox.length}</div></div></div></div>`
+        <div class="rb-front"><div class="rb-plate">RED BOX<small>RETURNED CARDS · CLOCK-IN KIOSK</small></div><div class="rb-count">${rbox.length}</div></div></div></div>`
       :`<div class="of-wrap"><div class="of-body"><div class="of-tray">${office.map(offCard).join("")||`<div class="of-empty">No cards in the office. They're out in trucks or waiting in the red box.</div>`}</div>
-        <div class="of-front"><div class="of-handle"></div><div class="of-plate">OFFICE<small>READY TO GO OUT</small></div><div class="of-count">${office.length}</div></div></div></div>`}
+        <div class="of-front"><div class="of-handle"></div><div class="of-plate">OFFICE<small>OPS DESK · READY TO GO OUT</small></div><div class="of-count">${office.length}</div></div></div></div>`}
       ${waiting.length?`<div class="fc-sec"><h3>Waiting on card</h3><i>${waiting.length}</i><hr></div><div class="fc-wait">${waiting.map(c=>`<div class="fc-c"><button type="button" class="fc-edit" data-fce="${c.i}" title="Change status">⋯</button><div class="fc-tag">${E(c.label)}</div><div class="fc-veh">${E(c.notes||"Not in the office yet")}</div>${editor(c)}</div>`).join("")}</div>`:""}
       ${gone.length?`<div class="fc-sec"><h3>Lost or cancelled</h3><i>${gone.length}</i><hr></div><div class="fc-wait">${gone.map(c=>`<div class="fc-c"><button type="button" class="fc-edit" data-fce="${c.i}" title="Change status">⋯</button><div class="fc-tag">${E(c.label)}</div><div class="fc-veh">${E(c.status)}</div>${editor(c)}</div>`).join("")}</div>`:""}
-      <p class="fc-sub" style="margin-top:16px">Crews check cards out and in with the equipment app (same QR code); a card a crew checks back in goes to the red box. Card and account numbers aren't kept in CHIEF. ${err?E(err):""}</p>`; }
+      <p class="fc-sub" style="margin-top:16px">Crews check cards out and in with the equipment app (same QR code) or the Fleet App; a card a crew checks back in goes to the red box. Every move is shared with the Fleet App, and the newest move wins. Card and account numbers aren't kept in CHIEF. ${err?E(err):""}</p>`; }
   const cardAt=i=>{ const c=C.cards[+i]; return c?{...c,i:+i,it:eqFor(c)}:null; };
   sec.addEventListener("click",e=>{ const b=e.target.closest("[data-fce]"); if(b){ editing=editing===b.dataset.fce?"":b.dataset.fce; paint(); return; }
     if(e.target.closest("select")) return;
     const tb=e.target.closest("[data-fctab]"); if(tb){ tab=tb.dataset.fctab; paint(); return; }
     const ac=e.target.closest("[data-fcact]"); if(ac){ const c=cardAt(ac.dataset.i); if(!c||busy.has(c.label)) return; const k=ac.dataset.fcact;
-      if(k==="truck") askOut(c); else { setPlace(c.i,k,true); say(k==="office"?`🏢 ${c.label} card is in the office`:`🟥 ${c.label} card is in the red box`); paint(); } return; }
+      if(k==="truck") askOut(c); else { places([{label:c.label,place:k,by:"Dispatch"}]).then(()=>say(k==="office"?`🏢 ${c.label} card is in the office`:`🟥 ${c.label} card is in the red box`)); } return; }
     if(e.target.closest("[data-fcall]")){ const ids=(C.cards||[]).map((c,i)=>({...c,i,it:eqFor(c)})).filter(c=>!/wait|lost|cancel/i.test(c.status||"")&&placeOf(c)==="box");
-      ids.forEach(c=>{ const li=lastIn(c.it); C.cards[c.i].place="office"; C.cards[c.i].placeAt=new Date(Math.max(Date.now(), li?ms(li.t)+1000:0)).toISOString(); }); save(true); say(`🏢 ${ids.length} card${ids.length===1?"":"s"} put away in the office`); tab="office"; paint(); return; }
+      tab="office"; places(ids.map(c=>({label:c.label,place:"office",by:"Dispatch"}))).then(()=>say(`🏢 ${ids.length} card${ids.length===1?"":"s"} put away in the office`)); return; }
     const bk=e.target.closest("[data-fcback]"); if(bk){ const c=cardAt(bk.dataset.fcback); if(c) move(c,"in","","",bk.dataset.to); return; }
-    if(e.target.closest("[data-fcpick]")){ const opts=(C.cards||[]).map((c,i)=>({...c,i,it:eqFor(c)})).filter(x=>!/wait|lost|cancel/i.test(x.status||"")&&x.it&&!x.it.out);
+    if(e.target.closest("[data-fcpick]")){ const opts=(C.cards||[]).map((c,i)=>({...c,i,it:eqFor(c)})).filter(x=>!/wait|lost|cancel/i.test(x.status||"")&&placeOf(x)!=="out");
       openModal("PUT A FUEL CARD IN A TRUCK",[{name:"i",label:"Which card?",type:"select",value:"",options:[{v:"",l:"— pick a card —"},...opts.map(x=>({v:String(x.i),l:x.label+(placeOf(x)==="box"?" · in the red box":" · in the office")+(/fuel only/i.test(x.restrictions)?" · fuel only":"")}))]}],
         d=>{ const x=opts.find(o=>String(o.i)===d.i); if(x) setTimeout(()=>askOut(x),60); }); return; }
     const cd=e.target.closest(".rb-tray .fcard.go, .of-tray .fcard.go"); if(cd){ const c=cardAt(cd.dataset.fci); if(c&&!busy.has(c.label)) askOut(c); } });

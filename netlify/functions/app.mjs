@@ -63,7 +63,7 @@ export default async (req) => {
   // plus the alerts it pushed to /api/fleet-webhook. ?what=crews&date=2026-12-04 for another day.
   if (path === "/api/fleet" && req.method === "GET") {
     const q = new URL(req.url).searchParams;
-    const events = (await fleetEvents()).slice(0, 50);
+    const events = (await fleetEvents()).filter((e) => !/^fuelcard\./.test(e.event || "")).slice(0, 50);
     try {
       const extra = q.get("date") ? { date: q.get("date") } : {};
       const data = await fetchFleet(q.get("what") || "status", extra, { maxAgeMs: q.get("fresh") ? 0 : 60000 });

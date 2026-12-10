@@ -851,3 +851,61 @@ export async function rememberCrews(state) {
   await st.setJSON("crew-history", hist);
 }
 export async function crewHistory() { return (await strongStore().get("crew-history", { type: "json" })) || {}; }
+
+/* ---------- Fuel cards: one place per card, shared with Peter's Fleet App ----------
+   place: "office" (the ops desk), "box" (red box at the clock-in kiosk), "truck" or "job". Newest move wins (by `at`).
+   Card and account numbers are never kept: only the short card id (like 0022-3). */
+const FC_KEY = "fuel-cards";
+export const FC_TO = { desk: "office", office: "office", ops: "office", redbox: "box", red_box: "box", box: "box", truck: "truck", job: "job" };
+export const FC_FROM = { office: "desk", box: "redbox", truck: "truck", job: "job" };
+export const fcClean = (v, n = 120) => String(v == null ? "" : v).replace(/\d[\d\s-]{6,}\d/g, "").replace(/\s+/g, " ").trim().slice(0, n);
+export const fcNorm = (s) => String(s || "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").replace(/\b0+(\d)/g, "$1").trim();
+const fcShortId = (v) => (/^\d{4}-\d$/.test(String(v || "").trim()) ? String(v).trim() : "");
+export function fcStatus(s) { const x = String(s || "").toLowerCase(); if (!x) return ""; if (/lost|stolen/.test(x)) return "Lost"; if (/cancel|closed|deactiv/.test(x)) return "Cancelled"; if (/wait|pending|order|not (yet )?in/.test(x)) return "Waiting on card"; if (/active|ok|ready|in service|good/.test(x)) return "Active"; return ""; }
+export async function fuelCardsDoc() { return (await strongStore().get(FC_KEY, { type: "json" })) || { cards: [], updated: null }; }
+async function fcSave(doc) { doc.updated = new Date().toISOString(); await strongStore().setJSON(FC_KEY, doc); }
+function fcFind(doc, label, cardNo) {
+  const n = fcNorm(label), id = fcShortId(cardNo);
+  return doc.cards.find((c) => n && fcNorm(c.label) === n) || (id ? doc.cards.find((c) => c.cardId === id) : null) || null;
+}
+// details from Peter's app (fuelcard.updated / the one-time load): fill in, never card numbers
+function fcInfo(card, d, isNew) {
+  const st = fcStatus(d.status); if (st) card.status = st;
+  if (d.homeTruck && (isNew || !card.vehicle)) card.vehicle = fcClean(d.homeTruck, 80);
+  if (d.restrictions != null && (isNew || !card.restrictions)) card.restrictions = fcClean(d.restrictions, 40);
+  const id = fcShortId(d.cardNo); if (id && !card.cardId) card.cardId = id;
+}
+// one move: m = {label, cardNo, place, truck, jobNum, by, via, note, at, create, info, push}
+function fcApply(doc, m) {
+  let card = fcFind(doc, m.label, m.cardNo), added = false;
+  if (!card) { if (!m.create || !fcClean(m.label, 30)) return { ok: false, error: "unknown card " + fcClean(m.label, 30) }; card = { label: fcClean(m.label, 30).toUpperCase(), vehicle: "", restrictions: "", cardId: "", expires: "", status: "Active", withWho: "", notes: "Added from the Fleet App", check: "" }; doc.cards.push(card); added = true; }
+  if (m.info) fcInfo(card, m.info, added);
+  const place = FC_TO[m.place] || m.place;
+  if (!["office", "box", "truck", "job"].includes(place)) return { ok: true, card, added, moved: false };
+  const at = Date.parse(m.at || "") || (m.soft ? 1 : Date.now());
+  if ((Date.parse(card.placeAt || "") || 0) > at) return { ok: true, card, added, moved: false, stale: true }; // a newer move already won
+  Object.assign(card, { place, placeAt: new Date(at).toISOString(), truck: place === "truck" || place === "job" ? fcClean(m.truck, 40) : "", jobNum: place === "job" || m.jobNum ? fcClean(m.jobNum, 30) : "", by: fcClean(m.by, 60), via: fcClean(m.via, 30), note: fcClean(m.note, 200) });
+  return { ok: true, card, added, moved: true };
+}
+export async function fuelCardMoves(moves) {
+  const doc = await fuelCardsDoc(); doc.cards = Array.isArray(doc.cards) ? doc.cards : [];
+  const res = moves.map((m) => fcApply(doc, m));
+  if (res.some((r) => r.moved || r.added || r.ok)) await fcSave(doc);
+  // tell Peter's app about moves made on CHIEF's side (never echo his own moves back)
+  for (let i = 0; i < moves.length; i++) { const m = moves[i], r = res[i];
+    if (m.push && r.moved) await fleetPush("fuelcard", { card: r.card.label, to: FC_FROM[r.card.place], truck: r.card.truck || undefined, jobNum: r.card.jobNum || undefined, by: r.card.by || "Dispatch", via: r.card.via || "CHIEF", at: r.card.placeAt }); }
+  return res.map((r) => ({ ok: r.ok, error: r.error, label: r.card && r.card.label, moved: !!r.moved, stale: !!r.stale, added: !!r.added }));
+}
+// load everything from Peter's app (fleet_api what:"fuelcards"); shape kept for checking, never card numbers
+export async function fuelCardsFromFleet() {
+  const d = await fetchFleet("fuelcards", {}, { maxAgeMs: 0 });
+  const list = Array.isArray(d) ? d : d.fuelcards || d.fuelCards || d.cards || d.data || d.items || [];
+  const moves = list.filter((x) => x && (x.label || x.name)).map((x) => ({
+    label: x.label || x.name, cardNo: x.cardNo || x.card_no, create: true,
+    info: { status: x.status, homeTruck: x.homeTruck || x.home_truck, restrictions: x.restrictions, cardNo: x.cardNo || x.card_no },
+    place: x.to || x.location || x.place || x.where || "", truck: x.truck, jobNum: x.jobNum || x.job_num || x.job,
+    by: x.by || x.movedBy || x.moved_by, via: x.via || "Fleet App", note: x.note, soft: true, at: x.at || x.movedAt || x.moved_at || x.updatedAt || x.updated_at }));
+  const res = moves.length ? await fuelCardMoves(moves) : [];
+  const first = list[0] || {};
+  return { count: list.length, topKeys: Array.isArray(d) ? ["(list)"] : Object.keys(d), cardKeys: Object.keys(first), results: res };
+}

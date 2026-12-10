@@ -2,7 +2,7 @@
 // Peter pastes https://<this site>/api/fleet-webhook into the fleet app under Settings → Connections → Webhooks
 // and the secret it shows goes into Netlify as FLEET_WEBHOOK_SECRET.
 import crypto from "node:crypto";
-import { json, saveFleetEvent, notify } from "../lib/core.mjs";
+import { json, saveFleetEvent, notify, fuelCardMoves, fcClean } from "../lib/core.mjs";
 
 const ALERT = { unsafe: "🔴 Out of service", issues: "⚠ Inspection problems", missed: "⚠ Missed inspections", equipment: "📦 Equipment overdue", request: "🧰 Crew request", claim: "🛑 Damage reported", "claim.created": "🛑 Damage reported", test: "✅ Fleet app test" };
 
@@ -19,6 +19,20 @@ export default async (req) => {
   if (!same(req.headers.get("x-fleet-secret"), secret)) return json({ error: "Forbidden" }, 403);
   let msg; try { msg = await req.json(); } catch (e) { return json({ error: "bad JSON" }, 400); }
   const ev = { id: crypto.randomUUID(), event: String(msg.event || ""), sentAt: msg.sentAt || new Date().toISOString(), receivedAt: new Date().toISOString(), source: msg.source || "fleet app", data: msg.data || {} };
+  // fuel cards: Peter's app moved or changed a card → update CHIEF's Fuel Cards page (never sent back; newest move wins)
+  if (/^fuelcard\./.test(ev.event)) {
+    const d = ev.data || {};
+    const short = /^\d{4}-\d$/.test(String(d.cardNo || "").trim()) ? String(d.cardNo).trim() : ""; // never keep full card numbers
+    ev.data = { ...d, cardNo: short, text: fcClean(d.text, 200), note: fcClean(d.note, 200) };
+    let res = [];
+    try {
+      res = await fuelCardMoves([{ label: d.label, cardNo: short, create: true,
+        info: { status: d.status, homeTruck: d.homeTruck, restrictions: d.restrictions, cardNo: short },
+        place: ev.event === "fuelcard.moved" ? d.to : "", truck: d.truck, jobNum: d.jobNum, by: d.by, via: d.via || "Fleet App", note: d.note || d.text, at: d.at || ev.sentAt }]);
+    } catch (e) { res = [{ ok: false, error: String(e.message || e) }]; }
+    await saveFleetEvent(ev);
+    return json({ ok: true, fuelcard: res[0] || null });
+  }
   await saveFleetEvent(ev);
   // phone alert for the ones that need someone now (every finished inspection is saved but not pushed)
   if (ALERT[ev.event]) {
