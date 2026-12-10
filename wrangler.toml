@@ -1,5 +1,5 @@
 # CHIEF on Cloudflare Workers (the Netlify address passes everything through to this Worker).
-name = "chief-firehouse"
+name = "chief-assistant"
 main = "cloudflare/worker.mjs"
 compatibility_date = "2025-09-01"
 compatibility_flags = ["nodejs_compat"]

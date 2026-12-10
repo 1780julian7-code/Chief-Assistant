@@ -13,7 +13,7 @@ export default async (req) => {
   if (!isApiClient(req)) return json({ error: "API key required" }, 401);
   const b = await req.json().catch(() => ({}));
   const target = String(b.target || "").replace(/\/+$/, "");
-  if (!/^https:\/\/chief-firehouse\.[a-z0-9-]+\.workers\.dev$/.test(target)) return json({ error: "target must be CHIEF's Cloudflare Worker (https://chief-firehouse.<account>.workers.dev)" }, 400);
+  if (!/^https:\/\/chief-(assistant|firehouse)\.[a-z0-9-]+\.workers\.dev$/.test(target)) return json({ error: "target must be CHIEF's Cloudflare Worker (https://chief-firehouse.<account>.workers.dev)" }, 400);
   const main = st("chief");
   let tok = await main.get("migrate-token", { type: "json" });
   if (!tok || !tok.token) { tok = { token: crypto.randomBytes(32).toString("hex"), at: new Date().toISOString() }; await main.setJSON("migrate-token", tok); }
