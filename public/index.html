@@ -8432,27 +8432,46 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
 })();
 </script>
 <style id="fuelCss">
-#pg-fuelcards .fc-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
-#pg-fuelcards .fc-tile{border-radius:12px;background:linear-gradient(180deg,#1f1f22,#18181a);border:1px solid rgba(255,255,255,.08);border-top:2px solid #E10600;padding:12px 14px}
-#pg-fuelcards .fc-tile b{display:block;font:800 26px Inter,system-ui,sans-serif;color:#F5B301}
-#pg-fuelcards .fc-tile span{font-size:12px;color:#a8a29e}
-#pg-fuelcards .fc-note{font-size:12.5px;color:#a8a29e;margin:0 0 10px}
-#pg-fuelcards .fc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
-#pg-fuelcards .fc-card{border-radius:12px;background:linear-gradient(180deg,#1f1f22,#18181a);border:1px solid rgba(255,255,255,.08);border-left:4px solid #22c55e;padding:11px 13px}
-#pg-fuelcards .fc-card.wait{border-left-color:#f97316}
-#pg-fuelcards .fc-card.fc-chk{box-shadow:inset 0 0 0 1px rgba(250,204,21,.45)}
-#pg-fuelcards .fc-top{display:flex;justify-content:space-between;gap:8px;align-items:center}
-#pg-fuelcards .fc-top b{font:800 17px Inter,system-ui,sans-serif;color:#fff}
-#pg-fuelcards .fc-pill{border-radius:6px;padding:2px 8px;font:800 11px Inter,system-ui,sans-serif;background:rgba(34,197,94,.16);color:#86efac}
-#pg-fuelcards .fc-card.wait .fc-pill{background:rgba(249,115,22,.18);color:#fdba74}
-#pg-fuelcards .fc-l{font-size:12.5px;color:#cfc9c4;margin-top:3px;line-height:1.45}
-#pg-fuelcards .fc-st{margin-top:5px;border-radius:8px;padding:5px 8px;font-size:12.5px;font-weight:700}
-#pg-fuelcards .fc-st.in{background:rgba(225,6,0,.14);color:#fca5a5}
-#pg-fuelcards .fc-st.out{background:rgba(245,179,1,.14);color:#fde68a}
-#pg-fuelcards .fc-fo{display:inline-block;margin-top:5px;border-radius:6px;padding:2px 7px;font:800 11px Inter,system-ui,sans-serif;background:rgba(59,130,246,.16);color:#93c5fd}
-#pg-fuelcards .fc-warn{margin-top:5px;font-size:12px;color:#fde047}
-#pg-fuelcards .fc-with{margin-top:7px;display:flex;gap:6px;align-items:center}
-#pg-fuelcards .fc-with input,#pg-fuelcards .fc-with select{flex:1;min-width:0;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#f5f1ef;font:600 12.5px Inter,system-ui,sans-serif;padding:6px 8px}
+#pg-fuelcards{--fc-red:#E10600;--fc-amber:#F5B301}
+#pg-fuelcards .fc-hero{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px}
+#pg-fuelcards .fc-stat{position:relative;overflow:hidden;border-radius:14px;background:linear-gradient(180deg,#1d1d20,#151517);border:1px solid rgba(255,255,255,.08);padding:16px 18px}
+#pg-fuelcards .fc-stat::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--c)}
+#pg-fuelcards .fc-stat b{display:block;font:800 34px/1 Inter,system-ui,sans-serif;color:#fff}
+#pg-fuelcards .fc-stat span{display:block;margin-top:6px;font:700 11px Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#a8a29e}
+#pg-fuelcards .fc-stat em{position:absolute;right:16px;top:14px;font-style:normal;font-size:26px;opacity:.9}
+#pg-fuelcards .fc-sub{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-2px 0 18px;font-size:12.5px;color:#8c8580}
+#pg-fuelcards .fc-sub .dot{width:4px;height:4px;border-radius:50%;background:#555}
+#pg-fuelcards .fc-sec{display:flex;align-items:center;gap:10px;margin:18px 0 10px}
+#pg-fuelcards .fc-sec h3{margin:0;font:800 12px Inter,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#f5f1ef}
+#pg-fuelcards .fc-sec i{font-style:normal;font:800 11px Inter,system-ui,sans-serif;border-radius:999px;padding:2px 8px;background:rgba(255,255,255,.08);color:#d6d0cc}
+#pg-fuelcards .fc-sec hr{flex:1;border:0;border-top:1px solid rgba(255,255,255,.08);margin:0}
+#pg-fuelcards .fc-out{display:flex;flex-direction:column;gap:8px}
+#pg-fuelcards .fc-orow{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:14px;align-items:center;border-radius:12px;background:linear-gradient(90deg,rgba(245,179,1,.10),rgba(245,179,1,.02));border:1px solid rgba(245,179,1,.28);padding:12px 16px}
+#pg-fuelcards .fc-orow.late{background:linear-gradient(90deg,rgba(225,6,0,.16),rgba(225,6,0,.03));border-color:rgba(225,6,0,.45)}
+#pg-fuelcards .fc-tag{font:800 18px Inter,system-ui,sans-serif;color:#fff;letter-spacing:.02em}
+#pg-fuelcards .fc-who{font-size:14px;color:#f5f1ef}
+#pg-fuelcards .fc-who b{font-weight:800}
+#pg-fuelcards .fc-who small{display:block;color:#a8a29e;font-size:12px;margin-top:2px}
+#pg-fuelcards .fc-time{text-align:right;font:800 13px Inter,system-ui,sans-serif;color:var(--fc-amber)}
+#pg-fuelcards .fc-orow.late .fc-time{color:#fca5a5}
+#pg-fuelcards .fc-box{border-radius:16px;border:1px solid rgba(225,6,0,.35);background:radial-gradient(120% 140% at 0% 0%,rgba(225,6,0,.10),transparent 55%),#141416;padding:14px}
+#pg-fuelcards .fc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:10px}
+#pg-fuelcards .fc-c{position:relative;border-radius:12px;background:#1b1b1e;border:1px solid rgba(255,255,255,.08);padding:12px 12px 10px;min-height:96px;display:flex;flex-direction:column;gap:6px}
+#pg-fuelcards .fc-c:hover{border-color:rgba(255,255,255,.2)}
+#pg-fuelcards .fc-c .fc-tag{font-size:17px}
+#pg-fuelcards .fc-veh{font-size:12px;color:#a8a29e;line-height:1.35;min-height:16px}
+#pg-fuelcards .fc-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:auto}
+#pg-fuelcards .fc-chip{border-radius:6px;padding:2px 7px;font:800 10.5px Inter,system-ui,sans-serif;letter-spacing:.03em;background:rgba(255,255,255,.07);color:#cfc9c4}
+#pg-fuelcards .fc-chip.fuel{background:rgba(59,130,246,.16);color:#93c5fd}
+#pg-fuelcards .fc-chip.chk{background:rgba(250,204,21,.16);color:#fde047;cursor:help}
+#pg-fuelcards .fc-ret{font-size:11.5px;color:#fca5a5}
+#pg-fuelcards .fc-edit{position:absolute;top:8px;right:8px;border:0;background:none;color:#6b6560;font-size:16px;cursor:pointer;padding:2px 4px;border-radius:6px}
+#pg-fuelcards .fc-edit:hover{color:#fff;background:rgba(255,255,255,.08)}
+#pg-fuelcards .fc-c select{background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.16);border-radius:8px;color:#f5f1ef;font:700 12px Inter,system-ui,sans-serif;padding:5px 7px}
+#pg-fuelcards .fc-wait{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:10px}
+#pg-fuelcards .fc-wait .fc-c{border-style:dashed;background:transparent;min-height:70px}
+#pg-fuelcards .fc-empty{color:#8c8580;font-size:13px;padding:6px 2px}
+@media (max-width:700px){ #pg-fuelcards .fc-hero{grid-template-columns:1fr} #pg-fuelcards .fc-orow{grid-template-columns:1fr} #pg-fuelcards .fc-time{text-align:left} }
 </style>
 <script id="fuelPage">
 /* ===== FUEL CARDS: which truck each QT Fleet Plus (WEX) card belongs to, fuel-only, status, expiry, who has it.
@@ -8470,20 +8489,28 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
   async function load(){ if(!live){ err="Open CHIEF on the website to see fuel cards."; return; } if(!PASS){ setTimeout(load,3000); return; }
     try{ C=await api("/api/fuelcards"); err=""; }catch(e){ err=String(e.message||e); } if(sec.classList.contains("on")) paint(); }
   async function save(){ try{ await api("/api/fuelcards",{method:"PUT",body:{cards:C.cards}}); say("Fuel cards saved"); }catch(e){ say("Couldn't save: "+(e.message||e)); } }
+  let editing="";
   function paint(){ let box=sec.querySelector(".fc-body"); if(!box){ sec.insertAdjacentHTML("beforeend",`<div class="fc-body"></div>`); box=sec.querySelector(".fc-body"); }
-    const cs=C.cards||[], outN=cs.filter(c=>{ const it=eqFor(c); return it&&it.out; }).length, inBox=cs.filter(c=>{ const it=eqFor(c); return it&&!it.out; }).length, act=cs.filter(c=>/active/i.test(c.status)), wait=cs.filter(c=>/wait/i.test(c.status)), fo=cs.filter(c=>/fuel only/i.test(c.restrictions)), chk=cs.filter(c=>c.check);
-    const tile=(v,t)=>`<div class="fc-tile"><b>${v}</b><span>${t}</span></div>`;
-    box.innerHTML=`<div class="fc-tiles">${tile(inBox,"🔴 in the red box")}${tile(outN,"out in trucks")}${tile(cs.length,"cards")}${tile(act.length,"active")}${tile(fo.length,"fuel only")}${tile(wait.length,"waiting on card")}${tile(chk.length,"to double-check")}</div>
-      <p class="fc-note">Crews check cards out and in with the equipment app (same QR code); checked in = back in the red box. ${EQ?"Live from the equipment app at "+E(tm(EQ.updated)):"Loading the equipment app…"} · QT Fleet Plus (WEX), active cards good thru Jul 31, 2031. Card and account numbers aren't kept in CHIEF; they stay on your private sheet. ${err?E(err):""}</p>
-      <div class="fc-grid">${cs.map((c,i)=>`<div class="fc-card ${/wait/i.test(c.status)?"wait":""} ${c.check?"fc-chk":""}"><div class="fc-top"><b>${E(c.label)}</b><span class="fc-pill">${E(c.status||"Active")}</span></div>
-        ${(()=>{ const it=eqFor(c), mv=lastMove(it); if(!it) return /wait/i.test(c.status)?"":`<div class="fc-l" style="color:#8c8580">Not in the equipment app</div>`;
-          return it.out?`<div class="fc-st out">🚚 Out with <b>${E(it.with||"?")}</b>${it.truck?" · "+E(it.truck):""}${since(it.id)?" · since "+E(tm(since(it.id))):""}</div>`
-            :`<div class="fc-st in">🔴 In the red box${mv&&mv.a!=="out"?` · returned by ${E(mv.who||"?")} ${E(tm(mv.t))}`:""}</div>`; })()}
-        ${c.vehicle?`<div class="fc-l">${E(c.vehicle)}</div>`:""}<div class="fc-l">${c.cardId?"Card "+E(c.cardId)+" · ":""}${c.expires?"expires "+E(c.expires):""}</div>
-        ${/fuel only/i.test(c.restrictions)?`<span class="fc-fo">⛽ Fuel only</span>`:""}${c.notes?`<div class="fc-l" style="color:#a8a29e">${E(c.notes)}</div>`:""}${c.check?`<div class="fc-warn">⚠ Double-check: ${E(c.check)}</div>`:""}
-        <div class="fc-with"><input data-fcw="${i}" placeholder="Who has it now (in truck, office…)" value="${E(c.withWho||"")}"><select data-fcs="${i}">${["Active","Waiting on card","Lost","Cancelled"].map(o=>`<option ${o===(c.status||"Active")?"selected":""}>${o}</option>`).join("")}</select></div></div>`).join("")||`<div class="fc-note">No fuel cards yet.</div>`}</div>`; }
-  sec.addEventListener("change",e=>{ const w=e.target.closest("[data-fcw]"), s=e.target.closest("[data-fcs]");
-    if(w){ C.cards[+w.dataset.fcw].withWho=w.value.trim(); save(); } if(s){ C.cards[+s.dataset.fcs].status=s.value; save(); paint(); } });
+    const cs=(C.cards||[]).map((c,i)=>({...c,i,it:eqFor(c)})), live=cs.filter(c=>!/wait|lost|cancel/i.test(c.status||""));
+    const out=live.filter(c=>c.it&&c.it.out).sort((a,b)=>String(since(a.it.id)||"").localeCompare(String(since(b.it.id)||"")));
+    const inBox=live.filter(c=>!(c.it&&c.it.out)), waiting=cs.filter(c=>/wait/i.test(c.status||"")), gone=cs.filter(c=>/lost|cancel/i.test(c.status||""));
+    const hrs=t=>t?(Date.now()-new Date(t).getTime())/36e5:0, ago=t=>{ const h=hrs(t); return h<1?Math.max(1,Math.round(h*60))+" min":h<24?Math.round(h)+" hr":Math.round(h/24)+" days"; };
+    const late=out.filter(c=>hrs(since(c.it.id))>=24).length;
+    const stat=(n,l,c,e)=>`<div class="fc-stat" style="--c:${c}"><em>${e}</em><b>${n}</b><span>${l}</span></div>`;
+    const chips=c=>`${/fuel only/i.test(c.restrictions)?`<span class="fc-chip fuel">⛽ Fuel only</span>`:""}${c.cardId?`<span class="fc-chip">#${E(c.cardId)}</span>`:""}${c.check?`<span class="fc-chip chk" title="${E("Double-check: "+c.check)}">⚠ Check #</span>`:""}`;
+    const editor=c=>editing===String(c.i)?`<select data-fcs="${c.i}">${["Active","Waiting on card","Lost","Cancelled"].map(o=>`<option ${o===(c.status||"Active")?"selected":""}>${o}</option>`).join("")}</select>`:"";
+    const card=c=>{ const mv=lastMove(c.it); return `<div class="fc-c"><button type="button" class="fc-edit" data-fce="${c.i}" title="Change status">⋯</button><div class="fc-tag">${E(c.label)}</div><div class="fc-veh">${E(String(c.vehicle||"").replace(/^Firehouse Movers\s*·?\s*/,""))||"&nbsp;"}</div>${mv&&mv.a!=="out"?`<div class="fc-ret">Back ${E(tm(mv.t))} · ${E(mv.who||"")}</div>`:!c.it?`<div class="fc-ret" style="color:#8c8580">Not in the equipment app</div>`:""}<div class="fc-chips">${chips(c)}</div>${editor(c)}</div>`; };
+    box.innerHTML=`<div class="fc-hero">${stat(inBox.length,"In the red box","#E10600","🟥")}${stat(out.length,"Out in trucks","#F5B301","🚚")}${stat(late,"Out 24 hrs or more",late?"#ef4444":"#3f3f46",late?"⚠️":"✅")}</div>
+      <div class="fc-sub"><span>${cs.length} cards</span><span class="dot"></span><span>${cs.filter(c=>/fuel only/i.test(c.restrictions)).length} fuel only</span><span class="dot"></span><span>QT Fleet Plus (WEX) · good thru Jul 31, 2031</span><span class="dot"></span><span>${EQ?"Live from the equipment app · "+E(tm(EQ.updated)):"Loading the equipment app…"}</span></div>
+      <div class="fc-sec"><h3>Out now</h3><i>${out.length}</i><hr></div>
+      <div class="fc-out">${out.map(c=>{ const t=since(c.it.id); return `<div class="fc-orow ${hrs(t)>=24?"late":""}"><div class="fc-tag">${E(c.label)}</div><div class="fc-who">With <b>${E(c.it.with||"?")}</b>${c.it.truck?" · "+E(c.it.truck):""}<small>${E(String(c.vehicle||"").replace(/^Firehouse Movers\s*·?\s*/,""))}${/fuel only/i.test(c.restrictions)?" · fuel only":""}</small></div><div class="fc-time">${t?E(ago(t))+" out<br><small style='color:#a8a29e;font-weight:600'>since "+E(tm(t))+"</small>":"out"}</div></div>`; }).join("")||`<div class="fc-empty">Every fuel card is in the red box.</div>`}</div>
+      <div class="fc-sec"><h3>🟥 Red box</h3><i>${inBox.length}</i><hr></div>
+      <div class="fc-box"><div class="fc-grid">${inBox.map(card).join("")||`<div class="fc-empty">The red box is empty: every card is out.</div>`}</div></div>
+      ${waiting.length?`<div class="fc-sec"><h3>Waiting on card</h3><i>${waiting.length}</i><hr></div><div class="fc-wait">${waiting.map(c=>`<div class="fc-c"><button type="button" class="fc-edit" data-fce="${c.i}" title="Change status">⋯</button><div class="fc-tag">${E(c.label)}</div><div class="fc-veh">${E(c.notes||"Not in the office yet")}</div>${editor(c)}</div>`).join("")}</div>`:""}
+      ${gone.length?`<div class="fc-sec"><h3>Lost or cancelled</h3><i>${gone.length}</i><hr></div><div class="fc-wait">${gone.map(c=>`<div class="fc-c"><button type="button" class="fc-edit" data-fce="${c.i}" title="Change status">⋯</button><div class="fc-tag">${E(c.label)}</div><div class="fc-veh">${E(c.status)}</div>${editor(c)}</div>`).join("")}</div>`:""}
+      <p class="fc-sub" style="margin-top:16px">Crews check cards out and in with the equipment app (same QR code). Card and account numbers aren't kept in CHIEF. ${err?E(err):""}</p>`; }
+  sec.addEventListener("click",e=>{ const b=e.target.closest("[data-fce]"); if(b){ editing=editing===b.dataset.fce?"":b.dataset.fce; paint(); } });
+  sec.addEventListener("change",e=>{ const s=e.target.closest("[data-fcs]"); if(s){ C.cards[+s.dataset.fcs].status=s.value; editing=""; save(); paint(); } });
   let wasOn=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!wasOn){ paint(); load(); loadEq(); } wasOn=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
   setTimeout(load,4000); setTimeout(loadEq,4500); setInterval(loadEq,60000); if(sec.classList.contains("on")) paint();
 })();
