@@ -77,7 +77,11 @@ export async function runAlerts(now = new Date()) {
     try {
       const cur = equipSnap(await fetchEquipment({ maxAgeMs: 0, allowStale: false }));
       const prev = await getJSON("equip-snap", null);
-      if (prev) { const ch = equipChanges(prev, cur); if (ch) jobs.unshift({ key: `equipmove:${nowMs}`, title: ch.title, message: ch.message }); }
+      // The equipment app now tells CHIEF the moment something moves (/api/eqevent). This 5-minute check is only the
+      // backup for phone alerts: it alerts only if no live update has arrived in the last 24 hours.
+      const push = await getJSON("equip-push-at", null);
+      const liveOk = push && push.at && nowMs - Date.parse(push.at) < 24 * 3600 * 1000;
+      if (prev && !liveOk) { const ch = equipChanges(prev, cur); if (ch) jobs.unshift({ key: `equipmove:${nowMs}`, title: ch.title, message: ch.message }); }
       // fuel cards a crew scans in the equipment app: out → in that truck, back in → red box. Recorded for CHIEF's
       // Fuel Cards page and sent to the Fleet App, unless CHIEF already has the card there (its own moves).
       if (prev && prev.full && cur.full) {
