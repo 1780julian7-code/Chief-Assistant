@@ -884,7 +884,8 @@ function fcApply(doc, m) {
   if (!["office", "box", "truck", "job"].includes(place)) return { ok: true, card, added, moved: false };
   const at = Date.parse(m.at || "") || (m.soft ? 1 : Date.now());
   if ((Date.parse(card.placeAt || "") || 0) > at) return { ok: true, card, added, moved: false, stale: true }; // a newer move already won
-  Object.assign(card, { place, placeAt: new Date(at).toISOString(), truck: place === "truck" || place === "job" ? fcClean(m.truck, 40) : "", jobNum: place === "job" || m.jobNum ? fcClean(m.jobNum, 30) : "", by: fcClean(m.by, 60), via: fcClean(m.via, 30), note: fcClean(m.note, 200) });
+  const who = String(m.by || "").includes("@") ? String(m.by).split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : m.by;
+  Object.assign(card, { place, placeAt: new Date(at).toISOString(), truck: place === "truck" || place === "job" ? fcClean(m.truck, 40) : "", jobNum: place === "job" || m.jobNum ? fcClean(m.jobNum, 30) : "", by: fcClean(who, 60), via: fcClean(m.via, 30), note: fcClean(m.note, 200) });
   return { ok: true, card, added, moved: true };
 }
 export async function fuelCardMoves(moves) {
@@ -900,11 +901,14 @@ export async function fuelCardMoves(moves) {
 export async function fuelCardsFromFleet() {
   const d = await fetchFleet("fuelcards", {}, { maxAgeMs: 0 });
   const list = Array.isArray(d) ? d : d.fuelcards || d.fuelCards || d.cards || d.data || d.items || [];
-  const moves = list.filter((x) => x && (x.label || x.name)).map((x) => ({
+  const moves = list.filter((x) => x && (x.label || x.name)).map((x) => { const L = x.location && typeof x.location === "object" ? x.location : null; return L ? {
+    label: x.label || x.name, cardNo: x.cardNo, create: true,
+    info: { status: x.status, homeTruck: x.homeTruck, restrictions: x.restrictions, cardNo: x.cardNo },
+    place: L.kind || L.to || "", truck: L.truck, jobNum: L.jobNum, by: L.by, via: "Fleet App", note: L.text, soft: true, at: L.since || L.at } : {
     label: x.label || x.name, cardNo: x.cardNo || x.card_no, create: true,
     info: { status: x.status, homeTruck: x.homeTruck || x.home_truck, restrictions: x.restrictions, cardNo: x.cardNo || x.card_no },
     place: x.to || x.location || x.place || x.where || "", truck: x.truck, jobNum: x.jobNum || x.job_num || x.job,
-    by: x.by || x.movedBy || x.moved_by, via: x.via || "Fleet App", note: x.note, soft: true, at: x.at || x.movedAt || x.moved_at || x.updatedAt || x.updated_at }));
+    by: x.by || x.movedBy || x.moved_by, via: x.via || "Fleet App", note: x.note, soft: true, at: x.at || x.movedAt || x.moved_at || x.updatedAt || x.updated_at }; });
   const res = moves.length ? await fuelCardMoves(moves) : [];
   const first = list[0] || {};
   const shape = (v) => (v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x && typeof x === "object" ? "object" : typeof x === "string" ? (/\d{5,}/.test(x) ? "string(number)" : x.length > 40 ? "string" : x) : typeof x])) : typeof v === "string" ? (/\d{5,}/.test(v) ? "string(number)" : v) : typeof v);

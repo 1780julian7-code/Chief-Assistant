@@ -28,7 +28,7 @@ export default async (req) => {
     try {
       res = await fuelCardMoves([{ label: d.label, cardNo: short, create: true,
         info: { status: d.status, homeTruck: d.homeTruck, restrictions: d.restrictions, cardNo: short },
-        place: ev.event === "fuelcard.moved" ? d.to : "", truck: d.truck, jobNum: d.jobNum, by: d.by, via: d.via || "Fleet App", note: d.note || d.text, at: d.at || ev.sentAt }]);
+        place: ev.event === "fuelcard.moved" ? d.to || (d.location && d.location.kind) : "", truck: d.truck, jobNum: d.jobNum, by: d.by, via: d.via || "Fleet App", note: d.note || d.text, at: d.at || ev.sentAt }]);
     } catch (e) { res = [{ ok: false, error: String(e.message || e) }]; }
     await saveFleetEvent(ev);
     return json({ ok: true, fuelcard: res[0] || null });
