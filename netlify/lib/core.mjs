@@ -506,11 +506,11 @@ export function equipChanges(prev, cur) {
   if (prev.full && cur.full) {
     for (const [k, h] of Object.entries(cur.held)) {
       const d = h.n - ((prev.held[k] || {}).n || 0);
-      if (d > 0) { outs++; lines.push(`📤 Out: ${h.item}${q(d)} — ${h.who || "?"}${h.truck ? " (" + h.truck + ")" : ""}`); }
+      if (d > 0) { outs++; lines.push(`${/fuel card/i.test(h.item) ? "⛽" : "📤"} Out: ${h.item}${q(d)} — ${h.who || "?"}${h.truck ? " (" + h.truck + ")" : ""}`); }
     }
     for (const [k, h] of Object.entries(prev.held)) {
       const d = h.n - ((cur.held[k] || {}).n || 0);
-      if (d > 0) { ins++; lines.push(`📥 Back: ${h.item}${q(d)} — was with ${h.who || "?"}`); }
+      if (d > 0) { ins++; lines.push(/fuel card/i.test(h.item) ? `🔴 ${h.item} back in the red box — returned by ${h.who || "?"}${h.truck ? " (" + h.truck + ")" : ""}` : `📥 Back: ${h.item}${q(d)} — was with ${h.who || "?"}`); }
     }
   } else if (cur.out !== prev.out) {
     const d = cur.out - prev.out;
