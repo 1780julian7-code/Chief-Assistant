@@ -8497,6 +8497,16 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
 #pg-fuelcards .fcard.out{--r:0deg;width:150px;flex:none}
 #pg-fuelcards .fc-orow{grid-template-columns:150px minmax(0,1fr) auto}
 #pg-fuelcards .rb-empty{grid-column:1/-1;text-align:center;color:rgba(255,255,255,.45);font:700 13px Inter,system-ui,sans-serif;padding:36px 0}
+#pg-fuelcards .rb-tray .fcard.go{cursor:pointer}
+#pg-fuelcards .fcard .fcgo{position:absolute;inset:0;display:grid;place-items:center;background:rgba(10,10,12,.72);font:800 13px Inter,system-ui,sans-serif;color:#fff;opacity:0;transition:opacity .15s;z-index:2;border-radius:10px}
+#pg-fuelcards .fcard.go:hover .fcgo,#pg-fuelcards .fcard .fcgo.on{opacity:1}
+#pg-fuelcards .fcard.busy{opacity:.7}
+@media (hover:none){#pg-fuelcards .fcard.go .fcgo{inset:auto 6px 6px auto;width:auto;padding:3px 8px;border-radius:999px;opacity:1;font-size:10.5px;background:rgba(0,0,0,.6)}}
+#pg-fuelcards .fc-hint{font:600 12px Inter,system-ui,sans-serif;color:#8c8580;white-space:nowrap}
+#pg-fuelcards .fc-put{border:0;border-radius:999px;padding:7px 14px;background:linear-gradient(135deg,#ff2a1f,#b80500);color:#fff;font:800 12.5px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap;box-shadow:0 6px 14px rgba(225,6,0,.3)}
+#pg-fuelcards .fc-back{display:block;margin:8px 0 0 auto;border:1px solid rgba(225,6,0,.55);background:rgba(225,6,0,.12);color:#fecaca;border-radius:999px;padding:6px 12px;font:800 12px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+#pg-fuelcards .fc-back:hover{background:rgba(225,6,0,.25)}
+#pg-fuelcards .fc-back:disabled{opacity:.6;cursor:default}
 #pg-fuelcards .fc-empty{color:#8c8580;font-size:13px;padding:6px 2px}
 @media (max-width:700px){ #pg-fuelcards .fc-hero{grid-template-columns:1fr} #pg-fuelcards .fc-orow{grid-template-columns:1fr} #pg-fuelcards .fc-time{text-align:left} }
 </style>
@@ -8512,14 +8522,30 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
   const lastMove=it=>{ if(!EQ||!it) return null; return (EQ.recent||[]).find(r=>r.name&&String(r.name).replace(/\s+×\d+$/,"")===it.name&&/^(in|out|damaged)$/.test(r.a))||null; };
   const since=id=>{ const o=(EQ&&EQ.checkedOut||[]).find(x=>String(x.id).split("#")[0]===id); return o&&o.since; };
   const tm=t=>t?new Date(t).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"}):"";
-  async function loadEq(){ if(!live||!PASS) return; try{ EQ=await api("/api/equipment"); }catch(e){} if(sec.classList.contains("on")) paint(); }
+  async function loadEq(fresh){ if(!live||!PASS) return; try{ EQ=await api("/api/equipment"+(fresh?"?fresh=1":"")); }catch(e){} if(sec.classList.contains("on")) paint(); }
+  // put a card in a truck (or back in the red box) from CHIEF: goes through the equipment app so crews and Peter see it too
+  const busy=new Set();
+  const TRUCKS=[...Array.from({length:13},(_,i)=>"TRK "+String(i+1).padStart(2,"0")),"BOX TRK","FUEL TRK"];
+  async function move(c, action, truck, person){ if(!c.it){ say("This card isn't in the equipment app yet."); return; }
+    busy.add(c.label); paint(); say(action==="out"?`Putting the ${c.label} card in ${truck}…`:`Putting the ${c.label} card back in the red box…`);
+    try{ const r=await api("/api/fuelcards",{method:"POST",body:{move:{id:c.it.id,action,truck,person}}});
+      if(r&&r.ok) say(action==="out"?`⛽ ${c.label} card is in ${truck} with ${person}`:`🟥 ${c.label} card is back in the red box`);
+      else say("Didn't move: "+((r&&r.skipped||[]).join(", ")||(r&&r.error)||"the equipment app said no")); }
+    catch(e){ say("Couldn't move the card: "+(e.message||e)); }
+    busy.delete(c.label); await loadEq(true); }
+  function askOut(c){ const crew=[...new Set((state.crew||[]).map(x=>String(x.name||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+    openModal(`PUT ${c.label} FUEL CARD IN A TRUCK`,[
+      {name:"truck",label:"Which truck?",type:"select",value:TRUCKS.includes(c.label)?c.label:"",options:[{v:"",l:"— pick a truck —"},...TRUCKS.map(t=>({v:t,l:t+(t===c.label?" (this card's truck)":"")}))]},
+      {name:"person",label:"Who has it?",type:"select",value:"Dispatch",options:[{v:"Dispatch",l:"Dispatch (me)"},...crew.map(n=>({v:n,l:n}))]}],
+      d=>{ if(!d.truck){ say("Pick a truck"); return; } move(c,"out",d.truck,d.person||"Dispatch"); },
+      `<p style="margin:2px 0 10px;font-size:12.5px;color:#a8a29e">It shows as checked out in the equipment app, the same as if the crew scanned it.</p>`); }
   async function load(){ if(!live){ err="Open CHIEF on the website to see fuel cards."; return; } if(!PASS){ setTimeout(load,3000); return; }
     try{ C=await api("/api/fuelcards"); err=""; }catch(e){ err=String(e.message||e); } if(sec.classList.contains("on")) paint(); }
   async function save(){ try{ await api("/api/fuelcards",{method:"PUT",body:{cards:C.cards}}); say("Fuel cards saved"); }catch(e){ say("Couldn't save: "+(e.message||e)); } }
   let editing="", wasOut=null;
   // a fuel card drawn as a card: blue = fuel only, dark = regular; tilt is fixed per card so the box looks hand-filled
   const tilt=c=>{ let h=0; for(const ch of String(c.label)) h=(h*31+ch.charCodeAt(0))%997; return ((h%9)-4)*0.9; };
-  const fcard=(c,cls,extra)=>`<div class="fcard ${/fuel only/i.test(c.restrictions)?"fuel":""} ${cls||""}" style="--r:${cls&&/out/.test(cls)?0:tilt(c)}deg" title="${E([c.label,String(c.vehicle||"").replace(/^Firehouse Movers\s*·?\s*/,""),/fuel only/i.test(c.restrictions)?"Fuel only":"",c.check?"Double-check: "+c.check:""].filter(Boolean).join(" · "))}">
+  const fcard=(c,cls,extra)=>`<div data-fci="${c.i}" class="fcard ${/fuel only/i.test(c.restrictions)?"fuel":""} ${cls||""}" style="--r:${cls&&/out/.test(cls)?0:tilt(c)}deg" title="${E([c.label,String(c.vehicle||"").replace(/^Firehouse Movers\s*·?\s*/,""),/fuel only/i.test(c.restrictions)?"Fuel only":"",c.check?"Double-check: "+c.check:""].filter(Boolean).join(" · "))}">
       <div class="fcb"><span>QT <b>FLEET</b> PLUS</span><span>${/fuel only/i.test(c.restrictions)?"⛽ FUEL":"WEX"}</span></div><div class="fcc"></div>${c.check?`<span class="fcf">⚠</span>`:""}
       <div class="fcu">${E(c.label)}</div><div class="fcm"><span>${c.cardId?"•••• "+E(c.cardId):""}</span><span>07/31</span></div>${extra||""}</div>`;
   function paint(){ let box=sec.querySelector(".fc-body"); if(!box){ sec.insertAdjacentHTML("beforeend",`<div class="fc-body"></div>`); box=sec.querySelector(".fc-body"); }
@@ -8532,18 +8558,24 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
     const chips=c=>`${/fuel only/i.test(c.restrictions)?`<span class="fc-chip fuel">⛽ Fuel only</span>`:""}${c.cardId?`<span class="fc-chip">#${E(c.cardId)}</span>`:""}${c.check?`<span class="fc-chip chk" title="${E("Double-check: "+c.check)}">⚠ Check #</span>`:""}`;
     const editor=c=>editing===String(c.i)?`<select data-fcs="${c.i}">${["Active","Waiting on card","Lost","Cancelled"].map(o=>`<option ${o===(c.status||"Active")?"selected":""}>${o}</option>`).join("")}</select>`:"";
     const nowOut=new Set(out.map(c=>c.label)), back=new Set(wasOut?[...wasOut].filter(l=>!nowOut.has(l)):[]); wasOut=nowOut;
-    const card=c=>{ const mv=lastMove(c.it); return fcard(c, back.has(c.label)?"drop":"", `${mv&&mv.a!=="out"?`<div class="fcr">Back ${E(tm(mv.t))} · ${E(mv.who||"")}</div>`:""}<button type="button" class="fc-edit" data-fce="${c.i}" title="Change status">⋯</button>${editor(c)}`); };
+    const card=c=>{ const mv=lastMove(c.it); return fcard(c, (back.has(c.label)?"drop ":"")+(busy.has(c.label)?"busy":"go"), `${busy.has(c.label)?`<div class="fcgo on">Moving…</div>`:`<div class="fcgo">🚚 Put in truck</div>`}${mv&&mv.a!=="out"?`<div class="fcr">Back ${E(tm(mv.t))} · ${E(mv.who||"")}</div>`:""}<button type="button" class="fc-edit" data-fce="${c.i}" title="Change status">⋯</button>${editor(c)}`); };
     box.innerHTML=`<div class="fc-hero">${stat(inBox.length,"In the red box","#E10600","🟥")}${stat(out.length,"Out in trucks","#F5B301","🚚")}${stat(late,"Out 24 hrs or more",late?"#ef4444":"#3f3f46",late?"⚠️":"✅")}</div>
       <div class="fc-sub"><span>${cs.length} cards</span><span class="dot"></span><span>${cs.filter(c=>/fuel only/i.test(c.restrictions)).length} fuel only</span><span class="dot"></span><span>QT Fleet Plus (WEX) · good thru Jul 31, 2031</span><span class="dot"></span><span>${EQ?"Live from the equipment app · "+E(tm(EQ.updated)):"Loading the equipment app…"}</span></div>
-      <div class="fc-sec"><h3>Out now</h3><i>${out.length}</i><hr></div>
-      <div class="fc-out">${out.map(c=>{ const t=since(c.it.id); return `<div class="fc-orow ${hrs(t)>=24?"late":""}">${fcard(c,"out")}<div class="fc-who">With <b>${E(c.it.with||"?")}</b>${c.it.truck?" · "+E(c.it.truck):""}<small>${E(String(c.vehicle||"").replace(/^Firehouse Movers\s*·?\s*/,""))}${/fuel only/i.test(c.restrictions)?" · fuel only":""}</small></div><div class="fc-time">${t?E(ago(t))+" out<br><small style='color:#a8a29e;font-weight:600'>since "+E(tm(t))+"</small>":"out"}</div></div>`; }).join("")||`<div class="fc-empty">Every fuel card is in the red box.</div>`}</div>
-      <div class="fc-sec"><h3>Red box</h3><i>${inBox.length}</i><hr></div>
+      <div class="fc-sec"><h3>Out now</h3><i>${out.length}</i><hr>${inBox.length?`<button type="button" class="fc-put" data-fcpick>🚚 Put a card in a truck</button>`:""}</div>
+      <div class="fc-out">${out.map(c=>{ const t=since(c.it.id); return `<div class="fc-orow ${hrs(t)>=24?"late":""}">${fcard(c,"out")}<div class="fc-who">With <b>${E(c.it.with||"?")}</b>${c.it.truck?" · "+E(c.it.truck):""}<small>${E(String(c.vehicle||"").replace(/^Firehouse Movers\s*·?\s*/,""))}${/fuel only/i.test(c.restrictions)?" · fuel only":""}</small></div><div class="fc-time">${t?E(ago(t))+" out<br><small style='color:#a8a29e;font-weight:600'>since "+E(tm(t))+"</small>":"out"}<button type="button" class="fc-back" data-fcback="${c.i}" ${busy.has(c.label)?"disabled":""}>${busy.has(c.label)?"Moving…":"↩ Back in red box"}</button></div></div>`; }).join("")||`<div class="fc-empty">Every fuel card is in the red box.</div>`}</div>
+      <div class="fc-sec"><h3>Red box</h3><i>${inBox.length}</i><hr><span class="fc-hint">Tap a card to put it in a truck</span></div>
       <div class="rb-wrap"><div class="rb-lid"></div><div class="rb-body"><div class="rb-tray">${inBox.map(card).join("")||`<div class="rb-empty">The red box is empty: every card is out.</div>`}</div>
         <div class="rb-front"><div class="rb-plate">RED BOX<small>RETURNED FUEL CARDS</small></div><div class="rb-count">${inBox.length}</div></div></div></div>
       ${waiting.length?`<div class="fc-sec"><h3>Waiting on card</h3><i>${waiting.length}</i><hr></div><div class="fc-wait">${waiting.map(c=>`<div class="fc-c"><button type="button" class="fc-edit" data-fce="${c.i}" title="Change status">⋯</button><div class="fc-tag">${E(c.label)}</div><div class="fc-veh">${E(c.notes||"Not in the office yet")}</div>${editor(c)}</div>`).join("")}</div>`:""}
       ${gone.length?`<div class="fc-sec"><h3>Lost or cancelled</h3><i>${gone.length}</i><hr></div><div class="fc-wait">${gone.map(c=>`<div class="fc-c"><button type="button" class="fc-edit" data-fce="${c.i}" title="Change status">⋯</button><div class="fc-tag">${E(c.label)}</div><div class="fc-veh">${E(c.status)}</div>${editor(c)}</div>`).join("")}</div>`:""}
       <p class="fc-sub" style="margin-top:16px">Crews check cards out and in with the equipment app (same QR code). Card and account numbers aren't kept in CHIEF. ${err?E(err):""}</p>`; }
-  sec.addEventListener("click",e=>{ const b=e.target.closest("[data-fce]"); if(b){ editing=editing===b.dataset.fce?"":b.dataset.fce; paint(); } });
+  sec.addEventListener("click",e=>{ const b=e.target.closest("[data-fce]"); if(b){ editing=editing===b.dataset.fce?"":b.dataset.fce; paint(); return; }
+    if(e.target.closest("select")) return;
+    const bk=e.target.closest("[data-fcback]"); if(bk){ const c=C.cards[+bk.dataset.fcback]; if(c) move({...c,it:eqFor(c)},"in","",""); return; }
+    if(e.target.closest("[data-fcpick]")){ const opts=(C.cards||[]).map((c,i)=>({c,i,it:eqFor(c)})).filter(x=>!/wait|lost|cancel/i.test(x.c.status||"")&&x.it&&!x.it.out);
+      openModal("PUT A FUEL CARD IN A TRUCK",[{name:"i",label:"Which card?",type:"select",value:"",options:[{v:"",l:"— pick a card —"},...opts.map(x=>({v:String(x.i),l:x.c.label+(/fuel only/i.test(x.c.restrictions)?" · fuel only":"")}))]}],
+        d=>{ const x=opts.find(o=>String(o.i)===d.i); if(x) setTimeout(()=>askOut({...x.c,it:x.it}),60); }); return; }
+    const cd=e.target.closest(".rb-tray .fcard.go"); if(cd){ const c=C.cards[+cd.dataset.fci]; if(c&&!busy.has(c.label)) askOut({...c,it:eqFor(c)}); } });
   sec.addEventListener("change",e=>{ const s=e.target.closest("[data-fcs]"); if(s){ C.cards[+s.dataset.fcs].status=s.value; editing=""; save(); paint(); } });
   let wasOn=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!wasOn){ paint(); load(); loadEq(); } wasOn=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
   setTimeout(load,4000); setTimeout(loadEq,4500); setInterval(loadEq,60000); if(sec.classList.contains("on")) paint();
