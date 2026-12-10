@@ -797,10 +797,30 @@ export async function claimsData() {
   return { sm, details, fleet };
 }
 // The CHIEF jobs a claim's job # (SmartMoving reference) points to: day, trucks, leads and movers
-export function claimJobs(state, refs) {
+export function claimJobs(state, refs, hist = {}) {
   const out = {}, want = new Set((refs || []).map((r) => String(r || "").split("-")[0]).filter(Boolean));
+  for (const b of want) if (hist[b]) out[b] = hist[b].map((x) => ({ ...x, stage: "" }));
   for (const j of state.jobs || []) { const b = String(j.smNum || "").split("-")[0]; if (!want.has(b)) continue;
-    (out[b] = out[b] || []).push({ smNum: j.smNum, date: j.date || "", type: j.type || "", truck: j.truck || "", lead: j.lead || "", truck2: j.truck2 || "", lead2: j.lead2 || "", more: (j.more || []).map((m) => ({ truck: m.truck || "", lead: m.lead || "" })), movers: j.movers || [], stage: j.stage || "" }); }
+    out[b] = (out[b] || []).filter((x) => !(x.smNum === j.smNum && x.date === (j.date || "")));
+    out[b].push({ smNum: j.smNum, date: j.date || "", type: j.type || "", truck: j.truck || "", lead: j.lead || "", truck2: j.truck2 || "", lead2: j.lead2 || "", more: (j.more || []).map((m) => ({ truck: m.truck || "", lead: m.lead || "" })), movers: j.movers || [], stage: j.stage || "" }); }
   for (const k of Object.keys(out)) out[k].sort((a, b) => String(a.date).localeCompare(String(b.date)));
   return out;
 }
+
+// Crew history: { "151086": [{ smNum, date, type, truck, lead, truck2, lead2, more, movers }] } for jobs that have happened
+export async function rememberCrews(state) {
+  const today = dateToLocal(new Date()).slice(0, 10), st = strongStore();
+  const hist = (await st.get("crew-history", { type: "json" })) || {}; let ch = false;
+  for (const j of state.jobs || []) {
+    if (!j.smNum || !j.date || j.date > today || !(j.truck || j.lead)) continue;
+    const b = String(j.smNum).split("-")[0], rec = { smNum: j.smNum, date: j.date, type: j.type || "", truck: j.truck || "", lead: j.lead || "", truck2: j.truck2 || "", lead2: j.lead2 || "", more: (j.more || []).map((m) => ({ truck: m.truck || "", lead: m.lead || "" })), movers: j.movers || [] };
+    const list = hist[b] || [], i = list.findIndex((x) => x.smNum === j.smNum && x.date === j.date);
+    if (i >= 0 && JSON.stringify(list[i]) === JSON.stringify(rec)) continue;
+    if (i >= 0) list[i] = rec; else list.push(rec); hist[b] = list; ch = true;
+  }
+  if (!ch) return;
+  const cut = dateToLocal(new Date(Date.now() - 183 * 864e5)).slice(0, 10);
+  for (const k of Object.keys(hist)) { hist[k] = hist[k].filter((x) => x.date >= cut); if (!hist[k].length) delete hist[k]; }
+  await st.setJSON("crew-history", hist);
+}
+export async function crewHistory() { return (await strongStore().get("crew-history", { type: "json" })) || {}; }

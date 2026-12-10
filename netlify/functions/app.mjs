@@ -1,5 +1,5 @@
 // Endpoints used by the CHIEF web app itself (signed in with CHIEF_PASSWORD).
-import { json, isAppUser, loadState, updateState, mergeStates, dedupeCrew, CORS, fetchEquipment, fetchFleet, fleetEvents, jobChanges, announceJobChanges } from "../lib/core.mjs";
+import { json, isAppUser, loadState, updateState, mergeStates, dedupeCrew, CORS, fetchEquipment, fetchFleet, fleetEvents, jobChanges, announceJobChanges, rememberCrews } from "../lib/core.mjs";
 
 export default async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
@@ -27,6 +27,8 @@ export default async (req) => {
       });
       // every save: tell your phone (and Peter's app) what changed on today's and tomorrow's jobs
       try { await announceJobChanges(jobChanges(before, state), state.settings || {}); } catch (e) {}
+      // keep who worked each job (6 months), so a claim that comes in weeks later still shows its crew
+      try { await rememberCrews(state); } catch (e) {}
       return json({ state, rev: state.rev });
     }
   }

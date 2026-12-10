@@ -3,7 +3,7 @@ import {
   json, CORS, COLS, isApiClient, loadState, updateState, buildItem, briefingText,
   jobFromPayload, classifyJob, ownerFor, confirmationEmail, localToDate, dateToLocal, uid, getJSON, setJSON,
   fetchEquipment, equipmentLine, isFleetReader, fleetFeed, fetchIpads, ipadUpdateStatus, jobChangeFeed,
-  storageMap, custConfData, confForJob, storageForJob, checkinsOf, podWhere, alertLog, forFleet, claimsData, claimJobs,
+  storageMap, custConfData, confForJob, storageForJob, checkinsOf, podWhere, alertLog, forFleet, claimsData, claimJobs, crewHistory,
 } from "../lib/core.mjs";
 
 export default async (req) => {
@@ -39,7 +39,7 @@ export default async (req) => {
     if (b === "claims") {
       const d = await claimsData(); let st = { jobs: [] }; try { ({ state: st } = await loadState()); } catch (e) {}
       const list = (d.sm.claims || []).filter((c) => url.searchParams.get("all") || !/closed/i.test(c.lifecycle));
-      const jobs = claimJobs(st, list.map((c) => c.ref));
+      const jobs = claimJobs(st, list.map((c) => c.ref), await crewHistory().catch(() => ({})));
       return json({ ok: true, source: "CHIEF", asOf, readAt: d.sm.at ? new Date(d.sm.at).toISOString() : null, count: list.length,
         claims: list.map((c) => ({ ...c, items: (d.details[c.id] || {}).items || [], lastActivity: (d.details[c.id] || {}).lastActivity || "", jobs: jobs[String(c.ref).split("-")[0]] || [] })) });
     }

@@ -3,7 +3,7 @@
 //   GET  /api/claims                 → { sm:{at, claims:[...]}, details:{claimId:{...}}, jobs:{ref:[...]}, fleet:[...] }
 //   PUT  /api/claims {claims:[...]}  → saves SmartMoving's list; new claims → phone alert + Fleet App push
 //   POST /api/claims {detail:{id,…}} → saves one claim's items
-import { json, CORS, isAppUser, isApiClient, loadState, notify, fleetPush, claimsData, claimJobs } from "../lib/core.mjs";
+import { json, CORS, isAppUser, isApiClient, loadState, notify, fleetPush, claimsData, claimJobs, crewHistory } from "../lib/core.mjs";
 import { getStore } from "@netlify/blobs";
 const st = () => { try { return getStore({ name: "chief", consistency: "strong" }); } catch (e) { return getStore("chief"); } };
 const s = (v, n = 120) => String(v == null ? "" : v).replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
@@ -14,7 +14,7 @@ export default async (req) => {
   if (req.method === "GET") {
     const d = await claimsData();
     let state = { jobs: [] }; try { ({ state } = await loadState()); } catch (e) {}
-    return json({ ...d, jobs: claimJobs(state, (d.sm.claims || []).map((c) => c.ref)) });
+    return json({ ...d, jobs: claimJobs(state, (d.sm.claims || []).map((c) => c.ref), await crewHistory().catch(() => ({}))) });
   }
   const b = await req.json().catch(() => ({}));
   const store = st();
@@ -29,7 +29,7 @@ export default async (req) => {
       const moved = claims.filter((c) => was.has(c.num) && (was.get(c.num).status !== c.status || was.get(c.num).lifecycle !== c.lifecycle));
       if (fresh.length) {
         let state = { jobs: [] }; try { ({ state } = await loadState()); } catch (e) {}
-        const jobs = claimJobs(state, fresh.map((c) => c.ref));
+        const jobs = claimJobs(state, fresh.map((c) => c.ref), await crewHistory().catch(() => ({})));
         const line = (c) => { const j = (jobs[c.ref] || [])[0]; return `${c.claimant} · #${c.ref}${j ? ` · ${j.date} ${[j.truck, j.lead].filter(Boolean).join(" ")}` : ""} · ${c.status}`; };
         const site = process.env.URL || "";
         await notify({ kind: "claim", title: fresh.length === 1 ? `🧾 New claim: ${fresh[0].claimant}` : `🧾 ${fresh.length} new claims`, message: fresh.map(line).join("\n"), click: site ? site + "/#claims" : "", clickLabel: "Open claims" }).catch(() => {});
