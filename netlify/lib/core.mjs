@@ -966,7 +966,7 @@ export async function updateDriveTimes(state, { today, days = 21, budget = 8 } =
   const doc = await driveData(); doc.cities = doc.cities || {}; doc.pairs = doc.pairs || {};
   const last = new Date(Date.parse(today + "T12:00:00Z") + days * 864e5).toISOString().slice(0, 10);
   const jobs = (state.jobs || []).filter((j) => j.date && j.date >= today && j.date <= last && !/cancel/i.test(String(j.stage || j.status || j.smStatus || "")));
-  let lookups = 0, changed = false;
+  let lookups = 0, changed = false; const errors = [];
   const city = async (name) => {
     const k = otKey(name); if (!k) return null;
     const c = doc.cities[k];
@@ -976,9 +976,10 @@ export async function updateDriveTimes(state, { today, days = 21, budget = 8 } =
     lookups++;
     try {
       const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=${encodeURIComponent(name)}`, { headers: { "User-Agent": OT_UA, "Accept-Language": "en" } });
-      const d = r.ok ? await r.json() : null;
+      if (!r.ok) { errors.push(`map search ${r.status}`); return undefined; }
+      const d = await r.json();
       doc.cities[k] = d && d[0] ? { lat: +d[0].lat, lon: +d[0].lon, at: Date.now() } : { miss: true, at: Date.now() };
-    } catch (e) { return undefined; }
+    } catch (e) { errors.push("map search: " + String(e.message || e)); return undefined; }
     changed = true;
     return doc.cities[k].lat != null ? doc.cities[k] : null;
   };
@@ -993,14 +994,15 @@ export async function updateDriveTimes(state, { today, days = 21, budget = 8 } =
     if (!A || !B) { doc.pairs[pk] = { from: a, to: b, mins: null, miss: true, at: Date.now() }; changed = true; continue; }
     try {
       const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${A.lon},${A.lat};${B.lon},${B.lat}?overview=false`, { headers: { "User-Agent": OT_UA } });
+      if (!r.ok) errors.push(`route ${r.status}`);
       const d = r.ok ? await r.json() : null;
       const rt = d && d.routes && d.routes[0];
       if (rt) { doc.pairs[pk] = { from: a, to: b, mins: Math.round(rt.duration / 60), miles: Math.round(rt.distance / 1609.34), at: Date.now() }; changed = true; }
       await sleep(1100);
-    } catch (e) {}
+    } catch (e) { errors.push("route: " + String(e.message || e)); }
   }
   if (changed) { doc.updated = new Date().toISOString(); await strongStore().setJSON("drive-info", doc); }
-  return { doc, lookups, jobs };
+  return { doc, lookups, jobs, errors };
 }
 // drive time for one job from the saved data (null if not worked out yet, or same city)
 export function driveForJob(doc, j) {
