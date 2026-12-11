@@ -963,8 +963,9 @@ export function cityState(addr, cityHint) {
   return city ? `${city}, ${st}` : "";
 }
 const otKey = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
+const US_STATES = { AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut", DE: "Delaware", FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa", KS: "Kansas", KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland", MA: "Massachusetts", MI: "Michigan", MN: "Minnesota", MS: "Mississippi", MO: "Missouri", MT: "Montana", NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey", NM: "New Mexico", NY: "New York", NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma", OR: "Oregon", PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah", VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming", DC: "District of Columbia" };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-export async function driveData() { return (await strongStore().get("drive-info-v2", { type: "json" })) || { cities: {}, pairs: {} }; }
+export async function driveData() { return (await strongStore().get("drive-info-v3", { type: "json" })) || { cities: {}, pairs: {} }; }
 // work out drive times for upcoming jobs; `budget` = most new city lookups this run
 export async function updateDriveTimes(state, { today, days = 21, budget = 8 } = {}) {
   const doc = await driveData(); doc.cities = doc.cities || {}; doc.pairs = doc.pairs || {};
@@ -979,10 +980,15 @@ export async function updateDriveTimes(state, { today, days = 21, budget = 8 } =
     if (lookups) await sleep(1100);
     lookups++;
     try {
-      const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=${encodeURIComponent(name)}`, { headers: { "User-Agent": OT_UA, "Accept-Language": "en" } });
+      // search for the city inside its state ("Denison, TX" must not find Denison, Iowa)
+      const [cn, sc] = name.split(",").map((x) => x.trim());
+      const qs = US_STATES[(sc || "").toUpperCase()] ? `city=${encodeURIComponent(cn)}&state=${encodeURIComponent(US_STATES[sc.toUpperCase()])}` : `q=${encodeURIComponent(name)}`;
+      const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&addressdetails=1&${qs}`, { headers: { "User-Agent": OT_UA, "Accept-Language": "en" } });
       if (!r.ok) { errors.push(`map search ${r.status}`); return undefined; }
       const d = await r.json();
-      doc.cities[k] = d && d[0] ? { lat: +d[0].lat, lon: +d[0].lon, at: Date.now() } : { miss: true, at: Date.now() };
+      const want = US_STATES[(sc || "").toUpperCase()];
+      const hit = (d || []).find((x) => !want || !x.address || !x.address.state || x.address.state === want);
+      doc.cities[k] = hit ? { lat: +hit.lat, lon: +hit.lon, at: Date.now() } : { miss: true, at: Date.now() };
     } catch (e) { errors.push("map search: " + String(e.message || e)); return undefined; }
     changed = true;
     return doc.cities[k].lat != null ? doc.cities[k] : null;
@@ -1005,7 +1011,7 @@ export async function updateDriveTimes(state, { today, days = 21, budget = 8 } =
       await sleep(1100);
     } catch (e) { errors.push("route: " + String(e.message || e)); }
   }
-  if (changed) { doc.updated = new Date().toISOString(); await strongStore().setJSON("drive-info-v2", doc); }
+  if (changed) { doc.updated = new Date().toISOString(); await strongStore().setJSON("drive-info-v3", doc); }
   return { doc, lookups, jobs, errors };
 }
 // drive time for one job from the saved data (null if not worked out yet, or same city)

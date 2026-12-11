@@ -126,7 +126,7 @@ export async function runAlerts(now = new Date()) {
       if (fresh.length || dayBefore.length) {
         fresh.forEach((x) => { doc.alerted["new:" + x.id] = nowMs; }); dayBefore.forEach((x) => { doc.alerted["eve:" + x.id] = nowMs; });
         for (const k of Object.keys(doc.alerted)) if ((k.split(":").pop() || "") < today) delete doc.alerted[k];
-        await strongStore().setJSON("drive-info-v2", doc);
+        await strongStore().setJSON("drive-info-v3", doc);
       }
     } catch (e) { /* map lookups unavailable: try again next run */ }
   }
