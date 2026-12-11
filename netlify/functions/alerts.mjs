@@ -106,7 +106,7 @@ export async function runAlerts(now = new Date()) {
   if ((state.settings || {}).alertOutOfTown !== false) {
     try {
       const { doc } = await updateDriveTimes(state, { today, budget: 8 });
-      doc.alerted = doc.alerted || {};
+      doc.alerted = doc.alerted || {}; const crewsBefore = JSON.stringify(doc.crews || {});
       const plus = (n) => new Date(Date.parse(today + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
       const tomorrow = plus(1), soon = plus(10), nowHM = dateToLocal(now).slice(11, 16);
       const day = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
@@ -121,6 +121,7 @@ export async function runAlerts(now = new Date()) {
         if (!g) { g = { j, dv, id, fh: [], unknown: 0 }; groups.set(id, g); }
         const k = crewKindOfJob(state, j);
         if (k === "fh") g.fh.push([j.truck, j.lead].filter(Boolean).join(" ") || "Firehouse crew"); else if (k === "unknown") g.unknown++;
+        (g.all = g.all || []).push({ k, t: [j.truck, j.lead].filter(Boolean).join(" ") || (k === "unknown" ? "crew not set" : "crew") });
       }
       const fresh = [], dayBefore = [];
       for (const g of groups.values()) {
@@ -129,11 +130,34 @@ export async function runAlerts(now = new Date()) {
         if (!doc.alerted["new:" + g.id]) fresh.push(g);
         if (g.j.date === tomorrow && nowHM >= "15:00" && !doc.alerted["eve:" + g.id]) dayBefore.push(g);
       }
+      // Crew updates: as the dispatch schedule changes, tell dispatch when the crew or truck on an out-of-town job changes
+      // (Firehouse crew added, swapped, or the job handed to an LLC crew), and when a Firehouse out-of-town job comes off the list.
+      doc.crews = doc.crews || {};
+      const desc = (g) => { const by = { fh: [], llc: [], unknown: [] }; (g.all || []).forEach((x) => { if (!by[x.k].includes(x.t)) by[x.k].push(x.t); });
+        return { fh: by.fh.sort(), llc: by.llc.sort(), unk: by.unknown.length }; };
+      const say = (d) => [d.fh.length ? "🔥 Firehouse: " + d.fh.join(", ") : "", d.llc.length ? "LLC: " + d.llc.join(", ") : "", d.unk && !d.fh.length && !d.llc.length ? "crew not set" : ""].filter(Boolean).join(" · ") || "crew not set";
+      const changes = [];
+      const freshIds = new Set(fresh.map((g) => g.id));
+      for (const g of groups.values()) {
+        const now = desc(g), sig = JSON.stringify(now), was = doc.crews[g.id];
+        if (was && was.sig !== sig && !freshIds.has(g.id) && (was.d.fh.length || now.fh.length)) {
+          const note = !now.fh.length ? "Now LLC only: no fuel card needed." : !was.d.fh.length ? "Now a Firehouse crew: they need a fuel card and an out-of-town kit." : "Firehouse crew changed: make sure the fuel card goes with the right truck.";
+          changes.push(`${line(g.j, g.dv)}\nWas: ${say(was.d)}\nNow: ${say(now)}\n${note}`);
+        }
+        doc.crews[g.id] = { sig, d: now, name: (g.j.customer || "Job") + (g.j.smNum ? " #" + g.j.smNum : "") };
+      }
+      for (const [id, was] of Object.entries(doc.crews)) {
+        const date = id.split(":").pop();
+        if (date < today) { delete doc.crews[id]; continue; }
+        if (!groups.has(id) && date <= soon && groups.size /* an empty job list is a data hiccup, not a cancellation */) { if (was.d.fh.length) changes.push(`${was.name || id.replace(/:[^:]+$/, "")} on ${day(date)} is no longer on the out-of-town list (moved, cancelled or the addresses changed).\nWas: ${say(was.d)}`); delete doc.crews[id]; }
+      }
+      if (changes.length) jobs.push({ key: "otcrew:" + nowMs, title: changes.length === 1 ? "🔄 Out-of-town crew update" : `🔄 ${changes.length} out-of-town crew updates`, message: changes.slice(0, 5).join("\n\n") + (changes.length > 5 ? `\n\n+${changes.length - 5} more` : ""), click: (process.env.URL || "") + "/#outoftown", clickLabel: "Open Out-of-Town Jobs" });
+      const crewsChanged = changes.length || JSON.stringify(doc.crews) !== crewsBefore;
       const tail = "\nFirehouse crew: have them check out a fuel card and an out-of-town kit.";
       if (fresh.length === 1) jobs.push({ key: "otown:" + fresh[0].id, title: "🚚 Out-of-town move", message: line(fresh[0].j, fresh[0].dv, fresh[0].crew) + tail, click: (process.env.URL || "") + "/#outoftown", clickLabel: "Open Out-of-Town Jobs" });
       else if (fresh.length > 1) jobs.push({ key: "otown:" + nowMs, title: `🚚 ${fresh.length} out-of-town moves`, message: fresh.slice(0, 8).map((x) => "• " + line(x.j, x.dv, x.crew)).join("\n") + (fresh.length > 8 ? `\n+${fresh.length - 8} more` : "") + tail, click: (process.env.URL || "") + "/#outoftown", clickLabel: "Open Out-of-Town Jobs" });
       if (dayBefore.length) jobs.push({ key: "otowneve:" + today, title: `🚚 Tomorrow: ${dayBefore.length === 1 ? "out-of-town move" : dayBefore.length + " out-of-town moves"}`, message: dayBefore.map((x) => (dayBefore.length > 1 ? "• " : "") + line(x.j, x.dv, x.crew)).join("\n") + "\nMake sure the fuel card and out-of-town kit are checked out tonight.", click: (process.env.URL || "") + "/#outoftown", clickLabel: "Open Out-of-Town Jobs" });
-      if (fresh.length || dayBefore.length) {
+      if (fresh.length || dayBefore.length || crewsChanged) {
         fresh.forEach((x) => { doc.alerted["new:" + x.id] = nowMs; }); dayBefore.forEach((x) => { doc.alerted["eve:" + x.id] = nowMs; });
         for (const k of Object.keys(doc.alerted)) if ((k.split(":").pop() || "") < today) delete doc.alerted[k];
         await strongStore().setJSON("drive-info-v3", doc);
