@@ -4202,6 +4202,7 @@ body.pro .mnav button.on,body.pro .mnav button.on span{color:#ff6b70!important}
     {id:"overview", title:"Overview", sub:"Today at a glance, what's coming up, and your assistant."},
     {id:"jobs", title:"Customer Confirmation", sub:"Every booked SmartMoving move: confirmation calls and the checklist."},
     {id:"crewjobs", title:"Crew Jobs", sub:"Each crew's jobs for the day: 1st job, 2nd job, trailer, lead and movers."},
+    {id:"outoftown", title:"Out-of-Town Jobs", sub:"Moves with a 2 hour or longer drive, up to 3 weeks ahead, so you can plan them early: fuel card, out-of-town kit, crew and customer."},
     {id:"custconf", title:"Customer Confirmations", sub:"SmartMoving's customer confirmations for today and the next 3 days: who's confirmed, who still needs a text or a call, and what you've done so far. Checked every 5 minutes."},
     {id:"jobtrack", title:"Job Tracker", sub:"Every SmartMoving move for the day: the truck & crew board, times, and where each job stands."},
     {id:"alerts", title:"Alerts", sub:"Every alert CHIEF has sent to your phone, newest first: job status, crews, customer confirmations, equipment and reminders. New ones chime and pop up here too."},
@@ -4239,7 +4240,7 @@ body.pro .mnav button.on,body.pro .mnav button.on span{color:#ff6b70!important}
   PAGES.forEach(p=>{ if(p.panel){ const w=document.createElement("div"); w.className="pg-wide"; w.appendChild($(p.panel)); sec[p.id].appendChild(w); } });
   // sidebar: one entry per page
   const nav=document.querySelector("#proSide .ps-nav");
-  const ICON={jobs:"✅",crewjobs:"🚚",jobtrack:"📡",custconf:"✅",alerts:"🔔",claims:"🧾",fuelcards:"⛽",vaults:"🔐",inspect:"🛡",devices:"📱",motivation:"🔥",tips:"💡",documents:"📄",overview:"◧",schedule:"▦",calls:"☎",duties:"☑",team:"👷",inbox:"✉",equipment:"⌁",notes:"✍",music:"♫"};
+  const ICON={jobs:"✅",crewjobs:"🚚",outoftown:"🛣",jobtrack:"📡",custconf:"✅",alerts:"🔔",claims:"🧾",fuelcards:"⛽",vaults:"🔐",inspect:"🛡",devices:"📱",motivation:"🔥",tips:"💡",documents:"📄",overview:"◧",schedule:"▦",calls:"☎",duties:"☑",team:"👷",inbox:"✉",equipment:"⌁",notes:"✍",music:"♫"};
   const TILE={schedule:"p-events",calls:"p-reminders",duties:"p-duties",team:"p-crew",inbox:"p-inbox",equipment:"p-equip",notes:"p-notes",music:"p-music"};
   const GRP={crewjobs:"Dispatch",schedule:"Day planner",team:"People & mail",tips:"Crew corner"};
   if(nav) nav.innerHTML=PAGES.map(p=>`${GRP[p.id]?`<div class="ps-grp">${GRP[p.id]}</div>`:""}<button class="ps-item" data-pg="${p.id}"><span class="ic">${ICON[p.id]||"•"}</span>${E(p.id==="duties"?"Daily duties":p.id==="calls"?"Calls":p.title)}${TILE[p.id]?`<span class="ct" data-ct="${TILE[p.id]}"></span>`:""}</button>`).join("");
@@ -8898,6 +8899,114 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
   async function load(){ if(typeof PASS!=="undefined"&&!PASS){ setTimeout(load,3000); return; }
     try{ const r=await api("/api/drive"); const before=JSON.stringify(D); D=r.jobs||{}; if(JSON.stringify(D)!==before) window.dispatchEvent(new Event("chief-custconf")); }catch(e){} }
   setTimeout(load,3500); setInterval(()=>{ if(!document.hidden) load(); },5*60e3);
+})();
+</script>
+<style id="otCss">
+/* ===== OUT-OF-TOWN JOBS: every move with a 2 hr+ drive, with a plan-ahead checklist ===== */
+#pg-outoftown .ot-hero{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+#pg-outoftown .ot-stat{background:#fff;border:1px solid #e3e3e8;border-left:5px solid var(--c,#e10600);border-radius:14px;padding:14px 16px;box-shadow:0 3px 12px rgba(20,20,30,.06)}
+#pg-outoftown .ot-stat b{display:block;font:800 32px/1 system-ui,sans-serif;color:#16161a}
+#pg-outoftown .ot-stat span{display:block;margin-top:6px;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#55555f}
+#pg-outoftown .ot-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 14px}
+#pg-outoftown .ot-chip{border:2px solid #e10600;background:#fff;color:#c40500;border-radius:20px;padding:6px 14px;font-weight:800;font-size:14px;cursor:pointer}
+#pg-outoftown .ot-chip.on{background:#e10600;color:#fff}
+#pg-outoftown .ot-bar .sp{flex:1}
+#pg-outoftown .ot-note0{color:#55555f;font-size:13.5px}
+#pg-outoftown .ot-day{margin:18px 0 8px;font-weight:800;font-size:15px;letter-spacing:.06em;text-transform:uppercase;color:#c40500}
+#pg-outoftown .ot-day small{color:#55555f;font-weight:700;letter-spacing:0;text-transform:none;margin-left:8px}
+#pg-outoftown .ot-card{background:#fff;border:1px solid #e3e3e8;border-left:6px solid #e10600;border-radius:14px;padding:14px 16px;margin-bottom:10px;box-shadow:0 3px 12px rgba(20,20,30,.06);display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px}
+#pg-outoftown .ot-card.ready{border-left-color:#16a34a}
+#pg-outoftown .ot-card.soon:not(.ready){background:#fff6f5;border-color:#f5b4b0;border-left-color:#e10600}
+#pg-outoftown .ot-name{font-size:18px;font-weight:800;color:#16161a}
+#pg-outoftown .ot-name small{font-size:13px;color:#55555f;font-weight:700;margin-left:6px}
+#pg-outoftown .ot-route{margin:6px 0;font-size:16px;font-weight:700;color:#16161a}
+#pg-outoftown .ot-route em{font-style:normal;color:#c40500}
+#pg-outoftown .ot-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+#pg-outoftown .ot-meta span{background:#f4f4f6;border:1px solid #e3e3e8;border-radius:8px;padding:3px 9px;font-size:13.5px;font-weight:600;color:#33333b}
+#pg-outoftown .ot-meta span.warn{background:#fff1d6;border-color:#f3c96b;color:#7a4d00}
+#pg-outoftown .ot-when{font-size:13.5px;font-weight:800;color:#c40500}
+#pg-outoftown .ot-when.ok{color:#55555f}
+#pg-outoftown .ot-ck{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-content:start}
+#pg-outoftown .ot-ck button{display:flex;align-items:center;gap:8px;text-align:left;border:2px solid #d9d9df;background:#fff;color:#16161a;border-radius:10px;padding:8px 10px;font-weight:700;font-size:14px;cursor:pointer}
+#pg-outoftown .ot-ck button i{font-style:normal;width:20px;height:20px;border-radius:6px;border:2px solid #b9b9c2;display:grid;place-items:center;font-size:13px;flex:none}
+#pg-outoftown .ot-ck button.on{border-color:#16a34a;background:#effaf2}
+#pg-outoftown .ot-ck button.on i{background:#16a34a;border-color:#16a34a;color:#fff}
+#pg-outoftown .ot-ck .ot-prog{grid-column:1/-1;font-size:13px;font-weight:800;color:#55555f;display:flex;justify-content:space-between;align-items:center}
+#pg-outoftown .ot-ck .ot-prog a{color:#c40500;text-decoration:none;font-weight:800;cursor:pointer}
+#pg-outoftown .ot-ck textarea{grid-column:1/-1;min-height:38px;resize:vertical;border-radius:10px;padding:7px 10px;font:inherit;font-size:14px}
+#pg-outoftown .ot-empty{background:#fff;border:1px dashed #cfcfd6;border-radius:14px;padding:30px;text-align:center;color:#55555f;font-weight:600}
+@media (max-width:820px){#pg-outoftown .ot-hero{grid-template-columns:repeat(2,minmax(0,1fr))}#pg-outoftown .ot-card{grid-template-columns:1fr}}
+</style>
+<script id="otPage">
+/* ===== OUT-OF-TOWN JOBS: moves with a drive of 2 hours or more (pick-up city → drop-off city), up to 3 weeks ahead,
+   with a plan-ahead checklist that every device shares: fuel card, out-of-town kit, crew told, customer confirmed, hotel/meals, note. ===== */
+(()=>{ const sec=document.getElementById("pg-outoftown"); if(!sec||typeof api!=="function") return;
+  const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const fmt=m=>m>=60?Math.floor(m/60)+" hr"+(m%60?" "+(m%60)+" min":""):m+" min";
+  let D={}, PLAN={}, filter="all", loaded=false, err="";
+  const ITEMS=[["fuel","⛽ Fuel card"],["kit","🧰 Out-of-town kit"],["crew","👷 Crew told"],["cust","📞 Customer confirmed"]];
+  const today=()=>{ try{ return todayKey(); }catch(e){ return new Date().toISOString().slice(0,10); } };
+  const days=d=>Math.round((new Date(d+"T12:00")-new Date(today()+"T12:00"))/864e5);
+  const dayName=d=>new Date(d+"T12:00").toLocaleDateString([],{weekday:"long",month:"short",day:"numeric"});
+  const done=p=>ITEMS.filter(([k])=>p&&p[k]).length;
+  async function load(){ if(typeof PASS!=="undefined"&&!PASS){ setTimeout(load,3000); return; }
+    try{ const [d,p]=await Promise.all([api("/api/drive"),api("/api/otplan")]); D=d.jobs||{}; PLAN=p.plan||{}; err=""; }catch(e){ err=String(e.message||e); }
+    loaded=true; if(sec.classList.contains("on")) paint(); count(); }
+  function jobs(){ const t=today();
+    return (state.jobs||[]).filter(j=>j.date&&j.date>=t&&!j.gone&&(j.customer||j.smNum)&&D[j.id]&&D[j.id].outOfTown)
+      .sort((a,b)=>(a.date+(a.crewTime||"")).localeCompare(b.date+(b.crewTime||""))); }
+  function count(){ const n=jobs().filter(j=>done(PLAN[j.id])<ITEMS.length).length; const b=document.querySelector('#proSide [data-pg="outoftown"]');
+    if(b){ let c=b.querySelector(".ct"); if(!c){ c=document.createElement("span"); c.className="ct"; b.appendChild(c); } c.textContent=n||""; c.style.display=n?"":"none"; } }
+  function paint(){ let box=sec.querySelector(".ot-body"); if(!box){ sec.insertAdjacentHTML("beforeend",`<div class="ot-body"></div>`); box=sec.querySelector(".ot-body"); }
+    const a=document.activeElement; if(a&&a.matches&&a.matches("#pg-outoftown textarea")) return; // don't repaint while typing a note
+    const all=jobs(), week=all.filter(j=>days(j.date)<=7), notReady=all.filter(j=>done(PLAN[j.id])<ITEMS.length);
+    const needFuel=all.filter(j=>!(PLAN[j.id]||{}).fuel).length, needKit=all.filter(j=>!(PLAN[j.id]||{}).kit).length;
+    const list=filter==="week"?week:filter==="todo"?notReady:all;
+    const by={}; list.forEach(j=>(by[j.date]=by[j.date]||[]).push(j));
+    const card=j=>{ const d=D[j.id], p=PLAN[j.id]||{}, n=done(p), dd=days(j.date), ready=n===ITEMS.length;
+      const crew=[j.lead,...(j.movers||[])].filter(Boolean);
+      return `<div class="ot-card ${ready?"ready":""} ${dd<=2?"soon":""}" data-id="${E(j.id)}">
+        <div>
+          <div class="ot-name">${E(j.customer||"#"+j.smNum)}${j.smNum?`<small>#${E(j.smNum)}</small>`:""}${j.type?`<small>· ${E(j.type)}</small>`:""}</div>
+          <div class="ot-route">${E(d.from)} → ${E(d.to)} · <em>about ${fmt(d.mins)}</em>${d.miles?` · ${E(d.miles)} mi`:""}</div>
+          <div class="ot-when ${dd>2?"ok":""}">${dd===0?"TODAY":dd===1?"TOMORROW":"In "+dd+" days"}${j.crewTime?" · "+E(j.crewTime):""} · round trip about ${fmt(d.mins*2)} of driving</div>
+          <div class="ot-meta">
+            <span>🚚 ${E(j.truck||"No truck yet")}</span>
+            ${crew.length?`<span>👷 ${E(crew.join(", "))}</span>`:`<span class="warn">👷 No crew yet</span>`}
+            ${j.stage&&j.stage!=="Scheduled"?`<span>${E(j.stage)}</span>`:""}
+          </div>
+        </div>
+        <div class="ot-ck">
+          <div class="ot-prog"><span>${ready?"✅ Ready to go":`${n} of ${ITEMS.length} ready`}</span><a data-otfuel>Fuel Cards →</a></div>
+          ${ITEMS.map(([k,l])=>`<button data-otk="${k}" class="${p[k]?"on":""}"><i>${p[k]?"✓":""}</i>${l}</button>`).join("")}
+          <textarea data-otnote placeholder="Notes: hotel, meals, tolls, second day…">${E(p.note||"")}</textarea>
+        </div></div>`; };
+    box.innerHTML=`
+      <div class="ot-hero">
+        <div class="ot-stat" style="--c:#e10600"><b>${all.length}</b><span>Out-of-town jobs</span></div>
+        <div class="ot-stat" style="--c:#f59e0b"><b>${week.length}</b><span>In the next 7 days</span></div>
+        <div class="ot-stat" style="--c:#2563eb"><b>${needFuel}</b><span>Need a fuel card</span></div>
+        <div class="ot-stat" style="--c:#7c3aed"><b>${needKit}</b><span>Need an out-of-town kit</span></div>
+      </div>
+      <div class="ot-bar">
+        <button class="ot-chip ${filter==="all"?"on":""}" data-otf="all">All (${all.length})</button>
+        <button class="ot-chip ${filter==="week"?"on":""}" data-otf="week">Next 7 days (${week.length})</button>
+        <button class="ot-chip ${filter==="todo"?"on":""}" data-otf="todo">Not ready (${notReady.length})</button>
+        <span class="sp"></span><span class="ot-note0">Moves with a 2 hr+ drive, up to 3 weeks out. Drive times are checked every 5 minutes.</span>
+      </div>
+      ${!loaded?`<div class="ot-empty">Loading drive times…</div>`:err?`<div class="ot-empty">Couldn't load drive times: ${E(err)}</div>`:
+        !list.length?`<div class="ot-empty">${filter==="todo"?"Everything is ready. 👍":"No out-of-town jobs coming up."}</div>`:
+        Object.keys(by).sort().map(d=>`<div class="ot-day">${E(dayName(d))}<small>${by[d].length} job${by[d].length>1?"s":""}</small></div>${by[d].map(card).join("")}`).join("")}`;
+  }
+  async function setPlan(id,patch){ const j=(state.jobs||[]).find(x=>x.id===id); PLAN[id]={...(PLAN[id]||{}),...patch}; paint(); count();
+    try{ const r=await api("/api/otplan",{method:"POST",body:{id,patch,date:j&&j.date}}); if(r&&r.item) PLAN[id]=r.item; }catch(e){ try{ toast("Couldn't save, try again"); }catch(_){} } }
+  sec.addEventListener("click",e=>{ const f=e.target.closest("[data-otf]"); if(f){ filter=f.dataset.otf; paint(); return; }
+    if(e.target.closest("[data-otfuel]")){ const b=document.querySelector('#proSide [data-pg="fuelcards"]'); if(b) b.click(); return; }
+    const k=e.target.closest("[data-otk]"); if(k){ const id=k.closest(".ot-card").dataset.id; setPlan(id,{[k.dataset.otk]:!(PLAN[id]||{})[k.dataset.otk]}); } });
+  sec.addEventListener("change",e=>{ const t=e.target.closest("[data-otnote]"); if(t){ const id=t.closest(".ot-card").dataset.id; t.blur(); setPlan(id,{note:t.value}); } });
+  let wasOn=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!wasOn){ paint(); load(); } wasOn=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
+  window.addEventListener("chief-custconf",()=>{ if(sec.classList.contains("on")) paint(); count(); });
+  setTimeout(load,4000); setInterval(()=>{ if(!document.hidden) load(); },5*60e3);
 })();
 </script>
 <style id="lightTheme">

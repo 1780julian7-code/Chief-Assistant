@@ -1,5 +1,5 @@
 // Endpoints used by the CHIEF web app itself (signed in with CHIEF_PASSWORD).
-import { json, isAppUser, loadState, updateState, mergeStates, dedupeCrew, CORS, fetchEquipment, fetchFleet, fleetEvents, jobChanges, announceJobChanges, rememberCrews, driveData, driveForJob, dateToLocal, OUT_OF_TOWN_MINS, updateDriveTimes } from "../lib/core.mjs";
+import { json, isAppUser, loadState, updateState, mergeStates, dedupeCrew, CORS, fetchEquipment, fetchFleet, fleetEvents, jobChanges, announceJobChanges, rememberCrews, driveData, driveForJob, dateToLocal, OUT_OF_TOWN_MINS, updateDriveTimes, strongStore } from "../lib/core.mjs";
 
 export default async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
@@ -64,6 +64,26 @@ export default async (req) => {
     return json({ jobs: out, threshold: OUT_OF_TOWN_MINS, updated: doc.updated || null, run });
   }
 
+  // /api/otplan → the plan-ahead checklist for out-of-town jobs (fuel card, out-of-town kit, crew told, customer, note), shared by every device
+  if (path === "/api/otplan") {
+    const store = strongStore(), KEY = "ot-plan";
+    if (req.method === "GET") return json({ plan: (await store.get(KEY, { type: "json" })) || {} });
+    if (req.method === "POST") {
+      const b = await req.json().catch(() => null);
+      if (!b || !b.id || typeof b.patch !== "object") return json({ error: "id and patch required" }, 400);
+      const plan = (await store.get(KEY, { type: "json" })) || {};
+      const cur = plan[b.id] || {}, next = { ...cur };
+      for (const k of ["fuel", "kit", "crew", "cust", "hotel"]) if (k in b.patch) next[k] = !!b.patch[k];
+      if ("note" in b.patch) next.note = String(b.patch.note || "").slice(0, 500);
+      next.at = new Date().toISOString(); next.date = String(b.date || cur.date || "").slice(0, 10);
+      plan[b.id] = next;
+      const cutoff = dateToLocal(new Date(Date.now() - 14 * 864e5)).slice(0, 10);
+      for (const [k, v] of Object.entries(plan)) if (v.date && v.date < cutoff) delete plan[k];
+      await store.setJSON(KEY, plan);
+      return json({ ok: true, item: next });
+    }
+  }
+
   // GET /api/equipment → live status from the Firehouse equipment app
   if (path === "/api/equipment" && req.method === "GET") {
     try { return json(await fetchEquipment({ maxAgeMs: new URL(req.url).searchParams.get("fresh") ? 0 : 60000 })); }
@@ -85,4 +105,4 @@ export default async (req) => {
   return json({ error: "not found" }, 404);
 };
 
-export const config = { path: ["/api/state", "/api/ai", "/api/equipment", "/api/fleet", "/api/drive"] };
+export const config = { path: ["/api/state", "/api/ai", "/api/equipment", "/api/fleet", "/api/drive", "/api/otplan"] };
