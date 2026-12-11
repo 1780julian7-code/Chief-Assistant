@@ -8988,9 +8988,11 @@ html.lt #mnav button.on{color:#e10600!important}
   const gradDark=img=>{ if(!img||img==="none"||!/gradient/.test(img)) return false; const cs=cols(img); return cs.length>0 && cs.every(isDark); };
   const SKIP="svg,svg *,img,canvas,video,iframe,script,style,noscript,link,meta,br,#ltSwitch,#proSide,#proSide *,header.fhhero,header.fhhero *,.fcb,.fcb *,.rb-card,.rb-card *,.of-card,.of-card *,.fc-visual,.fc-visual *";
   const WHITE={r:255,g:255,b:255,a:1};
-  function bgOf(el){ for(let n=el;n&&n.nodeType===1;n=n.parentElement){ const s=getComputedStyle(n); const c=parse(s.backgroundColor);
-      if(c&&c.a>=.5) return c; if(/gradient/.test(s.backgroundImage)){ const cs=cols(s.backgroundImage); if(cs.length) return cs.reduce((a,x)=>({r:a.r+x.r/cs.length,g:a.g+x.g/cs.length,b:a.b+x.b/cs.length,a:1}),{r:0,g:0,b:0}); } }
-    return WHITE; }
+  let memo=new Map();
+  function own(n){ if(memo.has(n)) return memo.get(n); const s=getComputedStyle(n); let v=null; const c=parse(s.backgroundColor);
+    if(c&&c.a>=.5) v=c; else if(/gradient/.test(s.backgroundImage)){ const cs=cols(s.backgroundImage); if(cs.length) v=cs.reduce((a,x)=>({r:a.r+x.r/cs.length,g:a.g+x.g/cs.length,b:a.b+x.b/cs.length,a:1}),{r:0,g:0,b:0}); }
+    memo.set(n,v); return v; }
+  function bgOf(el){ let found=WHITE; for(let n=el;n&&n.nodeType===1;n=n.parentElement){ const v=own(n); if(v){ found=v; break; } } return found; }
   function fixBg(el){ if(el.classList.contains("lt-bg")||el.classList.contains("lt-bg2")) return; const s=getComputedStyle(el);
     if(isDark(parse(s.backgroundColor))||gradDark(s.backgroundImage)){ if(el.id==="modalBg"){ el.style.setProperty("background","rgba(20,20,30,.45)","important"); return; } el.classList.add(el.parentElement&&el.parentElement.closest(".lt-bg")?"lt-bg2":"lt-bg"); } }
   function fixTx(el){ if(/\blt-(tx|mu|rd|gd|gr)\b/.test(el.className)) return; let txt=false; for(const n of el.childNodes){ if(n.nodeType===3&&n.textContent.trim()){ txt=true; break; } } if(!txt) return;
@@ -8998,7 +9000,7 @@ html.lt #mnav button.on{color:#e10600!important}
     if(lum(bg)<.45 || ratio(fg,bg)>=4.2) return;
     const {r,g,b}=fg; let cls="lt-tx"; if(r>g+70&&r>b+50) cls="lt-rd"; else if(r>180&&g>120&&b<110) cls="lt-gd"; else if(g>r+40&&g>b) cls="lt-gr"; else if(fg.a<.75) cls="lt-mu";
     el.classList.add(cls); }
-  function pass(list){ if(!root.classList.contains("lt")) return; const els=list.filter(e=>e.nodeType===1&&!e.matches(SKIP)); els.forEach(fixBg); els.forEach(fixTx); }
+  function pass(list){ if(!root.classList.contains("lt")) return; memo=new Map(); const els=list.filter(e=>e.nodeType===1&&!e.matches(SKIP)); els.forEach(fixBg); memo=new Map(); els.forEach(fixTx); }
   function full(){ pass([...document.body.querySelectorAll("*")]); }
   // new parts of the page are fixed inside the observer callback, which runs before the next paint
   const LT=/\s*\blt-(bg2?|tx|mu|rd|gd|gr)\b/g, strip=v=>String(v||"").replace(LT,"").trim();
