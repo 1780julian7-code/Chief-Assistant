@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
+<head><script>try{if(localStorage.getItem("chiefTheme")!=="dark")document.documentElement.classList.add("lt")}catch(e){document.documentElement.classList.add("lt")}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8949,6 +8949,7 @@ html.lt body:not(#_l1):not(#_l2):not(#_l3) .msg .who{color:#e10600!important}
 html.lt body:not(#_l1):not(#_l2):not(#_l3) table th{background:#fdecec!important;color:#9e0400!important}
 html.lt body:not(#_l1):not(#_l2):not(#_l3) table td{border-color:#ececf0!important;color:#16161a}
 /* boxes the script brightened */
+html.lt .lt-bg,html.lt .lt-bg2,html.lt .lt-tx,html.lt .lt-mu,html.lt .lt-rd,html.lt .lt-gd,html.lt .lt-gr{transition:none!important}
 html.lt:not(#_l1):not(#_l2):not(#_l3) .lt-bg{background-color:#ffffff!important;background-image:none!important;border-color:#e3e3e8!important;box-shadow:0 2px 10px rgba(20,20,30,.06)!important}
 html.lt:not(#_l1):not(#_l2):not(#_l3) .lt-bg2{background-color:#f6f6f8!important;background-image:none!important;border-color:#e3e3e8!important}
 html.lt:not(#_l1):not(#_l2):not(#_l3) .lt-tx{color:#16161a!important;-webkit-text-fill-color:#16161a!important;text-shadow:none!important}
@@ -8965,49 +8966,50 @@ html:not(.lt) #ltSwitch{background:#1c1c1f;color:#ffc94a}
 @media (max-width:900px){#ltSwitch{bottom:84px;right:10px;width:40px;height:40px;font-size:18px}}
 html.lt #mnav{border-top:3px solid #e10600!important;box-shadow:0 -4px 14px rgba(0,0,0,.08)!important}
 html.lt #mnav button{color:#16161a!important}
+html.lt #proSide,html.lt #proSide .ps-foot,html.lt #proSide small,html.lt #proSide .ps-status{color:#3a3a42!important;-webkit-text-fill-color:currentColor}
+html.lt #proSide .ps-item.on,html.lt #proSide .ps-item.on *{color:#fff!important;-webkit-text-fill-color:#fff!important}
 html.lt #mnav button.on{color:#e10600!important}
 </style>
 <script id="lightThemeJs">
-/* Brightens any dark box left over from older page styles, and darkens text that would be hard to read on white. */
+/* Brightens dark boxes left from older page styles and darkens hard-to-read text. Runs inside the change observer
+   (before the screen repaints), only on new parts of the page, so nothing flashes. */
 (()=>{
-  const KEY="chiefTheme"; let on=true; try{ on=localStorage.getItem(KEY)!=="dark"; }catch(e){}
-  const root=document.documentElement; root.classList.toggle("lt",on);
+  const KEY="chiefTheme", root=document.documentElement;
   const sw=document.createElement("button"); sw.id="ltSwitch"; sw.title="Switch light / dark";
   const label=()=>{ sw.textContent=root.classList.contains("lt")?"🌙":"☀"; }; label();
-  sw.onclick=()=>{ const v=!root.classList.contains("lt"); root.classList.toggle("lt",v); try{ localStorage.setItem(KEY,v?"light":"dark"); }catch(e){} label(); if(v) run(); else clear(); };
+  sw.onclick=()=>{ const v=!root.classList.contains("lt"); root.classList.toggle("lt",v); try{ localStorage.setItem(KEY,v?"light":"dark"); }catch(e){} label(); if(v) full(); };
   document.body.appendChild(sw);
-  const C=["lt-bg","lt-bg2","lt-tx","lt-mu","lt-rd","lt-gd","lt-gr"];
-  function clear(){ document.querySelectorAll("."+C.join(",.")).forEach(e=>e.classList.remove(...C)); }
   const parse=s=>{ const m=String(s).match(/rgba?\(([^)]+)\)/); if(!m) return null; const p=m[1].split(/[ ,\/]+/).filter(Boolean).map(Number); return {r:p[0],g:p[1],b:p[2],a:p.length>3?p[3]:1}; };
   const lin=v=>{ v/=255; return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4); };
   const lum=c=>.2126*lin(c.r)+.7152*lin(c.g)+.0722*lin(c.b);
   const ratio=(a,b)=>{ const x=lum(a),y=lum(b); return (Math.max(x,y)+.05)/(Math.min(x,y)+.05); };
   const isDark=c=>c && c.a>=.3 && lum(c)<.2 && ((Math.max(c.r,c.g,c.b)-Math.min(c.r,c.g,c.b))<60 || lum(c)<.05);
-  const gradDark=img=>{ if(!img||img==="none"||!/gradient/.test(img)) return false; const cs=[...img.matchAll(/rgba?\([^)]+\)/g)].map(m=>parse(m[0])).filter(c=>c&&c.a>=.5); return cs.length>0 && cs.every(isDark); };
-  const SKIP="svg,svg *,img,canvas,video,iframe,script,style,noscript,#ltSwitch,header.fhhero,header.fhhero *,.fcb,.fcb *,.rb-card,.rb-card *,.of-card,.of-card *,.fc-visual,.fc-visual *";
+  const cols=img=>[...String(img).matchAll(/rgba?\([^)]+\)/g)].map(m=>parse(m[0])).filter(c=>c&&c.a>=.5);
+  const gradDark=img=>{ if(!img||img==="none"||!/gradient/.test(img)) return false; const cs=cols(img); return cs.length>0 && cs.every(isDark); };
+  const SKIP="svg,svg *,img,canvas,video,iframe,script,style,noscript,link,meta,br,#ltSwitch,#proSide,#proSide *,header.fhhero,header.fhhero *,.fcb,.fcb *,.rb-card,.rb-card *,.of-card,.of-card *,.fc-visual,.fc-visual *";
   const WHITE={r:255,g:255,b:255,a:1};
   function bgOf(el){ for(let n=el;n&&n.nodeType===1;n=n.parentElement){ const s=getComputedStyle(n); const c=parse(s.backgroundColor);
-      if(c&&c.a>=.5) return c; if(s.backgroundImage&&s.backgroundImage!=="none"&&/gradient/.test(s.backgroundImage)){ const cs=[...s.backgroundImage.matchAll(/rgba?\([^)]+\)/g)].map(m=>parse(m[0])).filter(x=>x&&x.a>=.5); if(cs.length){ const k=cs.reduce((a,x)=>({r:a.r+x.r/cs.length,g:a.g+x.g/cs.length,b:a.b+x.b/cs.length,a:1}),{r:0,g:0,b:0}); return k; } } }
+      if(c&&c.a>=.5) return c; if(/gradient/.test(s.backgroundImage)){ const cs=cols(s.backgroundImage); if(cs.length) return cs.reduce((a,x)=>({r:a.r+x.r/cs.length,g:a.g+x.g/cs.length,b:a.b+x.b/cs.length,a:1}),{r:0,g:0,b:0}); } }
     return WHITE; }
-  function run(){ if(!root.classList.contains("lt")) return;
-    const els=[...document.body.querySelectorAll("*")];
-    // 1) dark boxes -> white
-    for(const el of els){ if(el.matches(SKIP)) continue; if(!el.getClientRects().length && el.id!=="modalBg") continue; const s=getComputedStyle(el);
-      const c=parse(s.backgroundColor);
-      if(isDark(c)||gradDark(s.backgroundImage)){ if(el.id==="modalBg"){ el.style.setProperty("background","rgba(20,20,30,.45)","important"); continue; } el.classList.add(el.parentElement&&el.parentElement.closest(".lt-bg")?"lt-bg2":"lt-bg"); } }
-    // 2) text that is now hard to read
-    for(const el of els){ if(el.matches(SKIP)) continue; if(!el.getClientRects().length) continue; let txt=false; for(const n of el.childNodes){ if(n.nodeType===3&&n.textContent.trim()){ txt=true; break; } } if(!txt) continue;
-      el.classList.remove("lt-tx","lt-mu","lt-rd","lt-gd","lt-gr");
-      const s=getComputedStyle(el); const fg=parse(s.webkitTextFillColor&&!/0\)$/.test(s.webkitTextFillColor)?s.webkitTextFillColor:s.color); if(!fg) continue; const bg=bgOf(el);
-      if(lum(bg)<.45) continue; // on red or other strong colour: leave it
-      if(ratio(fg,bg)>=4.2) continue;
-      const {r,g,b}=fg; let cls="lt-tx";
-      if(r>g+70&&r>b+50) cls="lt-rd"; else if(r>180&&g>120&&b<110) cls="lt-gd"; else if(g>r+40&&g>b) cls="lt-gr"; else if(fg.a<.75) cls="lt-mu";
-      el.classList.add(cls); } }
-  let t=null; const later=()=>{ if(t) return; t=setTimeout(()=>{ t=null; obs.disconnect(); try{ run(); }finally{ watch(); } },300); };
-  const obs=new MutationObserver(later); const watch=()=>obs.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["class"]});
-  if(document.readyState==="complete") later(); else addEventListener("load",later);
-  watch(); setInterval(later,15000);
+  function fixBg(el){ if(el.classList.contains("lt-bg")||el.classList.contains("lt-bg2")) return; const s=getComputedStyle(el);
+    if(isDark(parse(s.backgroundColor))||gradDark(s.backgroundImage)){ if(el.id==="modalBg"){ el.style.setProperty("background","rgba(20,20,30,.45)","important"); return; } el.classList.add(el.parentElement&&el.parentElement.closest(".lt-bg")?"lt-bg2":"lt-bg"); } }
+  function fixTx(el){ if(/\blt-(tx|mu|rd|gd|gr)\b/.test(el.className)) return; let txt=false; for(const n of el.childNodes){ if(n.nodeType===3&&n.textContent.trim()){ txt=true; break; } } if(!txt) return;
+    const s=getComputedStyle(el); const f=s.webkitTextFillColor; const fg=parse(f&&!/,\s*0\)$/.test(f)?f:s.color); if(!fg) return; const bg=bgOf(el);
+    if(lum(bg)<.45 || ratio(fg,bg)>=4.2) return;
+    const {r,g,b}=fg; let cls="lt-tx"; if(r>g+70&&r>b+50) cls="lt-rd"; else if(r>180&&g>120&&b<110) cls="lt-gd"; else if(g>r+40&&g>b) cls="lt-gr"; else if(fg.a<.75) cls="lt-mu";
+    el.classList.add(cls); }
+  function pass(list){ if(!root.classList.contains("lt")) return; const els=list.filter(e=>e.nodeType===1&&!e.matches(SKIP)); els.forEach(fixBg); els.forEach(fixTx); }
+  function full(){ pass([...document.body.querySelectorAll("*")]); }
+  // new parts of the page are fixed inside the observer callback, which runs before the next paint
+  const LT=/\s*\blt-(bg2?|tx|mu|rd|gd|gr)\b/g, strip=v=>String(v||"").replace(LT,"").trim();
+  const obs=new MutationObserver(recs=>{ if(!root.classList.contains("lt")) return; const set=new Set();
+    for(const r of recs){ if(r.type==="characterData"){ const p=r.target.parentElement; if(p) set.add(p); continue; }
+      if(r.type==="attributes"){ const t=r.target; if(strip(r.oldValue)===strip(t.getAttribute("class"))) continue; // our own change
+        if(t.matches&&t.matches(SKIP)) continue; [t,...t.querySelectorAll("*")].forEach(x=>{ x.classList.remove("lt-bg","lt-bg2","lt-tx","lt-mu","lt-rd","lt-gd","lt-gr"); set.add(x); }); continue; }
+      for(const n of r.addedNodes){ if(n.nodeType===1){ set.add(n); n.querySelectorAll&&n.querySelectorAll("*").forEach(x=>set.add(x)); } else if(n.nodeType===3&&n.parentElement) set.add(n.parentElement); } }
+    if(set.size) pass([...set]); });
+  full(); obs.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["class"],attributeOldValue:true});
+  addEventListener("load",full);
 })();
 </script>
 </body>
