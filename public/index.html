@@ -8900,5 +8900,115 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
   setTimeout(load,3500); setInterval(()=>{ if(!document.hidden) load(); },5*60e3);
 })();
 </script>
+<style id="lightTheme">
+/* ===== BRIGHT WHITE & RED THEME (Dec 11): white pages, fire-engine red, dark easy-to-read text. Turn off with the ☀ button. ===== */
+html.lt{--lt-red:#e10600;--lt-red2:#c40500;--lt-ink:#16161a;--lt-mute:#55555f;--lt-line:#e3e3e8;--lt-bg:#f4f4f6;
+  --bg:#f4f4f6;--panel:#ffffff;--text:#16161a;--dim:#55555f;--line:#e3e3e8;--line2:#e10600;--cyan:#e10600;--cyan2:#c40500;
+  --hud:#e10600;--hud2:#c40500;--hudBg:#f4f4f6;--hudPanel:#ffffff;--hudText:#16161a;--hudMute:#55555f;--hudLine:#e3e3e8;--hudLine2:#e10600;
+  --fh-red:#e10600;--fh-gold:#c40500;--fh-char:#ffffff;--fh-card:#ffffff;--fh-line:#e3e3e8;--fr:#e10600;--fc:#16161a;--fc2:#ffffff}
+html.lt,html.lt body:not(#_l1):not(#_l2):not(#_l3),html.lt body:not(#_l1):not(#_l2):not(#_l3).pro{background:#f4f4f6!important;background-image:none!important;color:#16161a!important}
+html.lt body:not(#_l1):not(#_l2):not(#_l3)::before,html.lt body:not(#_l1):not(#_l2):not(#_l3)::after,html.lt #fhBg,html.lt #fhShade,html.lt #fhMark{display:none!important}
+html.lt body:not(#_l1):not(#_l2):not(#_l3).pro{font-family:"Segoe UI",Roboto,system-ui,-apple-system,Arial,sans-serif!important;font-size:16px}
+/* sidebar: white with a red edge */
+html.lt body:not(#_l1):not(#_l2):not(#_l3) #proSide{background:#ffffff!important;border-right:4px solid #e10600!important;box-shadow:2px 0 14px rgba(0,0,0,.06)!important}
+html.lt body:not(#_l1):not(#_l2):not(#_l3) #proSide .ps-item{color:#16161a!important;font-weight:700!important;background:transparent!important;border-color:transparent!important}
+html.lt body:not(#_l1):not(#_l2):not(#_l3) #proSide .ps-item:hover{background:#fdecec!important;color:#c40500!important}
+html.lt body:not(#_l1):not(#_l2):not(#_l3) #proSide .ps-item.on{background:#e10600!important;color:#fff!important;box-shadow:0 6px 16px rgba(225,6,0,.3)!important}
+html.lt body:not(#_l1):not(#_l2):not(#_l3) #proSide .ps-item .ct{color:#fff!important;background:#e10600!important;border-radius:20px;padding:1px 8px;font-weight:800}
+html.lt body:not(#_l1):not(#_l2):not(#_l3) #proSide .ps-item.on .ct{background:#fff!important;color:#e10600!important}
+html.lt body:not(#_l1):not(#_l2):not(#_l3) #proSide .ps-grp{color:#e10600!important;opacity:1!important;font-weight:800!important}
+html.lt body:not(#_l1):not(#_l2):not(#_l3) #proSide *{text-shadow:none!important}
+/* hero: bright red banner, white text */
+html.lt body:not(#_l1):not(#_l2):not(#_l3) header.fhhero{background:linear-gradient(120deg,#ff1a0d 0%,#e10600 55%,#b80400 100%)!important;border:none!important;box-shadow:0 10px 28px rgba(225,6,0,.28)!important}
+html.lt body:not(#_l1):not(#_l2):not(#_l3) header.fhhero *{text-shadow:none!important}
+html.lt body:not(#_l1):not(#_l2):not(#_l3) header.fhhero,html.lt body:not(#_l1):not(#_l2):not(#_l3) header.fhhero h1,html.lt body:not(#_l1):not(#_l2):not(#_l3) header.fhhero p,html.lt body:not(#_l1):not(#_l2):not(#_l3) header.fhhero .t,html.lt body:not(#_l1):not(#_l2):not(#_l3) header.fhhero .d,html.lt body:not(#_l1):not(#_l2):not(#_l3) #proHello{color:#fff!important;-webkit-text-fill-color:#fff!important}
+html.lt body:not(#_l1):not(#_l2):not(#_l3) header.fhhero button{background:#fff!important;color:#e10600!important;border:2px solid #fff!important;font-weight:800!important}
+html.lt body:not(#_l1):not(#_l2):not(#_l3) header.fhhero button *,html.lt body:not(#_l1):not(#_l2):not(#_l3) header.fhhero button{color:#e10600!important;-webkit-text-fill-color:#e10600!important}
+html.lt body:not(#_l1):not(#_l2):not(#_l3) header.fhhero button:hover{background:#ffe5e3!important}
+/* page titles */
+html.lt body:not(#_l1):not(#_l2):not(#_l3) .pg-head h2{color:#16161a!important;-webkit-text-fill-color:#16161a!important}
+html.lt body:not(#_l1):not(#_l2):not(#_l3) .pg-head h2::after{background:#e10600!important}
+html.lt body:not(#_l1):not(#_l2):not(#_l3) .pg-head p,html.lt body:not(#_l1):not(#_l2):not(#_l3) .pg-head .sub{color:#55555f!important}
+/* cards: white, soft shadow, red top line */
+html.lt body:not(#_l1):not(#_l2):not(#_l3) .card,html.lt body:not(#_l1):not(#_l2):not(#_l3) .jt-card,html.lt body:not(#_l1):not(#_l2):not(#_l3) .ix-panel,html.lt body:not(#_l1):not(#_l2):not(#_l3) .st-card,html.lt body:not(#_l1):not(#_l2):not(#_l3) #bubbles>*,html.lt body:not(#_l1):not(#_l2):not(#_l3) .bubble{background:#fff!important;background-image:none!important;border:1px solid #e3e3e8!important;border-top:4px solid #e10600!important;box-shadow:0 3px 12px rgba(20,20,30,.07)!important;color:#16161a!important}
+html.lt body:not(#_l1):not(#_l2):not(#_l3) #bubbles b,html.lt body:not(#_l1):not(#_l2):not(#_l3) #bubbles .num,html.lt body:not(#_l1):not(#_l2):not(#_l3) #bubbles strong,html.lt body:not(#_l1):not(#_l2):not(#_l3) #bubbles .bubble .bn,html.lt body:not(#_l1):not(#_l2):not(#_l3) .in-tile b,html.lt body:not(#_l1):not(#_l2):not(#_l3) .ix-ring b{color:#e10600!important;-webkit-text-fill-color:#e10600!important;text-shadow:none!important}
+/* buttons */
+html.lt body:not(#_l1):not(#_l2):not(#_l3) .btn.primary,html.lt body:not(#_l1):not(#_l2):not(#_l3) .dc-btn,html.lt body:not(#_l1):not(#_l2):not(#_l3) button.send,html.lt body:not(#_l1):not(#_l2):not(#_l3) #sendBtn,html.lt body:not(#_l1):not(#_l2):not(#_l3) .ix-chip.on,html.lt body:not(#_l1):not(#_l2):not(#_l3) .btn{background:#e10600!important;color:#fff!important;border-color:#e10600!important;box-shadow:0 3px 10px rgba(225,6,0,.22)!important}
+html.lt body:not(#_l1):not(#_l2):not(#_l3) .btn.ghost,html.lt body:not(#_l1):not(#_l2):not(#_l3) .st-btn{background:#fff!important;color:#c40500!important;border:2px solid #e10600!important;box-shadow:none!important}
+html.lt body:not(#_l1):not(#_l2):not(#_l3) .btn.ghost:hover,html.lt body:not(#_l1):not(#_l2):not(#_l3) .st-btn:hover{background:#fdecec!important}
+html.lt body:not(#_l1):not(#_l2):not(#_l3) .st-btn.red{background:#e10600!important;color:#fff!important}
+/* inputs */
+html.lt body:not(#_l1):not(#_l2):not(#_l3) input:not([type=checkbox]):not([type=radio]):not([type=range]),html.lt body:not(#_l1):not(#_l2):not(#_l3) select,html.lt body:not(#_l1):not(#_l2):not(#_l3) textarea{background:#fff!important;color:#16161a!important;border:1.5px solid #cfcfd6!important;-webkit-text-fill-color:#16161a!important}
+html.lt body:not(#_l1):not(#_l2):not(#_l3) input::placeholder,html.lt body:not(#_l1):not(#_l2):not(#_l3) textarea::placeholder{color:#8a8a94!important;-webkit-text-fill-color:#8a8a94!important}
+html.lt body:not(#_l1):not(#_l2):not(#_l3) input:focus,html.lt body:not(#_l1):not(#_l2):not(#_l3) select:focus,html.lt body:not(#_l1):not(#_l2):not(#_l3) textarea:focus{border-color:#e10600!important;box-shadow:0 0 0 3px rgba(225,6,0,.15)!important}
+/* chat log */
+html.lt body:not(#_l1):not(#_l2):not(#_l3) .log{background:#fff!important;border:1px solid #e3e3e8!important;border-left:6px solid #e10600!important}
+html.lt body:not(#_l1):not(#_l2):not(#_l3) .msg .txt{color:#16161a!important}
+html.lt body:not(#_l1):not(#_l2):not(#_l3) .msg .who{color:#e10600!important}
+/* tables */
+html.lt body:not(#_l1):not(#_l2):not(#_l3) table th{background:#fdecec!important;color:#9e0400!important}
+html.lt body:not(#_l1):not(#_l2):not(#_l3) table td{border-color:#ececf0!important;color:#16161a}
+/* boxes the script brightened */
+html.lt:not(#_l1):not(#_l2):not(#_l3) .lt-bg{background-color:#ffffff!important;background-image:none!important;border-color:#e3e3e8!important;box-shadow:0 2px 10px rgba(20,20,30,.06)!important}
+html.lt:not(#_l1):not(#_l2):not(#_l3) .lt-bg2{background-color:#f6f6f8!important;background-image:none!important;border-color:#e3e3e8!important}
+html.lt:not(#_l1):not(#_l2):not(#_l3) .lt-tx{color:#16161a!important;-webkit-text-fill-color:#16161a!important;text-shadow:none!important}
+html.lt:not(#_l1):not(#_l2):not(#_l3) .lt-mu{color:#55555f!important;-webkit-text-fill-color:#55555f!important;text-shadow:none!important}
+html.lt:not(#_l1):not(#_l2):not(#_l3) .lt-rd{color:#c40500!important;-webkit-text-fill-color:#c40500!important;text-shadow:none!important}
+html.lt:not(#_l1):not(#_l2):not(#_l3) .lt-gd{color:#9a6200!important;-webkit-text-fill-color:#9a6200!important;text-shadow:none!important}
+html.lt:not(#_l1):not(#_l2):not(#_l3) .lt-gr{color:#11772c!important;-webkit-text-fill-color:#11772c!important;text-shadow:none!important}
+/* bigger, easier text */
+html.lt body:not(#_l1):not(#_l2):not(#_l3) #proMain{font-size:16px}
+html.lt body:not(#_l1):not(#_l2):not(#_l3) #proMain small,html.lt body:not(#_l1):not(#_l2):not(#_l3) #proMain .muted,html.lt body:not(#_l1):not(#_l2):not(#_l3) #proMain .sub{font-size:max(13.5px,1em)}
+/* theme switch */
+#ltSwitch{position:fixed;right:14px;bottom:14px;z-index:9999;width:44px;height:44px;border-radius:50%;border:2px solid #e10600;background:#fff;color:#e10600;font-size:20px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+html:not(.lt) #ltSwitch{background:#1c1c1f;color:#ffc94a}
+@media (max-width:900px){#ltSwitch{bottom:84px;right:10px;width:40px;height:40px;font-size:18px}}
+html.lt #mnav{border-top:3px solid #e10600!important;box-shadow:0 -4px 14px rgba(0,0,0,.08)!important}
+html.lt #mnav button{color:#16161a!important}
+html.lt #mnav button.on{color:#e10600!important}
+</style>
+<script id="lightThemeJs">
+/* Brightens any dark box left over from older page styles, and darkens text that would be hard to read on white. */
+(()=>{
+  const KEY="chiefTheme"; let on=true; try{ on=localStorage.getItem(KEY)!=="dark"; }catch(e){}
+  const root=document.documentElement; root.classList.toggle("lt",on);
+  const sw=document.createElement("button"); sw.id="ltSwitch"; sw.title="Switch light / dark";
+  const label=()=>{ sw.textContent=root.classList.contains("lt")?"🌙":"☀"; }; label();
+  sw.onclick=()=>{ const v=!root.classList.contains("lt"); root.classList.toggle("lt",v); try{ localStorage.setItem(KEY,v?"light":"dark"); }catch(e){} label(); if(v) run(); else clear(); };
+  document.body.appendChild(sw);
+  const C=["lt-bg","lt-bg2","lt-tx","lt-mu","lt-rd","lt-gd","lt-gr"];
+  function clear(){ document.querySelectorAll("."+C.join(",.")).forEach(e=>e.classList.remove(...C)); }
+  const parse=s=>{ const m=String(s).match(/rgba?\(([^)]+)\)/); if(!m) return null; const p=m[1].split(/[ ,\/]+/).filter(Boolean).map(Number); return {r:p[0],g:p[1],b:p[2],a:p.length>3?p[3]:1}; };
+  const lin=v=>{ v/=255; return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4); };
+  const lum=c=>.2126*lin(c.r)+.7152*lin(c.g)+.0722*lin(c.b);
+  const ratio=(a,b)=>{ const x=lum(a),y=lum(b); return (Math.max(x,y)+.05)/(Math.min(x,y)+.05); };
+  const isDark=c=>c && c.a>=.3 && lum(c)<.2 && ((Math.max(c.r,c.g,c.b)-Math.min(c.r,c.g,c.b))<60 || lum(c)<.05);
+  const gradDark=img=>{ if(!img||img==="none"||!/gradient/.test(img)) return false; const cs=[...img.matchAll(/rgba?\([^)]+\)/g)].map(m=>parse(m[0])).filter(c=>c&&c.a>=.5); return cs.length>0 && cs.every(isDark); };
+  const SKIP="svg,svg *,img,canvas,video,iframe,script,style,noscript,#ltSwitch,header.fhhero,header.fhhero *,.fcb,.fcb *,.rb-card,.rb-card *,.of-card,.of-card *,.fc-visual,.fc-visual *";
+  const WHITE={r:255,g:255,b:255,a:1};
+  function bgOf(el){ for(let n=el;n&&n.nodeType===1;n=n.parentElement){ const s=getComputedStyle(n); const c=parse(s.backgroundColor);
+      if(c&&c.a>=.5) return c; if(s.backgroundImage&&s.backgroundImage!=="none"&&/gradient/.test(s.backgroundImage)){ const cs=[...s.backgroundImage.matchAll(/rgba?\([^)]+\)/g)].map(m=>parse(m[0])).filter(x=>x&&x.a>=.5); if(cs.length){ const k=cs.reduce((a,x)=>({r:a.r+x.r/cs.length,g:a.g+x.g/cs.length,b:a.b+x.b/cs.length,a:1}),{r:0,g:0,b:0}); return k; } } }
+    return WHITE; }
+  function run(){ if(!root.classList.contains("lt")) return;
+    const els=[...document.body.querySelectorAll("*")];
+    // 1) dark boxes -> white
+    for(const el of els){ if(el.matches(SKIP)) continue; if(!el.getClientRects().length && el.id!=="modalBg") continue; const s=getComputedStyle(el);
+      const c=parse(s.backgroundColor);
+      if(isDark(c)||gradDark(s.backgroundImage)){ if(el.id==="modalBg"){ el.style.setProperty("background","rgba(20,20,30,.45)","important"); continue; } el.classList.add(el.parentElement&&el.parentElement.closest(".lt-bg")?"lt-bg2":"lt-bg"); } }
+    // 2) text that is now hard to read
+    for(const el of els){ if(el.matches(SKIP)) continue; if(!el.getClientRects().length) continue; let txt=false; for(const n of el.childNodes){ if(n.nodeType===3&&n.textContent.trim()){ txt=true; break; } } if(!txt) continue;
+      el.classList.remove("lt-tx","lt-mu","lt-rd","lt-gd","lt-gr");
+      const s=getComputedStyle(el); const fg=parse(s.webkitTextFillColor&&!/0\)$/.test(s.webkitTextFillColor)?s.webkitTextFillColor:s.color); if(!fg) continue; const bg=bgOf(el);
+      if(lum(bg)<.45) continue; // on red or other strong colour: leave it
+      if(ratio(fg,bg)>=4.2) continue;
+      const {r,g,b}=fg; let cls="lt-tx";
+      if(r>g+70&&r>b+50) cls="lt-rd"; else if(r>180&&g>120&&b<110) cls="lt-gd"; else if(g>r+40&&g>b) cls="lt-gr"; else if(fg.a<.75) cls="lt-mu";
+      el.classList.add(cls); } }
+  let t=null; const later=()=>{ if(t) return; t=setTimeout(()=>{ t=null; obs.disconnect(); try{ run(); }finally{ watch(); } },300); };
+  const obs=new MutationObserver(later); const watch=()=>obs.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["class"]});
+  if(document.readyState==="complete") later(); else addEventListener("load",later);
+  watch(); setInterval(later,15000);
+})();
+</script>
 </body>
 </html>
