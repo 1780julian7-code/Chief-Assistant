@@ -1,5 +1,5 @@
 // Endpoints used by the CHIEF web app itself (signed in with CHIEF_PASSWORD).
-import { json, isAppUser, loadState, updateState, mergeStates, dedupeCrew, CORS, fetchEquipment, fetchFleet, fleetEvents, jobChanges, announceJobChanges, rememberCrews } from "../lib/core.mjs";
+import { json, isAppUser, loadState, updateState, mergeStates, dedupeCrew, CORS, fetchEquipment, fetchFleet, fleetEvents, jobChanges, announceJobChanges, rememberCrews, driveData, driveForJob, dateToLocal, OUT_OF_TOWN_MINS } from "../lib/core.mjs";
 
 export default async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
@@ -53,6 +53,14 @@ export default async (req) => {
     return json(data, r.ok ? 200 : r.status === 429 ? 429 : 502);
   }
 
+  // GET /api/drive → drive time between pick-up and drop-off for upcoming jobs (out-of-town moves are 2 hr or more)
+  if (path === "/api/drive" && req.method === "GET") {
+    const { state } = await loadState(); const doc = await driveData();
+    const today = dateToLocal(new Date()).slice(0, 10), out = {};
+    for (const j of state.jobs || []) { if (!j.date || j.date < today) continue; const dv = driveForJob(doc, j); if (dv) out[j.id] = { ...dv, outOfTown: dv.mins >= OUT_OF_TOWN_MINS }; }
+    return json({ jobs: out, threshold: OUT_OF_TOWN_MINS, updated: doc.updated || null });
+  }
+
   // GET /api/equipment → live status from the Firehouse equipment app
   if (path === "/api/equipment" && req.method === "GET") {
     try { return json(await fetchEquipment({ maxAgeMs: new URL(req.url).searchParams.get("fresh") ? 0 : 60000 })); }
@@ -74,4 +82,4 @@ export default async (req) => {
   return json({ error: "not found" }, 404);
 };
 
-export const config = { path: ["/api/state", "/api/ai", "/api/equipment", "/api/fleet"] };
+export const config = { path: ["/api/state", "/api/ai", "/api/equipment", "/api/fleet", "/api/drive"] };

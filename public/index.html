@@ -491,6 +491,8 @@ header{background:linear-gradient(180deg,#1b1f24,#111418);border:1px solid #2a30
 .ck-l{display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:13px;color:#d6d0cc}
 .cj-ck{margin-top:8px;align-self:flex-start;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.04);color:#e8e2de;border-radius:999px;padding:5px 11px;font:700 12px Inter,system-ui,sans-serif;cursor:pointer}
 .cj-ck:hover{border-color:#E10600;color:#fff}
+.cj-ot{display:block;margin-top:6px;padding:5px 9px;border-radius:9px;font:800 12px Inter,system-ui,sans-serif;background:rgba(245,179,1,.14);border:1px solid rgba(245,179,1,.45);color:#fde68a}
+.cj-ot b{color:#fff}
 .cj-conf{display:block;margin-top:6px;padding:5px 9px;border-radius:9px;font:700 12px Inter,system-ui,sans-serif}
 .cj-conf.yes{background:rgba(34,197,94,.14);color:#6ee7a8}
 .cj-conf.no{background:rgba(249,115,22,.16);color:#fdba74}
@@ -6258,7 +6260,7 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
     const shortA=a=>String(a||"").replace(/,?\s*(Texas|TX)\s*\d{5}(-\d{4})?\s*$/i,"").replace(/\s*\d{5}(-\d{4})?\s*$/,"").trim();
     const jobCell=(x,n)=>{ const route=[cityOrAddr(x.from),cityOrAddr(x.to)].filter(Boolean).join(" → "); const nums=[x.smNum,...siblings(x).map(y=>y.smNum)].filter(Boolean);
       const dn0=x.stage==="Done";
-      return `<div class="cj-job${dn0?" done":""}" data-job="${E(x.id)}" style="--k:${dn0?"#3DDC84":"#ef4444"}"><button type="button" class="cj-chk${dn0?" on":""}" data-done="${E(x.id)}" title="${dn0?"Done. Tap to uncheck":"Check off when the job is done"}" aria-label="${dn0?"Uncheck job":"Mark job done"}">✓</button><div class="cj-jt"><span class="cj-no">${n?(ORDN[n]||n+"th")+" JOB":"JOB"}</span>${x.type?`<span class="cj-ty">${E(x.type)}</span>`:""}${x.time&&!/^\d{1,2}(:\d{2})?\s*[ap]\.?m?\.?\s*-/i.test(x.time)?`<span>${E(x.time)}</span>`:""}${twoIds.has(x.id)||+x.trucks>1?(()=>{ const k=Math.max(+x.trucks||0,crewsOf(x).length,2); return `<span class="cj-2t">${"🚚".repeat(Math.min(k,4))} ${k} TRUCKS</span>`; })():""}</div><b>${E(x.customer||("#"+x.smNum))}</b>${hasStreet(x.from)||hasStreet(x.to)?"":`<small>${E(route)||"&nbsp;"}</small>`}${hasStreet(x.from)||hasStreet(x.to)?`<small class="cj-addr" title="Pick up: ${E(x.from||"")}">📍 ${E(shortA(x.from)||"Pick-up not set")}</small>${x.to&&x.to!==x.from?`<small class="cj-addr" title="Drop off: ${E(x.to)}">🏁 ${E(shortA(x.to))}</small>`:""}${(x.stops||[]).length?`<small class="cj-addr stops" title="${E(x.stops.join(" · "))}">➕ ${x.stops.length} more stop${x.stops.length>1?"s":""}: ${E(x.stops.map(shortA).join(" · "))}</small>`:""}`:`<small class="cj-addr none">📍 No street address yet</small>`}<div class="cj-foot">${x.stage&&x.stage!=="Scheduled"?`<span class="cj-stp" style="--k:${SK[STAGES.indexOf(x.stage==="On site"?"Arrived":x.stage)]||"#8A96A3"}">${E(x.stage==="On site"?"Arrived":x.stage)}${x.stageAt?" "+E(x.stageAt):""}</span>`:""}${x.stage!=="Done"?smsTag(x,false,x.date):""}${nums.length?`<span class="cj-num">#${E(nums.join(" · #"))}</span>`:""}</div>${confTag(x)}${vaultTag(x)}${ckinTag(x)}${(x.customer||x.smNum)&&x.stage!=="Done"?`<button type="button" class="cj-ck" data-ckin="${E(x.id)}" title="Text the crew: you pick who and what it says">📲 Text crew</button>`:""}</div>`; };
+      return `<div class="cj-job${dn0?" done":""}" data-job="${E(x.id)}" style="--k:${dn0?"#3DDC84":"#ef4444"}"><button type="button" class="cj-chk${dn0?" on":""}" data-done="${E(x.id)}" title="${dn0?"Done. Tap to uncheck":"Check off when the job is done"}" aria-label="${dn0?"Uncheck job":"Mark job done"}">✓</button><div class="cj-jt"><span class="cj-no">${n?(ORDN[n]||n+"th")+" JOB":"JOB"}</span>${x.type?`<span class="cj-ty">${E(x.type)}</span>`:""}${x.time&&!/^\d{1,2}(:\d{2})?\s*[ap]\.?m?\.?\s*-/i.test(x.time)?`<span>${E(x.time)}</span>`:""}${twoIds.has(x.id)||+x.trucks>1?(()=>{ const k=Math.max(+x.trucks||0,crewsOf(x).length,2); return `<span class="cj-2t">${"🚚".repeat(Math.min(k,4))} ${k} TRUCKS</span>`; })():""}</div><b>${E(x.customer||("#"+x.smNum))}</b>${hasStreet(x.from)||hasStreet(x.to)?"":`<small>${E(route)||"&nbsp;"}</small>`}${hasStreet(x.from)||hasStreet(x.to)?`<small class="cj-addr" title="Pick up: ${E(x.from||"")}">📍 ${E(shortA(x.from)||"Pick-up not set")}</small>${x.to&&x.to!==x.from?`<small class="cj-addr" title="Drop off: ${E(x.to)}">🏁 ${E(shortA(x.to))}</small>`:""}${(x.stops||[]).length?`<small class="cj-addr stops" title="${E(x.stops.join(" · "))}">➕ ${x.stops.length} more stop${x.stops.length>1?"s":""}: ${E(x.stops.map(shortA).join(" · "))}</small>`:""}`:`<small class="cj-addr none">📍 No street address yet</small>`}<div class="cj-foot">${x.stage&&x.stage!=="Scheduled"?`<span class="cj-stp" style="--k:${SK[STAGES.indexOf(x.stage==="On site"?"Arrived":x.stage)]||"#8A96A3"}">${E(x.stage==="On site"?"Arrived":x.stage)}${x.stageAt?" "+E(x.stageAt):""}</span>`:""}${x.stage!=="Done"?smsTag(x,false,x.date):""}${nums.length?`<span class="cj-num">#${E(nums.join(" · #"))}</span>`:""}</div>${window.otTag?window.otTag(x):""}${confTag(x)}${vaultTag(x)}${ckinTag(x)}${(x.customer||x.smNum)&&x.stage!=="Done"?`<button type="button" class="cj-ck" data-ckin="${E(x.id)}" title="Text the crew: you pick who and what it says">📲 Text crew</button>`:""}</div>`; };
     const timeLine=g=>{ const lv=leaveOf(g.crewTime,g.seat&&g.seat[0],dayK); return `<div class="cj-time"><span>🕕 ${E(String(g.crewTime||"").replace(/\s*@\s*/," "))}${lv?` · out by ${E(lv.byS)}`:""}</span>${leaveBadge(lv&&lv.cls!=="wait"?lv:null)}</div>`; };
     const crewHead=g=>(g.cr.length>1
       ?`<b><span class="cj-2t">${"🚚".repeat(Math.min(g.cr.length,4))} ${g.cr.length}-TRUCK CREW</span><span class="cj-pen">✎ Edit</span></b>${g.cr.map(c=>`<div class="cj-tr"><b>${E(c.truck||"Truck ?")}</b> · ${c.lead?E((g.crNames&&g.crNames[g.cr.indexOf(c)])||dn(c.lead)):`<span style="color:#fbbf24">no lead yet</span>`}</div>`).join("")}`
@@ -7719,6 +7721,7 @@ body.pro:not(.pg-inner) header.fhhero .pro-greet p{margin-top:4px}
         ${row("Job status changes","An alert each time a job's status changes in SmartMoving: en route, arrived, packing, loading, in transit, unloading, done.",sw("alertJobStatus",s.alertJobStatus!==false))}
         ${row("Crew and truck changes","An alert when a job's trucks, leads or crew members change (in SmartMoving or in CHIEF).",sw("alertJobCrew",s.alertJobCrew!==false))}
         ${row("Customer confirmations","An alert when a customer's job turns Confirmed in SmartMoving (today and the next 3 days).",sw("alertCustConfirm",s.alertCustConfirm!==false))}
+        ${row("Out-of-town moves","An alert when a job is 2 hours or more from pick-up to drop-off (up to 10 days ahead), and again at 3 PM the day before, so the crew checks out a fuel card and an out-of-town kit.",sw("alertOutOfTown",s.alertOutOfTown!==false))}
         ${row("New, moved and removed jobs","An alert when a job is added to today or tomorrow, moved to another day, or taken off.",sw("alertJobs",s.alertJobs!==false))}
       </section>`}
       <section class="st-card"><h3>👥 Team assignments</h3><p>Who handles which kind of SmartMoving job. One line per person.</p>
@@ -8886,5 +8889,16 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
 })();
 </script>
 
+<script id="driveTags">
+/* Out-of-town moves: drive time from pick-up to drop-off on each job (worked out by CHIEF's server every 5 minutes) */
+(()=>{ if(typeof api!=="function") return; let D={};
+  const fmt=m=>m>=60?Math.floor(m/60)+" hr"+(m%60?" "+(m%60)+" min":""):m+" min";
+  window.otTag=j=>{ const d=j&&D[j.id]; if(!d||!d.outOfTown) return "";
+    return `<small class="cj-ot" title="${d.from} → ${d.to} · about ${fmt(d.mins)}${d.miles?" · "+d.miles+" miles":""}">🚚 <b>Out of town</b> · ${fmt(d.mins)} drive · check out a fuel card & out-of-town kit</small>`; };
+  async function load(){ if(typeof PASS!=="undefined"&&!PASS){ setTimeout(load,3000); return; }
+    try{ const r=await api("/api/drive"); const before=JSON.stringify(D); D=r.jobs||{}; if(JSON.stringify(D)!==before) window.dispatchEvent(new Event("chief-custconf")); }catch(e){} }
+  setTimeout(load,3500); setInterval(()=>{ if(!document.hidden) load(); },5*60e3);
+})();
+</script>
 </body>
 </html>

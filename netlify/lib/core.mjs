@@ -756,7 +756,7 @@ export async function fetchIpads({ fresh = false } = {}) {
 }
 
 /* ---------- extras for the Fleet App (Peter): customer confirmations, vault & POD locations, crew check-ins ---------- */
-function strongStore() { try { return getStore({ name: "chief", consistency: "strong" }); } catch (e) { return getStore("chief"); } }
+export function strongStore() { try { return getStore({ name: "chief", consistency: "strong" }); } catch (e) { return getStore("chief"); } }
 export async function storageMap() {
   const st = strongStore(), map = {};
   try { const { blobs } = await st.list({ prefix: "vaults/" }); for (const b of blobs) { const w = await st.get(b.key, { type: "json" }); if (w) map[b.key.slice(7)] = w; } } catch (e) {}
@@ -943,3 +943,71 @@ export async function equipAppMove(id, action, truck, person, notes) {
   return { ...r, ok: r.ok && (r.done.length > 0 || !r.skipped.length) };
 }
 export const fuelEquipId = (label) => "fuelcard-" + String(label || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+
+/* ---------- Out-of-town moves: drive time from a job's pick-up city to its drop-off city ----------
+   OpenStreetMap's free services: Nominatim finds each city, OSRM gives the driving time. Both ask for light use,
+   so cities and city pairs are cached for good, at most one lookup a second, and only a few new ones each run. */
+const OT_UA = "CHIEF-FirehouseMovers/1.0 (moving company dispatch app)";
+export const OUT_OF_TOWN_MINS = 120;
+// "123 Main St, Rowlett, TX 75088" → "Rowlett, TX"
+export function cityState(addr, cityHint) {
+  const p = String(addr || "").split(",").map((x) => x.trim()).filter(Boolean);
+  const st = (p.length ? (p[p.length - 1].match(/\b([A-Z]{2})\b/) || [])[1] : "") || "";
+  let city = String(cityHint || "").replace(/,.*$/, "").trim();
+  if (!city && p.length >= 2) city = p[p.length - 2].replace(/\d+/g, "").trim();
+  if (!city && p.length === 1) city = p[0].replace(/\d+/g, "").trim();
+  return city ? (st ? `${city}, ${st}` : city) : "";
+}
+const otKey = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+export async function driveData() { return (await strongStore().get("drive-info", { type: "json" })) || { cities: {}, pairs: {} }; }
+// work out drive times for upcoming jobs; `budget` = most new city lookups this run
+export async function updateDriveTimes(state, { today, days = 21, budget = 8 } = {}) {
+  const doc = await driveData(); doc.cities = doc.cities || {}; doc.pairs = doc.pairs || {};
+  const last = new Date(Date.parse(today + "T12:00:00Z") + days * 864e5).toISOString().slice(0, 10);
+  const jobs = (state.jobs || []).filter((j) => j.date && j.date >= today && j.date <= last && !/cancel/i.test(String(j.stage || j.status || j.smStatus || "")));
+  let lookups = 0, changed = false;
+  const city = async (name) => {
+    const k = otKey(name); if (!k) return null;
+    const c = doc.cities[k];
+    if (c && (c.lat != null || Date.now() - (c.at || 0) < 7 * 864e5)) return c.lat != null ? c : null;
+    if (lookups >= budget) return undefined; // try again next run
+    if (lookups) await sleep(1100);
+    lookups++;
+    try {
+      const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=${encodeURIComponent(name)}`, { headers: { "User-Agent": OT_UA, "Accept-Language": "en" } });
+      const d = r.ok ? await r.json() : null;
+      doc.cities[k] = d && d[0] ? { lat: +d[0].lat, lon: +d[0].lon, at: Date.now() } : { miss: true, at: Date.now() };
+    } catch (e) { return undefined; }
+    changed = true;
+    return doc.cities[k].lat != null ? doc.cities[k] : null;
+  };
+  for (const j of jobs) {
+    if (!j.from || !j.to) continue;
+    const a = cityState(j.from, j.fromCity), b = cityState(j.to, j.toCity);
+    if (!a || !b || otKey(a) === otKey(b)) continue;
+    const pk = otKey(a) + "|" + otKey(b);
+    if (doc.pairs[pk] && doc.pairs[pk].mins != null) continue;
+    const A = await city(a), B = await city(b);
+    if (A === undefined || B === undefined) continue;
+    if (!A || !B) { doc.pairs[pk] = { from: a, to: b, mins: null, miss: true, at: Date.now() }; changed = true; continue; }
+    try {
+      const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${A.lon},${A.lat};${B.lon},${B.lat}?overview=false`, { headers: { "User-Agent": OT_UA } });
+      const d = r.ok ? await r.json() : null;
+      const rt = d && d.routes && d.routes[0];
+      if (rt) { doc.pairs[pk] = { from: a, to: b, mins: Math.round(rt.duration / 60), miles: Math.round(rt.distance / 1609.34), at: Date.now() }; changed = true; }
+      await sleep(1100);
+    } catch (e) {}
+  }
+  if (changed) { doc.updated = new Date().toISOString(); await strongStore().setJSON("drive-info", doc); }
+  return { doc, lookups, jobs };
+}
+// drive time for one job from the saved data (null if not worked out yet, or same city)
+export function driveForJob(doc, j) {
+  if (!j || !j.from || !j.to) return null;
+  const a = cityState(j.from, j.fromCity), b = cityState(j.to, j.toCity);
+  if (!a || !b || otKey(a) === otKey(b)) return null;
+  const p = (doc.pairs || {})[otKey(a) + "|" + otKey(b)];
+  return p && p.mins != null ? { from: a, to: b, mins: p.mins, miles: p.miles } : null;
+}
+export const fmtDrive = (m) => (m >= 60 ? `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ""}` : `${m} min`);

@@ -1,6 +1,6 @@
 // Runs every 5 minutes on Netlify. Pushes due reminders, daily duties, upcoming events and emails-to-send
 // to your phone (ntfy and/or Twilio SMS), even when the CHIEF page is closed.
-import { loadState, getJSON, setJSON, notify, localToDate, dateToLocal, fmtTime, fetchEquipment, equipSnap, equipChanges, fuelCardsDoc, fuelCardMoves, fcNorm } from "../lib/core.mjs";
+import { loadState, getJSON, setJSON, notify, localToDate, dateToLocal, fmtTime, fetchEquipment, equipSnap, equipChanges, fuelCardsDoc, fuelCardMoves, fcNorm, updateDriveTimes, driveForJob, fmtDrive, OUT_OF_TOWN_MINS, strongStore } from "../lib/core.mjs";
 
 const isWholeCrew = (n) => /^(the\s+)?(crew|whole crew|all|everyone|team|all crew)$/i.test(String(n || "").trim());
 
@@ -101,6 +101,36 @@ export async function runAlerts(now = new Date()) {
   }
 
   const results = [];
+  // Out-of-town moves (2 hours or more between pick-up and drop-off): tell dispatch to have the crew check out a fuel card
+  // and an out-of-town kit. Once when a job is first found (up to 10 days ahead), then again at 3 PM the day before.
+  if ((state.settings || {}).alertOutOfTown !== false) {
+    try {
+      const { doc } = await updateDriveTimes(state, { today, budget: 8 });
+      doc.alerted = doc.alerted || {};
+      const plus = (n) => new Date(Date.parse(today + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+      const tomorrow = plus(1), soon = plus(10), nowHM = dateToLocal(now).slice(11, 16);
+      const day = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+      const line = (j, dv) => `${j.customer || "Job"}${j.smNum ? " #" + j.smNum : ""} · ${day(j.date)} · ${dv.from} → ${dv.to}, about ${fmtDrive(dv.mins)}${dv.miles ? ` (${dv.miles} mi)` : ""}`;
+      const seen = new Set(), fresh = [], dayBefore = [];
+      for (const j of state.jobs || []) {
+        if (!j.date || j.date < today || j.date > soon || /cancel/i.test(String(j.stage || j.status || j.smStatus || ""))) continue;
+        const dv = driveForJob(doc, j); if (!dv || dv.mins < OUT_OF_TOWN_MINS) continue;
+        const id = (j.smNum || j.id) + ":" + j.date; if (seen.has(id)) continue; seen.add(id);
+        if (!doc.alerted["new:" + id]) fresh.push({ j, dv, id });
+        if (j.date === tomorrow && nowHM >= "15:00" && !doc.alerted["eve:" + id]) dayBefore.push({ j, dv, id });
+      }
+      const tail = "\nHave the crew check out a fuel card and an out-of-town kit.";
+      if (fresh.length === 1) jobs.push({ key: "otown:" + fresh[0].id, title: "🚚 Out-of-town move", message: line(fresh[0].j, fresh[0].dv) + tail, click: (process.env.URL || "") + "/#crewjobs", clickLabel: "Open Crew Jobs" });
+      else if (fresh.length > 1) jobs.push({ key: "otown:" + nowMs, title: `🚚 ${fresh.length} out-of-town moves`, message: fresh.slice(0, 8).map((x) => "• " + line(x.j, x.dv)).join("\n") + (fresh.length > 8 ? `\n+${fresh.length - 8} more` : "") + tail, click: (process.env.URL || "") + "/#crewjobs", clickLabel: "Open Crew Jobs" });
+      if (dayBefore.length) jobs.push({ key: "otowneve:" + today, title: `🚚 Tomorrow: ${dayBefore.length === 1 ? "out-of-town move" : dayBefore.length + " out-of-town moves"}`, message: dayBefore.map((x) => (dayBefore.length > 1 ? "• " : "") + line(x.j, x.dv)).join("\n") + "\nMake sure the fuel card and out-of-town kit are checked out tonight.", click: (process.env.URL || "") + "/#crewjobs", clickLabel: "Open Crew Jobs" });
+      if (fresh.length || dayBefore.length) {
+        fresh.forEach((x) => { doc.alerted["new:" + x.id] = nowMs; }); dayBefore.forEach((x) => { doc.alerted["eve:" + x.id] = nowMs; });
+        for (const k of Object.keys(doc.alerted)) if ((k.split(":").pop() || "") < today) delete doc.alerted[k];
+        await strongStore().setJSON("drive-info", doc);
+      }
+    } catch (e) { /* map lookups unavailable: try again next run */ }
+  }
+
   for (const j of jobs.slice(0, 10)) {
     try { results.push({ key: j.key, sent: await notify(j) }); log[j.key] = nowMs; }
     catch (e) { results.push({ key: j.key, error: String(e.message || e) }); }
