@@ -952,15 +952,19 @@ export const OUT_OF_TOWN_MINS = 120;
 // "123 Main St, Rowlett, TX 75088" → "Rowlett, TX"
 export function cityState(addr, cityHint) {
   const p = String(addr || "").split(",").map((x) => x.trim()).filter(Boolean);
-  const st = (p.length ? (p[p.length - 1].match(/\b([A-Z]{2})\b/) || [])[1] : "") || "";
-  let city = String(cityHint || "").replace(/,.*$/, "").trim();
-  if (!city && p.length >= 2) city = p[p.length - 2].replace(/\d+/g, "").trim();
-  if (!city && p.length === 1) city = p[0].replace(/\d+/g, "").trim();
-  return city ? (st ? `${city}, ${st}` : city) : "";
+  const last = p[p.length - 1] || "";
+  let st = "", city = "";
+  const m = last.match(/\b([A-Z]{2})\b(?:\s+\d{5}(?:-\d{4})?)?\s*$/);
+  if (m) { st = m[1]; const before = last.slice(0, m.index).replace(/\d+/g, "").trim(); if (before) city = before; else if (p.length >= 2) city = p[p.length - 2].replace(/\d+/g, "").trim(); }
+  const hint = String(cityHint || "").replace(/,.*$/, "").replace(/\s+[A-Z]{2}(\s+\d{5})?$/, "").trim();
+  if (hint) city = hint;
+  if (!city) city = (p.length >= 2 ? p[p.length - 2] : p[0] || "").replace(/\d+/g, "").trim();
+  if (!st) st = "TX"; // Firehouse Movers is in North Texas: a city with no state is taken to be in Texas
+  return city ? `${city}, ${st}` : "";
 }
 const otKey = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-export async function driveData() { return (await strongStore().get("drive-info", { type: "json" })) || { cities: {}, pairs: {} }; }
+export async function driveData() { return (await strongStore().get("drive-info-v2", { type: "json" })) || { cities: {}, pairs: {} }; }
 // work out drive times for upcoming jobs; `budget` = most new city lookups this run
 export async function updateDriveTimes(state, { today, days = 21, budget = 8 } = {}) {
   const doc = await driveData(); doc.cities = doc.cities || {}; doc.pairs = doc.pairs || {};
@@ -1001,7 +1005,7 @@ export async function updateDriveTimes(state, { today, days = 21, budget = 8 } =
       await sleep(1100);
     } catch (e) { errors.push("route: " + String(e.message || e)); }
   }
-  if (changed) { doc.updated = new Date().toISOString(); await strongStore().setJSON("drive-info", doc); }
+  if (changed) { doc.updated = new Date().toISOString(); await strongStore().setJSON("drive-info-v2", doc); }
   return { doc, lookups, jobs, errors };
 }
 // drive time for one job from the saved data (null if not worked out yet, or same city)
