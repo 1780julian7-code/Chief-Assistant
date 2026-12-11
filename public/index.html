@@ -8952,9 +8952,15 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
   async function load(){ if(typeof PASS!=="undefined"&&!PASS){ setTimeout(load,3000); return; }
     try{ const [d,p]=await Promise.all([api("/api/drive"),api("/api/otplan")]); D=d.jobs||{}; PLAN=p.plan||{}; err=""; }catch(e){ err=String(e.message||e); }
     loaded=true; if(sec.classList.contains("on")) paint(); count(); }
-  function jobs(){ const t=today();
-    return (state.jobs||[]).filter(j=>j.date&&j.date>=t&&!j.gone&&(j.customer||j.smNum)&&D[j.id]&&D[j.id].outOfTown)
-      .sort((a,b)=>(a.date+(a.crewTime||"")).localeCompare(b.date+(b.crewTime||""))); }
+  // one card per SmartMoving job and day: a move with several trucks/crews shows them all together
+  function jobs(){ const t=today(), g=new Map();
+    (state.jobs||[]).filter(j=>j.date&&j.date>=t&&!j.gone&&(j.customer||j.smNum)&&D[j.id]&&D[j.id].outOfTown).forEach(j=>{
+      const key="ot:"+(j.smNum||j.id)+":"+j.date; let x=g.get(key);
+      if(!x){ x={...j,id:key,dv:D[j.id],trucks:[],crew:[],times:[]}; g.set(key,x); }
+      if(j.truck&&!x.trucks.includes(j.truck)) x.trucks.push(j.truck);
+      [j.lead,...(j.movers||[])].filter(Boolean).forEach(m=>{ if(!x.crew.includes(m)) x.crew.push(m); });
+      if(j.crewTime&&!x.times.includes(j.crewTime)) x.times.push(j.crewTime); });
+    return [...g.values()].sort((a,b)=>(a.date+(a.times[0]||"")).localeCompare(b.date+(b.times[0]||""))); }
   function count(){ const n=jobs().filter(j=>done(PLAN[j.id])<ITEMS.length).length; const b=document.querySelector('#proSide [data-pg="outoftown"]');
     if(b){ let c=b.querySelector(".ct"); if(!c){ c=document.createElement("span"); c.className="ct"; b.appendChild(c); } c.textContent=n||""; c.style.display=n?"":"none"; } }
   function paint(){ let box=sec.querySelector(".ot-body"); if(!box){ sec.insertAdjacentHTML("beforeend",`<div class="ot-body"></div>`); box=sec.querySelector(".ot-body"); }
@@ -8963,15 +8969,15 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
     const needFuel=all.filter(j=>!(PLAN[j.id]||{}).fuel).length, needKit=all.filter(j=>!(PLAN[j.id]||{}).kit).length;
     const list=filter==="week"?week:filter==="todo"?notReady:all;
     const by={}; list.forEach(j=>(by[j.date]=by[j.date]||[]).push(j));
-    const card=j=>{ const d=D[j.id], p=PLAN[j.id]||{}, n=done(p), dd=days(j.date), ready=n===ITEMS.length;
-      const crew=[j.lead,...(j.movers||[])].filter(Boolean);
+    const card=j=>{ const d=j.dv, p=PLAN[j.id]||{}, n=done(p), dd=days(j.date), ready=n===ITEMS.length;
+      const crew=j.crew;
       return `<div class="ot-card ${ready?"ready":""} ${dd<=2?"soon":""}" data-id="${E(j.id)}">
         <div>
           <div class="ot-name">${E(j.customer||"#"+j.smNum)}${j.smNum?`<small>#${E(j.smNum)}</small>`:""}${j.type?`<small>· ${E(j.type)}</small>`:""}</div>
           <div class="ot-route">${E(d.from)} → ${E(d.to)} · <em>about ${fmt(d.mins)}</em>${d.miles?` · ${E(d.miles)} mi`:""}</div>
-          <div class="ot-when ${dd>2?"ok":""}">${dd===0?"TODAY":dd===1?"TOMORROW":"In "+dd+" days"}${j.crewTime?" · "+E(j.crewTime):""} · round trip about ${fmt(d.mins*2)} of driving</div>
+          <div class="ot-when ${dd>2?"ok":""}">${dd===0?"TODAY":dd===1?"TOMORROW":"In "+dd+" days"}${j.times.length?" · "+E(j.times.join(", ")):""} · round trip about ${fmt(d.mins*2)} of driving</div>
           <div class="ot-meta">
-            <span>🚚 ${E(j.truck||"No truck yet")}</span>
+            ${j.trucks.length?`<span>🚚 ${E(j.trucks.join(", "))}${j.trucks.length>1?` (${j.trucks.length} trucks)`:""}</span>`:`<span class="warn">🚚 No truck yet</span>`}
             ${crew.length?`<span>👷 ${E(crew.join(", "))}</span>`:`<span class="warn">👷 No crew yet</span>`}
             ${j.stage&&j.stage!=="Scheduled"?`<span>${E(j.stage)}</span>`:""}
           </div>
@@ -8998,7 +9004,7 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
         !list.length?`<div class="ot-empty">${filter==="todo"?"Everything is ready. 👍":"No out-of-town jobs coming up."}</div>`:
         Object.keys(by).sort().map(d=>`<div class="ot-day">${E(dayName(d))}<small>${by[d].length} job${by[d].length>1?"s":""}</small></div>${by[d].map(card).join("")}`).join("")}`;
   }
-  async function setPlan(id,patch){ const j=(state.jobs||[]).find(x=>x.id===id); PLAN[id]={...(PLAN[id]||{}),...patch}; paint(); count();
+  async function setPlan(id,patch){ const j=jobs().find(x=>x.id===id); PLAN[id]={...(PLAN[id]||{}),...patch}; paint(); count();
     try{ const r=await api("/api/otplan",{method:"POST",body:{id,patch,date:j&&j.date}}); if(r&&r.item) PLAN[id]=r.item; }catch(e){ try{ toast("Couldn't save, try again"); }catch(_){} } }
   sec.addEventListener("click",e=>{ const f=e.target.closest("[data-otf]"); if(f){ filter=f.dataset.otf; paint(); return; }
     if(e.target.closest("[data-otfuel]")){ const b=document.querySelector('#proSide [data-pg="fuelcards"]'); if(b) b.click(); return; }
