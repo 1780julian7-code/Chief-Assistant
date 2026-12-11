@@ -4202,7 +4202,7 @@ body.pro .mnav button.on,body.pro .mnav button.on span{color:#ff6b70!important}
     {id:"overview", title:"Overview", sub:"Today at a glance, what's coming up, and your assistant."},
     {id:"jobs", title:"Customer Confirmation", sub:"Every booked SmartMoving move: confirmation calls and the checklist."},
     {id:"crewjobs", title:"Crew Jobs", sub:"Each crew's jobs for the day: 1st job, 2nd job, trailer, lead and movers."},
-    {id:"outoftown", title:"Out-of-Town Jobs", sub:"Moves with a 2 hour or longer drive, up to 3 weeks ahead, so you can plan them early: fuel card, out-of-town kit, crew and customer."},
+    {id:"outoftown", title:"Out-of-Town Jobs", sub:"Moves with a 2 hour or longer drive, up to 3 weeks ahead, so you can plan them early. Only Firehouse crews get fuel cards; LLC crews pay for their own fuel."},
     {id:"custconf", title:"Customer Confirmations", sub:"SmartMoving's customer confirmations for today and the next 3 days: who's confirmed, who still needs a text or a call, and what you've done so far. Checked every 5 minutes."},
     {id:"jobtrack", title:"Job Tracker", sub:"Every SmartMoving move for the day: the truck & crew board, times, and where each job stands."},
     {id:"alerts", title:"Alerts", sub:"Every alert CHIEF has sent to your phone, newest first: job status, crews, customer confirmations, equipment and reminders. New ones chime and pop up here too."},
@@ -8935,6 +8935,12 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
 #pg-outoftown .ot-ck .ot-prog a{color:#c40500;text-decoration:none;font-weight:800;cursor:pointer}
 #pg-outoftown .ot-ck textarea{grid-column:1/-1;min-height:38px;resize:vertical;border-radius:10px;padding:7px 10px;font:inherit;font-size:14px}
 #pg-outoftown .ot-empty{background:#fff;border:1px dashed #cfcfd6;border-radius:14px;padding:30px;text-align:center;color:#55555f;font-weight:600}
+#pg-outoftown .ot-k{font-weight:800!important}
+#pg-outoftown .ot-k.fh{background:#fdecec!important;border-color:#f5b4b0!important;color:#b00400!important}
+#pg-outoftown .ot-k.llc{background:#eef2ff!important;border-color:#c7d2fe!important;color:#3730a3!important}
+#pg-outoftown .ot-k.unk{background:#fff1d6!important;border-color:#f3c96b!important;color:#7a4d00!important}
+#pg-outoftown .ot-card.k-llc{border-left-color:#6366f1}
+#pg-outoftown .ot-card.k-unknown:not(.ready){border-left-color:#f59e0b}
 @media (max-width:820px){#pg-outoftown .ot-hero{grid-template-columns:repeat(2,minmax(0,1fr))}#pg-outoftown .ot-card{grid-template-columns:1fr}}
 </style>
 <script id="otPage">
@@ -8943,12 +8949,20 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
 (()=>{ const sec=document.getElementById("pg-outoftown"); if(!sec||typeof api!=="function") return;
   const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const fmt=m=>m>=60?Math.floor(m/60)+" hr"+(m%60?" "+(m%60)+" min":""):m+" min";
-  let D={}, PLAN={}, filter="all", loaded=false, err="";
+  let D={}, PLAN={}, filter="fh", loaded=false, err="";
+  // Firehouse crew or LLC crew? Only Firehouse crews get fuel cards; LLC crews pay for their own fuel. Same rules as the alerts.
+  const SEED={jorge:"llc",fili:"llc",filiberto:"llc",julian:"llc",eric:"llc",noe:"llc",gio:"llc",moreno:"llc",juan:"llc",brandon:"llc",alex:"llc",jonathan:"fh",isreal:"fh",israel:"fh",joseph:"fh",mark:"fh",leon:"fh",carlos:"fh"};
+  const kindOf=j=>{ const t=String(j.crewTime||j.time||""); if(/^\s*meet\b/i.test(t)) return "fh"; if(/^\s*start\b/i.test(t)) return "llc";
+    if(/\bLLC\b/i.test((j.truck||"")+" "+(j.notes||"")+" "+(j.kind||""))) return "llc"; const lead=String(j.lead||"").trim(); if(!lead) return "unknown";
+    if(/^\*/.test(lead)) return "fh"; if(/^(A&H|AMG|JNM|STJ)\s+\S/i.test(lead)) return "llc";
+    const key=lead.split(/\s+/)[0].toLowerCase().replace(/[^a-z]/g,""); const m=(state.settings&&state.settings.crewKind)||SEED; return m[key]||SEED[key]||"fh"; };
+  const itemsFor=j=>j.kind==="llc"?ITEMS.filter(([k])=>k!=="fuel"):ITEMS;
   const ITEMS=[["fuel","⛽ Fuel card"],["kit","🧰 Out-of-town kit"],["crew","👷 Crew told"],["cust","📞 Customer confirmed"]];
   const today=()=>{ try{ return todayKey(); }catch(e){ return new Date().toISOString().slice(0,10); } };
   const days=d=>Math.round((new Date(d+"T12:00")-new Date(today()+"T12:00"))/864e5);
   const dayName=d=>new Date(d+"T12:00").toLocaleDateString([],{weekday:"long",month:"short",day:"numeric"});
-  const done=p=>ITEMS.filter(([k])=>p&&p[k]).length;
+  const done=(p,j)=>(j?itemsFor(j):ITEMS).filter(([k])=>p&&p[k]).length;
+  const isReady=j=>done(PLAN[j.id],j)===itemsFor(j).length;
   async function load(){ if(typeof PASS!=="undefined"&&!PASS){ setTimeout(load,3000); return; }
     try{ const [d,p]=await Promise.all([api("/api/drive"),api("/api/otplan")]); D=d.jobs||{}; PLAN=p.plan||{}; err=""; }catch(e){ err=String(e.message||e); }
     loaded=true; if(sec.classList.contains("on")) paint(); count(); }
@@ -8956,52 +8970,58 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
   function jobs(){ const t=today(), g=new Map();
     (state.jobs||[]).filter(j=>j.date&&j.date>=t&&!j.gone&&(j.customer||j.smNum)&&D[j.id]&&D[j.id].outOfTown).forEach(j=>{
       const key="ot:"+(j.smNum||j.id)+":"+j.date; let x=g.get(key);
-      if(!x){ x={...j,id:key,dv:D[j.id],trucks:[],crew:[],times:[]}; g.set(key,x); }
+      if(!x){ x={...j,id:key,dv:D[j.id],trucks:[],crew:[],times:[],kinds:[],fhTrucks:[]}; g.set(key,x); }
+      const k=kindOf(j); x.kinds.push(k); if(k==="fh"&&j.truck&&!x.fhTrucks.includes(j.truck)) x.fhTrucks.push(j.truck);
       if(j.truck&&!x.trucks.includes(j.truck)) x.trucks.push(j.truck);
       [j.lead,...(j.movers||[])].filter(Boolean).forEach(m=>{ if(!x.crew.includes(m)) x.crew.push(m); });
       if(j.crewTime&&!x.times.includes(j.crewTime)) x.times.push(j.crewTime); });
+    g.forEach(x=>{ x.kind=x.kinds.includes("fh")?"fh":x.kinds.every(k=>k==="llc")?"llc":"unknown"; x.mixed=x.kinds.includes("fh")&&x.kinds.includes("llc"); });
     return [...g.values()].sort((a,b)=>(a.date+(a.times[0]||"")).localeCompare(b.date+(b.times[0]||""))); }
-  function count(){ const n=jobs().filter(j=>done(PLAN[j.id])<ITEMS.length).length; const b=document.querySelector('#proSide [data-pg="outoftown"]');
+  function count(){ const n=jobs().filter(j=>j.kind==="fh"&&!isReady(j)).length; const b=document.querySelector('#proSide [data-pg="outoftown"]');
     if(b){ let c=b.querySelector(".ct"); if(!c){ c=document.createElement("span"); c.className="ct"; b.appendChild(c); } c.textContent=n||""; c.style.display=n?"":"none"; } }
   function paint(){ let box=sec.querySelector(".ot-body"); if(!box){ sec.insertAdjacentHTML("beforeend",`<div class="ot-body"></div>`); box=sec.querySelector(".ot-body"); }
     const a=document.activeElement; if(a&&a.matches&&a.matches("#pg-outoftown textarea")) return; // don't repaint while typing a note
-    const all=jobs(), week=all.filter(j=>days(j.date)<=7), notReady=all.filter(j=>done(PLAN[j.id])<ITEMS.length);
-    const needFuel=all.filter(j=>!(PLAN[j.id]||{}).fuel).length, needKit=all.filter(j=>!(PLAN[j.id]||{}).kit).length;
-    const list=filter==="week"?week:filter==="todo"?notReady:all;
+    const all=jobs(), fh=all.filter(j=>j.kind==="fh"), llc=all.filter(j=>j.kind==="llc"), unk=all.filter(j=>j.kind==="unknown");
+    const week=fh.filter(j=>days(j.date)<=7), notReady=fh.filter(j=>!isReady(j));
+    const needFuel=fh.filter(j=>!(PLAN[j.id]||{}).fuel).length;
+    const list=filter==="todo"?notReady:filter==="llc"?llc:filter==="unknown"?unk:filter==="all"?all:fh;
     const by={}; list.forEach(j=>(by[j.date]=by[j.date]||[]).push(j));
-    const card=j=>{ const d=j.dv, p=PLAN[j.id]||{}, n=done(p), dd=days(j.date), ready=n===ITEMS.length;
+    const card=j=>{ const d=j.dv, p=PLAN[j.id]||{}, IT=itemsFor(j), n=done(p,j), dd=days(j.date), ready=n===IT.length;
       const crew=j.crew;
-      return `<div class="ot-card ${ready?"ready":""} ${dd<=2?"soon":""}" data-id="${E(j.id)}">
+      const badge=j.kind==="fh"?`<span class="ot-k fh">🔥 Firehouse crew · gets a fuel card${j.mixed?` (${E(j.fhTrucks.join(", ")||"Firehouse truck")})`:""}</span>`:j.kind==="llc"?`<span class="ot-k llc">LLC crew · pays for their own fuel</span>`:`<span class="ot-k unk">Crew not set yet · Firehouse or LLC?</span>`;
+      return `<div class="ot-card ${ready?"ready":""} ${dd<=2?"soon":""} k-${j.kind}" data-id="${E(j.id)}">
         <div>
           <div class="ot-name">${E(j.customer||"#"+j.smNum)}${j.smNum?`<small>#${E(j.smNum)}</small>`:""}${j.type?`<small>· ${E(j.type)}</small>`:""}</div>
           <div class="ot-route">${E(d.from)} → ${E(d.to)} · <em>about ${fmt(d.mins)}</em>${d.miles?` · ${E(d.miles)} mi`:""}</div>
           <div class="ot-when ${dd>2?"ok":""}">${dd===0?"TODAY":dd===1?"TOMORROW":"In "+dd+" days"}${j.times.length?" · "+E(j.times.join(", ")):""} · round trip about ${fmt(d.mins*2)} of driving</div>
-          <div class="ot-meta">
+          <div class="ot-meta">${badge}
             ${j.trucks.length?`<span>🚚 ${E(j.trucks.join(", "))}${j.trucks.length>1?` (${j.trucks.length} trucks)`:""}</span>`:`<span class="warn">🚚 No truck yet</span>`}
             ${crew.length?`<span>👷 ${E(crew.join(", "))}</span>`:`<span class="warn">👷 No crew yet</span>`}
             ${j.stage&&j.stage!=="Scheduled"?`<span>${E(j.stage)}</span>`:""}
           </div>
         </div>
         <div class="ot-ck">
-          <div class="ot-prog"><span>${ready?"✅ Ready to go":`${n} of ${ITEMS.length} ready`}</span><a data-otfuel>Fuel Cards →</a></div>
-          ${ITEMS.map(([k,l])=>`<button data-otk="${k}" class="${p[k]?"on":""}"><i>${p[k]?"✓":""}</i>${l}</button>`).join("")}
+          <div class="ot-prog"><span>${ready?"✅ Ready to go":`${n} of ${IT.length} ready`}</span>${j.kind==="llc"?"":`<a data-otfuel>Fuel Cards →</a>`}</div>
+          ${IT.map(([k,l])=>`<button data-otk="${k}" class="${p[k]?"on":""}"><i>${p[k]?"✓":""}</i>${l}</button>`).join("")}
           <textarea data-otnote placeholder="Notes: hotel, meals, tolls, second day…">${E(p.note||"")}</textarea>
         </div></div>`; };
     box.innerHTML=`
       <div class="ot-hero">
-        <div class="ot-stat" style="--c:#e10600"><b>${all.length}</b><span>Out-of-town jobs</span></div>
-        <div class="ot-stat" style="--c:#f59e0b"><b>${week.length}</b><span>In the next 7 days</span></div>
+        <div class="ot-stat" style="--c:#e10600"><b>${fh.length}</b><span>Firehouse crew jobs</span></div>
+        <div class="ot-stat" style="--c:#f59e0b"><b>${week.length}</b><span>Firehouse · next 7 days</span></div>
         <div class="ot-stat" style="--c:#2563eb"><b>${needFuel}</b><span>Need a fuel card</span></div>
-        <div class="ot-stat" style="--c:#7c3aed"><b>${needKit}</b><span>Need an out-of-town kit</span></div>
+        <div class="ot-stat" style="--c:#7c3aed"><b>${unk.length}</b><span>Crew not set yet</span></div>
       </div>
       <div class="ot-bar">
-        <button class="ot-chip ${filter==="all"?"on":""}" data-otf="all">All (${all.length})</button>
-        <button class="ot-chip ${filter==="week"?"on":""}" data-otf="week">Next 7 days (${week.length})</button>
+        <button class="ot-chip ${filter==="fh"?"on":""}" data-otf="fh">🔥 Firehouse crews (${fh.length})</button>
         <button class="ot-chip ${filter==="todo"?"on":""}" data-otf="todo">Not ready (${notReady.length})</button>
-        <span class="sp"></span><span class="ot-note0">Moves with a 2 hr+ drive, up to 3 weeks out. Drive times are checked every 5 minutes.</span>
+        <button class="ot-chip ${filter==="unknown"?"on":""}" data-otf="unknown">Crew not set (${unk.length})</button>
+        <button class="ot-chip ${filter==="llc"?"on":""}" data-otf="llc">LLC crews (${llc.length})</button>
+        <button class="ot-chip ${filter==="all"?"on":""}" data-otf="all">All (${all.length})</button>
+        <span class="sp"></span><span class="ot-note0">2 hr+ drives, up to 3 weeks out. Only Firehouse crews get fuel cards; LLC crews pay for their own fuel.</span>
       </div>
       ${!loaded?`<div class="ot-empty">Loading drive times…</div>`:err?`<div class="ot-empty">Couldn't load drive times: ${E(err)}</div>`:
-        !list.length?`<div class="ot-empty">${filter==="todo"?"Everything is ready. 👍":"No out-of-town jobs coming up."}</div>`:
+        !list.length?`<div class="ot-empty">${filter==="todo"?"Every Firehouse crew job is ready. 👍":filter==="fh"?"No out-of-town jobs for Firehouse crews coming up.":"Nothing here."}</div>`:
         Object.keys(by).sort().map(d=>`<div class="ot-day">${E(dayName(d))}<small>${by[d].length} job${by[d].length>1?"s":""}</small></div>${by[d].map(card).join("")}`).join("")}`;
   }
   async function setPlan(id,patch){ const j=jobs().find(x=>x.id===id); PLAN[id]={...(PLAN[id]||{}),...patch}; paint(); count();

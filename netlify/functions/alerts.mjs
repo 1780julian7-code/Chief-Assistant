@@ -1,6 +1,6 @@
 // Runs every 5 minutes on Netlify. Pushes due reminders, daily duties, upcoming events and emails-to-send
 // to your phone (ntfy and/or Twilio SMS), even when the CHIEF page is closed.
-import { loadState, getJSON, setJSON, notify, localToDate, dateToLocal, fmtTime, fetchEquipment, equipSnap, equipChanges, fuelCardsDoc, fuelCardMoves, fcNorm, updateDriveTimes, driveForJob, fmtDrive, OUT_OF_TOWN_MINS, strongStore } from "../lib/core.mjs";
+import { loadState, getJSON, setJSON, notify, localToDate, dateToLocal, fmtTime, fetchEquipment, equipSnap, equipChanges, fuelCardsDoc, fuelCardMoves, fcNorm, updateDriveTimes, driveForJob, fmtDrive, OUT_OF_TOWN_MINS, crewKindOfJob, strongStore } from "../lib/core.mjs";
 
 const isWholeCrew = (n) => /^(the\s+)?(crew|whole crew|all|everyone|team|all crew)$/i.test(String(n || "").trim());
 
@@ -110,19 +110,29 @@ export async function runAlerts(now = new Date()) {
       const plus = (n) => new Date(Date.parse(today + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
       const tomorrow = plus(1), soon = plus(10), nowHM = dateToLocal(now).slice(11, 16);
       const day = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
-      const line = (j, dv) => `${j.customer || "Job"}${j.smNum ? " #" + j.smNum : ""} · ${day(j.date)} · ${dv.from} → ${dv.to}, about ${fmtDrive(dv.mins)}${dv.miles ? ` (${dv.miles} mi)` : ""}`;
-      const seen = new Set(), fresh = [], dayBefore = [];
+      const line = (j, dv, crew) => `${j.customer || "Job"}${j.smNum ? " #" + j.smNum : ""} · ${day(j.date)} · ${dv.from} → ${dv.to}, about ${fmtDrive(dv.mins)}${dv.miles ? ` (${dv.miles} mi)` : ""}${crew ? " · " + crew : ""}`;
+      // Only Firehouse crews get fuel cards (LLC crews pay for their own fuel), so only jobs with a Firehouse crew are sent.
+      // A job with no crew yet waits until one is set. A job with several trucks lists just the Firehouse ones.
+      const groups = new Map();
       for (const j of state.jobs || []) {
-        if (!j.date || j.date < today || j.date > soon || /cancel/i.test(String(j.stage || j.status || j.smStatus || ""))) continue;
+        if (!j.date || j.date < today || j.date > soon || j.gone || /cancel/i.test(String(j.stage || j.status || j.smStatus || ""))) continue;
         const dv = driveForJob(doc, j); if (!dv || dv.mins < OUT_OF_TOWN_MINS) continue;
-        const id = (j.smNum || j.id) + ":" + j.date; if (seen.has(id)) continue; seen.add(id);
-        if (!doc.alerted["new:" + id]) fresh.push({ j, dv, id });
-        if (j.date === tomorrow && nowHM >= "15:00" && !doc.alerted["eve:" + id]) dayBefore.push({ j, dv, id });
+        const id = (j.smNum || j.id) + ":" + j.date; let g = groups.get(id);
+        if (!g) { g = { j, dv, id, fh: [], unknown: 0 }; groups.set(id, g); }
+        const k = crewKindOfJob(state, j);
+        if (k === "fh") g.fh.push([j.truck, j.lead].filter(Boolean).join(" ") || "Firehouse crew"); else if (k === "unknown") g.unknown++;
       }
-      const tail = "\nHave the crew check out a fuel card and an out-of-town kit.";
-      if (fresh.length === 1) jobs.push({ key: "otown:" + fresh[0].id, title: "🚚 Out-of-town move", message: line(fresh[0].j, fresh[0].dv) + tail, click: (process.env.URL || "") + "/#crewjobs", clickLabel: "Open Crew Jobs" });
-      else if (fresh.length > 1) jobs.push({ key: "otown:" + nowMs, title: `🚚 ${fresh.length} out-of-town moves`, message: fresh.slice(0, 8).map((x) => "• " + line(x.j, x.dv)).join("\n") + (fresh.length > 8 ? `\n+${fresh.length - 8} more` : "") + tail, click: (process.env.URL || "") + "/#crewjobs", clickLabel: "Open Crew Jobs" });
-      if (dayBefore.length) jobs.push({ key: "otowneve:" + today, title: `🚚 Tomorrow: ${dayBefore.length === 1 ? "out-of-town move" : dayBefore.length + " out-of-town moves"}`, message: dayBefore.map((x) => (dayBefore.length > 1 ? "• " : "") + line(x.j, x.dv)).join("\n") + "\nMake sure the fuel card and out-of-town kit are checked out tonight.", click: (process.env.URL || "") + "/#crewjobs", clickLabel: "Open Crew Jobs" });
+      const fresh = [], dayBefore = [];
+      for (const g of groups.values()) {
+        if (!g.fh.length) continue;
+        g.crew = [...new Set(g.fh)].join(", ");
+        if (!doc.alerted["new:" + g.id]) fresh.push(g);
+        if (g.j.date === tomorrow && nowHM >= "15:00" && !doc.alerted["eve:" + g.id]) dayBefore.push(g);
+      }
+      const tail = "\nFirehouse crew: have them check out a fuel card and an out-of-town kit.";
+      if (fresh.length === 1) jobs.push({ key: "otown:" + fresh[0].id, title: "🚚 Out-of-town move", message: line(fresh[0].j, fresh[0].dv, fresh[0].crew) + tail, click: (process.env.URL || "") + "/#outoftown", clickLabel: "Open Out-of-Town Jobs" });
+      else if (fresh.length > 1) jobs.push({ key: "otown:" + nowMs, title: `🚚 ${fresh.length} out-of-town moves`, message: fresh.slice(0, 8).map((x) => "• " + line(x.j, x.dv, x.crew)).join("\n") + (fresh.length > 8 ? `\n+${fresh.length - 8} more` : "") + tail, click: (process.env.URL || "") + "/#outoftown", clickLabel: "Open Out-of-Town Jobs" });
+      if (dayBefore.length) jobs.push({ key: "otowneve:" + today, title: `🚚 Tomorrow: ${dayBefore.length === 1 ? "out-of-town move" : dayBefore.length + " out-of-town moves"}`, message: dayBefore.map((x) => (dayBefore.length > 1 ? "• " : "") + line(x.j, x.dv, x.crew)).join("\n") + "\nMake sure the fuel card and out-of-town kit are checked out tonight.", click: (process.env.URL || "") + "/#outoftown", clickLabel: "Open Out-of-Town Jobs" });
       if (fresh.length || dayBefore.length) {
         fresh.forEach((x) => { doc.alerted["new:" + x.id] = nowMs; }); dayBefore.forEach((x) => { doc.alerted["eve:" + x.id] = nowMs; });
         for (const k of Object.keys(doc.alerted)) if ((k.split(":").pop() || "") < today) delete doc.alerted[k];

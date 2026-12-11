@@ -1023,3 +1023,21 @@ export function driveForJob(doc, j) {
   return p && p.mins != null ? { from: a, to: b, mins: p.mins, miles: p.miles } : null;
 }
 export const fmtDrive = (m) => (m >= 60 ? `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ""}` : `${m} min`);
+
+/* ---------- Firehouse crew or LLC crew? Only Firehouse crews get fuel cards; LLC crews pay for their own fuel ----------
+   Same rules as CHIEF's Crew Jobs page: "Meet @" = Firehouse, "Start @" = LLC (Dispatch emails); "LLC" on the truck or notes;
+   otherwise the lead's Firehouse/LLC setting (Settings → crew kinds, tapped on Crew Jobs). No lead and no time yet = "unknown". */
+const KIND_SEED = { jorge: "llc", fili: "llc", filiberto: "llc", julian: "llc", eric: "llc", noe: "llc", gio: "llc", moreno: "llc", juan: "llc", brandon: "llc", alex: "llc", jonathan: "fh", isreal: "fh", israel: "fh", joseph: "fh", mark: "fh", leon: "fh", carlos: "fh" };
+export function crewKindOfJob(state, j) {
+  const t = String(j.crewTime || j.time || "");
+  if (/^\s*meet\b/i.test(t)) return "fh";
+  if (/^\s*start\b/i.test(t)) return "llc";
+  if (/\bLLC\b/i.test((j.truck || "") + " " + (j.notes || "") + " " + (j.kind || ""))) return "llc";
+  const lead = String(j.lead || "").trim();
+  if (!lead) return "unknown";
+  if (/^\*/.test(lead)) return "fh";
+  if (/^(A&H|AMG|JNM|STJ)\s+\S/i.test(lead)) return "llc"; // LLC company prefixes as SmartMoving lists them
+  const key = lead.split(/\s+/)[0].toLowerCase().replace(/[^a-z]/g, "");
+  const map = (state.settings && state.settings.crewKind) || KIND_SEED;
+  return map[key] || KIND_SEED[key] || "fh";
+}
