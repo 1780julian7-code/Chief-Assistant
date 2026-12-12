@@ -139,6 +139,19 @@ export async function runAlerts(now = new Date()) {
     } catch (e) { /* try again next run */ }
   }
 
+  // All of today's jobs done: one celebration alert to your phone (again if more jobs are added and finished later)
+  try {
+    const todays = (state.jobs || []).filter((j) => j.date === today && (j.customer || j.smNum) && !j.gone && !j.smCancelled);
+    const g = new Map(); todays.forEach((j) => { const k = j.smNum || j.id; g.set(k, [...(g.get(k) || []), j]); });
+    const n = g.size, key = "alldone:" + today + ":" + n;
+    if (n && [...g.values()].every((x) => x.every((j) => j.stage === "Done")) && !log[key]) {
+      const trucks = new Set(todays.flatMap((j) => [j.truck, j.truck2]).filter(Boolean)).size;
+      const last = todays.flatMap((j) => (j.track || []).filter((t) => t.s === "Done" && t.t)).sort((a, b) => b.t - a.t)[0];
+      const cheers = ["Crews crushed it today. 💪", "Firehouse strong. Dispatch out! 🔥", "That's a wrap on today's moves! 🎬", "The trucks can rest easy tonight. 🛌"];
+      jobs.unshift({ key, title: `🎉 HOORAY! All ${n} job${n === 1 ? "" : "s"} done for today`, message: `${trucks ? trucks + " truck" + (trucks === 1 ? "" : "s") + " · " : ""}${last && last.at ? "last one done at " + last.at + " · " : ""}${cheers[n % cheers.length]}`, click: (process.env.URL || "") + "/#crewjobs", clickLabel: "Open CHIEF" });
+    }
+  } catch (e) {}
+
   // Out-of-town moves (2 hours or more between pick-up and drop-off): tell dispatch to have the crew check out a fuel card
   // and an out-of-town kit. Once when a job is first found (up to 10 days ahead), then again at 3 PM the day before.
   if ((state.settings || {}).alertOutOfTown !== false) {

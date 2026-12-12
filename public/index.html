@@ -9099,6 +9099,65 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
   if(sec.classList.contains("on")) paint();
 })();
 </script>
+<style id="celCss">
+/* ===== ALL JOBS DONE: full-screen celebration (confetti, fire truck, siren chirp) ===== */
+#celBg{position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,rgba(255,40,20,.55),rgba(90,0,0,.85));backdrop-filter:blur(3px)}
+#celBg.on{display:flex;animation:celIn .35s ease-out}
+#celCv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#celBox{position:relative;text-align:center;color:#fff;padding:34px 40px;border-radius:28px;background:linear-gradient(160deg,#ff2a14,#c40500);border:4px solid #fff;box-shadow:0 30px 80px rgba(0,0,0,.45),0 0 0 10px rgba(255,255,255,.18);max-width:min(560px,92vw);animation:celPop .6s cubic-bezier(.2,1.6,.4,1)}
+#celBox .truck{font-size:84px;line-height:1;display:inline-block;animation:celDrive 1.6s ease-in-out infinite alternate}
+#celBox h1{margin:10px 0 4px;font:900 clamp(34px,6vw,58px)/1 "Segoe UI",system-ui,sans-serif;letter-spacing:.02em;text-shadow:0 4px 0 rgba(0,0,0,.18)}
+#celBox h2{margin:0 0 14px;font:800 clamp(18px,3vw,24px)/1.2 "Segoe UI",system-ui,sans-serif;opacity:.95}
+#celBox .stats{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:14px 0 18px}
+#celBox .stats div{background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.5);border-radius:14px;padding:10px 16px;min-width:96px}
+#celBox .stats b{display:block;font:900 30px/1 system-ui,sans-serif}
+#celBox .stats span{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.9}
+#celBox .msg{font-size:16px;font-weight:700;opacity:.95}
+#celBox button{margin-top:18px;background:#fff;color:#c40500;border:0;border-radius:999px;padding:12px 28px;font:900 17px system-ui,sans-serif;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+@keyframes celIn{from{opacity:0}to{opacity:1}}
+@keyframes celPop{from{transform:scale(.4) rotate(-6deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes celDrive{from{transform:translateX(-18px) rotate(-3deg)}to{transform:translateX(18px) rotate(3deg)}}
+</style>
+<div id="celBg" role="dialog" aria-label="All jobs complete"><canvas id="celCv"></canvas>
+  <div id="celBox"><div class="truck">🚒</div><h1>HOORAY!</h1><h2 id="celSub">Every job is complete for today</h2>
+    <div class="stats" id="celStats"></div><div class="msg" id="celMsg"></div><button type="button" id="celOk">🔥 Nice work, team!</button></div></div>
+<script id="celJs">
+/* When the last of today's jobs is checked off, CHIEF throws a celebration (once per day, again if more jobs are added and finished).
+   Your phone gets its own alert from CHIEF's 5-minute check. */
+(()=>{ const bg=document.getElementById("celBg"), cv=document.getElementById("celCv"); if(!bg) return;
+  const LINES=["The trucks can rest easy tonight. 🛌","Crews crushed it today. 💪","Another day, every box delivered. 📦","Firehouse strong. Dispatch out! 🔥","Zero jobs left. Go grab a cold one. 🥤","That's a wrap on today's moves! 🎬"];
+  const dk=()=>{ try{ return todayKey(); }catch(e){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); } };
+  const todays=()=>(state.jobs||[]).filter(j=>j.date===dk()&&(j.customer||j.smNum)&&!j.gone&&!j.smCancelled);
+  const groups=list=>{ const m=new Map(); list.forEach(j=>{ const k=j.smNum||j.id; const g=m.get(k)||[]; g.push(j); m.set(k,g); }); return [...m.values()]; };
+  let raf=0, parts=[];
+  function confetti(){ const ctx=cv.getContext("2d"); const W=cv.width=innerWidth*devicePixelRatio, H=cv.height=innerHeight*devicePixelRatio; const C=["#ffffff","#ff1a0d","#ffd23f","#ff7a00","#ffe9e6"];
+    parts=Array.from({length:220},()=>({x:Math.random()*W,y:-Math.random()*H*0.8,w:(6+Math.random()*8)*devicePixelRatio,h:(10+Math.random()*12)*devicePixelRatio,c:C[Math.random()*C.length|0],vy:(2+Math.random()*4)*devicePixelRatio,vx:(Math.random()-.5)*3*devicePixelRatio,r:Math.random()*6,vr:(Math.random()-.5)*.25}));
+    const t0=performance.now();
+    const step=t=>{ ctx.clearRect(0,0,W,H); parts.forEach(p=>{ p.y+=p.vy; p.x+=p.vx+Math.sin((t-t0)/400+p.r)*.8; p.r+=p.vr; if(p.y>H&&t-t0<6000){ p.y=-20; p.x=Math.random()*W; }
+        ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.r); ctx.fillStyle=p.c; ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h); ctx.restore(); });
+      if(bg.classList.contains("on")&&t-t0<11000) raf=requestAnimationFrame(step); else ctx.clearRect(0,0,W,H); };
+    cancelAnimationFrame(raf); raf=requestAnimationFrame(step); }
+  function chirp(){ try{ const A=new (window.AudioContext||window.webkitAudioContext)(), o=A.createOscillator(), g=A.createGain(); o.type="square"; o.connect(g); g.connect(A.destination);
+      const t=A.currentTime; g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(.12,t+.05);
+      [0,.35,.7].forEach((d,i)=>{ o.frequency.setValueAtTime(660,t+d); o.frequency.exponentialRampToValueAtTime(1180,t+d+.25); });
+      g.gain.exponentialRampToValueAtTime(.0001,t+1.1); o.start(t); o.stop(t+1.15); }catch(e){} }
+  function show(n,crews,last){ document.getElementById("celSub").textContent=`All ${n} job${n===1?"":"s"} complete for today`;
+    document.getElementById("celStats").innerHTML=`<div><b>${n}</b><span>Jobs done</span></div><div><b>${crews}</b><span>Trucks</span></div>${last?`<div><b>${last}</b><span>Last one done</span></div>`:""}`;
+    document.getElementById("celMsg").textContent=LINES[Math.floor(Math.random()*LINES.length)];
+    bg.classList.add("on"); confetti(); chirp(); clearTimeout(show.t); show.t=setTimeout(close,15000); }
+  function close(){ bg.classList.remove("on"); cancelAnimationFrame(raf); }
+  document.getElementById("celOk").onclick=close; bg.addEventListener("click",e=>{ if(e.target===bg) close(); });
+  window.chiefCelebrate=()=>show(7,5,"4:32 PM"); // preview
+  function check(){ const g=groups(todays()); if(!g.length) return; const done=g.every(x=>x.every(j=>j.stage==="Done")); if(!done) return;
+    const key="chief-alldone-"+dk(); let seen=0; try{ seen=+localStorage.getItem(key)||0; }catch(e){}
+    if(seen>=g.length) return; try{ localStorage.setItem(key,String(g.length)); }catch(e){}
+    const dn=todays().flatMap(j=>(j.track||[]).filter(t=>t.s==="Done"&&t.t)).sort((a,b)=>b.t-a.t)[0];
+    const last=dn?(dn.at||new Date(dn.t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})):"";
+    const trucks=new Set(todays().flatMap(j=>[j.truck,j.truck2]).filter(Boolean)).size;
+    show(g.length,trucks||g.length,last); }
+  setTimeout(()=>{ check(); setInterval(check,4000); },6000);
+})();
+</script>
 <style id="lightTheme">
 /* ===== BRIGHT WHITE & RED THEME (Dec 11): white pages, fire-engine red, dark easy-to-read text. Turn off with the ☀ button. ===== */
 html.lt{--lt-red:#e10600;--lt-red2:#c40500;--lt-ink:#16161a;--lt-mute:#55555f;--lt-line:#e3e3e8;--lt-bg:#f4f4f6;
