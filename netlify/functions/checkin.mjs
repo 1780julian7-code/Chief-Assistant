@@ -58,9 +58,10 @@ export default async (req) => {
 
   // the crew opened the link: that proves the text got to them. Tell dispatch once per text sent.
   if (req.method === "POST" && body.open) {
-    const who = s(body.who, 40); let info = null;
+    let who = s(body.who, 40); let info = null;
     await updateState((state) => {
       const j = (state.jobs || []).find((x) => x.id === id); if (!j) return;
+      if (!who) who = shortName((trucksOf(j)[0] || {}).lead); // no name on the link: it went to the crew lead
       const sent = lastSent(j), since = sent ? sent.t : Date.now() - 3 * 3600e3;
       const already = (j.ckOpens || []).some((o) => o.t >= since);
       (j.ckOpens = j.ckOpens || []).push({ t: Date.now(), who });
@@ -82,6 +83,7 @@ export default async (req) => {
     let job = null;
     await updateState((state) => {
       const j = (state.jobs || []).find((x) => x.id === id); if (!j) return;
+      if (!c.who) c.who = shortName((trucksOf(j)[0] || {}).lead); // no name on the link: it went to the crew lead
       const sent = lastSent(j); if (sent && c.t >= sent.t) c.replyMins = Math.round((c.t - sent.t) / 60000);
       (j.checkins = j.checkins || []).push(c); j.checkins = j.checkins.slice(-20);
       const line = [LABEL[status], c.overBy && "over by " + c.overBy, c.extraTruck && status !== "truck" && "needs another truck", c.help && status !== "help" && "needs help", c.doneBy && "done by " + c.doneBy, c.need && "needs: " + c.need, c.note].filter(Boolean).join(" · ");
