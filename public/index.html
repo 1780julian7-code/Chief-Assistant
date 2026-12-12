@@ -5888,7 +5888,13 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
   function oneEach(names){ const out=[]; const parts=n=>{ const w=String(n||"").replace(/^[\s*]+/,"").replace(/\(.*?\)/g," ").trim().split(/\s+/).filter(Boolean); const pre=/^(A&H|AMG|STJ|JNM)$/i.test(w[0]||"")?w.shift().toUpperCase():""; return {pre,w:w.map(x=>x.replace(/\.$/,"").toLowerCase())}; };
     const same=(a,b)=>{ const A=parts(a), B=parts(b); if(A.pre!==B.pre || !A.w.length || A.w.length!==B.w.length) return false; return A.w.every((x,i)=>{ const y=B.w[i]; return x===y || (x.length===1&&y.startsWith(x)) || (y.length===1&&x.startsWith(y)); }); };
     (names||[]).forEach(n=>{ if(!n) return; const i=out.findIndex(o=>same(o,n)); if(i<0) out.push(n); else if(String(n).length>String(out[i]).length) out[i]=n; }); return out; }
+  // same person? "Javier T" = "AMG Javier Torres" = "Javier" (first names line up; a single letter is an initial; company prefixes and * don't count)
+  const pWords=x=>String(x||"").replace(/^[\s*]+/,"").replace(/\(.*?\)/g," ").replace(/^(A&H|AMG|STJ|JNM)\s+/i,"").replace(/\./g,"").trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const samePerson=(a,b)=>{ const A=pWords(a), B=pWords(b); if(!A.length||!B.length) return false; const [s,l]=A.length<=B.length?[A,B]:[B,A];
+    return s.every((w,i)=>l[i]===w||(w.length===1&&String(l[i]||"").startsWith(w))||(String(l[i]||"").length===1&&w.startsWith(l[i]))); };
+  window.samePerson=samePerson;
   function fullCrew(leads,movers){ const mv=[...(movers||[])].map(dn); const out=(leads||[]).map(l=>{ if(!l) return ""; let f=dn(l);
+      { const hits=mv.map((m,k)=>!/^extra mover/i.test(m)&&samePerson(f,m)?k:-1).filter(k=>k>=0), k=hits.length===1?hits[0]:-1; if(k>=0){ if(pWords(mv[k]).length>=pWords(f).length) f=mv[k]; mv.splice(k,1); return f; } }
       if(!/\s/.test(f)){ const fl=f.toLowerCase(), ok=m=>!/^extra mover/i.test(m);
         let i=mv.findIndex(m=>ok(m) && m.toLowerCase().startsWith(fl));
         if(i<0){ const w=mv.map((m,k)=>ok(m) && m.toLowerCase().split(/\s+/).includes(fl)?k:-1).filter(k=>k>=0); if(w.length===1) i=w[0]; } // "Noe" = Jose Noe Martinez, "Moreno" = Jose Moreno
@@ -5896,7 +5902,7 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
       return f; });
     // crew list = the crew's own people: no extra-mover slots, and no lead (the lead is already in the crew's title)
     const ld=new Set(out.filter(Boolean).map(x=>x.toLowerCase()));
-    return {leads:out, movers:mv.filter(m=>!/^extra mover/i.test(m) && !/^\d+\s*-/.test(m) && !ld.has(m.toLowerCase()))}; }
+    return {leads:out, movers:mv.filter(m=>!/^extra mover/i.test(m) && !/^\d+\s*-/.test(m) && !ld.has(m.toLowerCase()) && !out.some(l=>l&&samePerson(l,m)&&mv.filter(x=>samePerson(l,x)).length===1))}; }
   const crewList=r=>fullCrew(r.cr.map(c=>c.lead).filter(Boolean), r.movers).movers;
   const rosterRole=r=>(r[3]?"Crew lead":"Mover")+(r[0]!==r[1]?" · on the board as "+r[0]:"");
   // no LLC tags on crew members: the company is kept for the Team groups, the tag comes out of the role
@@ -5935,6 +5941,13 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
   // the crew's own people: drop extra-mover slots ("1 - J P H - N") and the lead's own entry ("JNM J N M" when Noe leads)
   function cleanMovers(lead,lead2,movers){ const raw=(movers||[]).filter(Boolean); const keep=fullCrew([lead||"",lead2||""],raw).movers; const pool=[...keep];
     return raw.filter(m=>{ const i=pool.indexOf(dn(m)); if(i<0) return false; pool.splice(i,1); return true; }); }
+  // a crew lead is never also listed as a mover (checked on load and every minute for today and later)
+  function noLeadInMovers(){ const ok=(typeof dbReady!=="undefined")?dbReady:((typeof PASS!=="undefined")&&!!PASS); if(!ok || !Array.isArray(state.jobs)) return; const t0=today(); let ch=false;
+    state.jobs.forEach(j=>{ if(!j||!(j.date>=t0)) return; const leads=[j.lead,j.lead2,...(Array.isArray(j.more)?j.more.map(m=>m&&m.lead):[])].filter(Boolean); if(!leads.length) return;
+      ["movers","mv1","mv2"].forEach(k=>{ if(!Array.isArray(j[k])||!j[k].length) return; const seen=[], arr=j[k]; const c=arr.filter(m=>{ if(leads.some(l=>samePerson(l,m)&&arr.filter(x=>samePerson(l,x)).length===1)) return false; if(seen.some(x=>samePerson(x,m)&&pWords(x).length===pWords(m).length)) return false; seen.push(m); return true; });
+        if(c.length!==j[k].length){ j[k]=c; j.edited=Date.now(); ch=true; } }); });
+    if(ch) save(); }
+  setTimeout(()=>{ noLeadInMovers(); setInterval(noLeadInMovers,60000); },8000);
   function tidyToday(){ const st=state.settings||(state.settings={}); if(st.tidyCrews==="v1") return;
     const ok=(typeof dbReady!=="undefined")?dbReady:((typeof PASS!=="undefined")&&!!PASS); if(!ok || !Array.isArray(state.jobs)) return;
     const t0=today();
@@ -8984,7 +8997,7 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
       if(!x){ x={...j,id:key,dv:D[j.id],trucks:[],crew:[],times:[],kinds:[],fhTrucks:[]}; g.set(key,x); }
       const k=kindOf(j); x.kinds.push(k); if(k==="fh"&&j.truck&&!x.fhTrucks.includes(j.truck)) x.fhTrucks.push(j.truck);
       if(j.truck&&!x.trucks.includes(j.truck)) x.trucks.push(j.truck);
-      [j.lead,...(j.movers||[])].filter(Boolean).forEach(m=>{ if(!x.crew.includes(m)) x.crew.push(m); });
+      [j.lead,...(j.movers||[])].filter(Boolean).forEach(m=>{ const sp=window.samePerson||((a,b)=>a===b); if(!x.crew.some(c=>sp(c,m))) x.crew.push(m); });
       if(j.crewTime&&!x.times.includes(j.crewTime)) x.times.push(j.crewTime); });
     g.forEach(x=>{ x.kind=x.kinds.includes("fh")?"fh":x.kinds.every(k=>k==="llc")?"llc":"unknown"; x.mixed=x.kinds.includes("fh")&&x.kinds.includes("llc"); });
     return [...g.values()].sort((a,b)=>(a.date+(a.times[0]||"")).localeCompare(b.date+(b.times[0]||""))); }
