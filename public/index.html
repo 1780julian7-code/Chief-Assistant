@@ -7757,6 +7757,7 @@ body.pro:not(.pg-inner) header.fhhero .pro-greet p{margin-top:4px}
         ${row("Customer confirmations","An alert when a customer's job turns Confirmed in SmartMoving (today and the next 3 days).",sw("alertCustConfirm",s.alertCustConfirm!==false))}
         ${row("Out-of-town moves","An alert when a job is 2 hours or more from pick-up to drop-off (up to 10 days ahead), and again at 3 PM the day before, so the crew checks out a fuel card and an out-of-town kit.",sw("alertOutOfTown",s.alertOutOfTown!==false))}
         ${row("SmartMoving cancels and reschedules","An alert when a SmartMoving job is cancelled, moved to another day, or drops off today's board.",sw("alertSmChanges",s.alertSmChanges!==false))}
+        ${row("Say it when a crew is done","CHIEF says it out loud and shows it at the top: \"Noe is done with Jane Smith\". Your phone alert says the same.",sw("sayDone",s.sayDone!==false))}
         ${row("New, moved and removed jobs","An alert when a job is added to today or tomorrow, moved to another day, or taken off.",sw("alertJobs",s.alertJobs!==false))}
       </section>`}
       <section class="st-card"><h3>👥 Team assignments</h3><p>Who handles which kind of SmartMoving job. One line per person.</p>
@@ -9253,6 +9254,41 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
 })();
 </script>
 <style>html body #proSide .ps-item.ix-attn-nav:not(.on){animation:ixNav 1.2s ease-in-out infinite;color:#c40500!important;-webkit-text-fill-color:#c40500!important}@keyframes ixNav{50%{background:#fdecec}}</style>
+<style id="doneSayCss">
+#doneSay{position:fixed;left:50%;top:18px;transform:translateX(-50%) translateY(-140%);z-index:9998;display:flex;align-items:center;gap:12px;background:#fff;border:3px solid #16a34a;border-radius:16px;padding:12px 18px;box-shadow:0 12px 34px rgba(0,0,0,.18);transition:transform .35s cubic-bezier(.2,1.4,.4,1);max-width:min(640px,92vw)}
+#doneSay.on{transform:translateX(-50%) translateY(0)}
+#doneSay .i{font-size:30px}
+#doneSay b{display:block;font-size:19px;color:#16161a}
+#doneSay span{display:block;font-size:14px;color:#3a3a42;margin-top:2px}
+#doneSay button{margin-left:8px;border:0;background:#f1f1f4;border-radius:999px;width:32px;height:32px;cursor:pointer;font-size:16px;flex:none}
+</style>
+<div id="doneSay" role="status" aria-live="polite"><span class="i">✅</span><div><b id="doneSayT"></b><span id="doneSayS"></span></div><button type="button" id="doneSayX" aria-label="Close">✕</button></div>
+<script id="doneSayJs">
+/* When a crew finishes a job, CHIEF says it out loud and shows it: "Noe is done with Jane Smith". Turn the voice off in Settings. */
+(()=>{ const box=document.getElementById("doneSay"); if(!box) return;
+  const first=l=>String(l||"").replace(/^[\s*]+/,"").replace(/^(A&H|AMG|STJ|JNM)\s+/i,"").trim().split(/\s+/)[0]||"";
+  const custShort=c=>String(c||"").trim();
+  const dk=()=>{ try{ return todayKey(); }catch(e){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); } };
+  let prev=null, q=[], showing=false;
+  const snap=()=>{ const m=new Map(); (state.jobs||[]).forEach(j=>{ if(j&&j.date===dk()&&(j.customer||j.smNum)) m.set(j.smNum||j.id,(m.get(j.smNum||j.id)||[]).concat(j)); }); return m; };
+  const doneOf=list=>list.every(j=>j.stage==="Done");
+  function say(text){ const st=state.settings||{}; if(st.sayDone===false||!window.speechSynthesis) return; try{ const u=new SpeechSynthesisUtterance(text); u.rate=1; u.pitch=1; speechSynthesis.speak(u); }catch(e){} }
+  function next(){ if(showing||!q.length) return; showing=true; const x=q.shift();
+    document.getElementById("doneSayT").textContent=x.title; document.getElementById("doneSayS").textContent=x.sub;
+    box.classList.add("on"); say(x.speak); clearTimeout(next.t); next.t=setTimeout(hide,9000); }
+  function hide(){ box.classList.remove("on"); setTimeout(()=>{ showing=false; next(); },450); }
+  document.getElementById("doneSayX").onclick=hide;
+  function check(){ const cur=snap(); if(!prev){ prev=new Map([...cur].map(([k,v])=>[k,doneOf(v)])); return; }
+    for(const [k,list] of cur){ const d=doneOf(list); if(d&&prev.get(k)===false){
+        const names=[...new Set(list.flatMap(j=>[j.lead,j.lead2]).map(first).filter(Boolean))], trucks=[...new Set(list.flatMap(j=>[j.truck,j.truck2]).filter(Boolean))];
+        const who=names.length?names.join(" and "):(trucks.join(" and ")||"The crew"), are=names.length>1?"are":"is", c=custShort(list[0].customer)||("job "+(list[0].smNum||""));
+        q.push({title:`${who} ${are} done with ${c}`, sub:[list[0].smNum?"#"+list[0].smNum:"",trucks.join(" & ")].filter(Boolean).join(" · "), speak:`${who} ${are} done with ${c}`}); }
+      prev.set(k,d); }
+    next(); }
+  window.chiefSayDone=()=>{ q.push({title:"Noe is done with Jane Smith",sub:"#150123-1 · TRL 14",speak:"Noe is done with Jane Smith"}); next(); }; // preview
+  setTimeout(()=>{ check(); setInterval(check,3000); },6000);
+})();
+</script>
 <style id="lightTheme">
 /* ===== BRIGHT WHITE & RED THEME (Dec 11): white pages, fire-engine red, dark easy-to-read text. Turn off with the ☀ button. ===== */
 html.lt{--lt-red:#e10600;--lt-red2:#c40500;--lt-ink:#16161a;--lt-mute:#55555f;--lt-line:#e3e3e8;--lt-bg:#f4f4f6;

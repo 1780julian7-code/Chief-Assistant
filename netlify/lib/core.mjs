@@ -616,6 +616,7 @@ export async function saveFleetEvent(ev) {
 // What changed on today's and tomorrow's jobs between two saves: new or removed jobs, status, trucks, leads and crew.
 const pInit = (n) => { const w = String(n || "").replace(/^[\s*]+/, "").replace(/\(.*?\)/g, " ").trim().split(/\s+/).filter(Boolean); const pre = /^(A&H|AMG|STJ|JNM)$/i.test(w[0] || "") ? w.shift().toUpperCase() : ""; return pre + ":" + w.map((x) => (x[0] || "").toLowerCase()).join(""); };
 const trucksOf = (j) => [[j.truck, j.lead], [j.truck2, j.lead2], ...(Array.isArray(j.more) ? j.more.map((m) => [m && m.truck, m && m.lead]) : [])].filter(([t, l]) => t || l);
+const leadFirst = (l) => String(l || "").replace(/^[\s*]+/, "").replace(/^(A&H|AMG|STJ|JNM)\s+/i, "").trim().split(/\s+/)[0] || "";
 const crewLine = (j) => trucksOf(j).map(([t, l]) => [t, String(l || "").split(" ")[0]].filter(Boolean).join(" ")).join(" & ") + ((j.movers || []).length ? " · " + j.movers.join(", ") : "");
 const crewKey = (j) => trucksOf(j).map(([t, l]) => String(t || "").toUpperCase().replace(/\s+/g, " ") + "/" + String(l || "").split(" ")[0].toLowerCase()).sort().join("&") + "|" + (j.movers || []).map(pInit).sort().join(",");
 export function jobChanges(before, after) {
@@ -632,7 +633,12 @@ export function jobChanges(before, after) {
     if (!o || (!inBefore && inNow)) { out.push({ ...base, kind: "added", text: `🆕 ${who(j)} added for ${dayName(j.date)}${crewLine(j) ? " · " + crewLine(j) : ""}` }); continue; }
     if (inBefore && !inNow) { out.push({ ...base, kind: "removed", from: o.date, text: `📅 ${who(j)} is off ${dayName(o.date)}${j.date ? " (now " + j.date + ")" : ""}` }); continue; }
     if (o.date !== j.date) out.push({ ...base, kind: "moved", from: o.date, text: `📅 ${who(j)} moved from ${dayName(o.date)} to ${dayName(j.date)}` });
-    if ((o.stage || "") !== (j.stage || "") && j.stage && j.stage !== "Scheduled") out.push({ ...base, kind: "status", status: j.stage, was: o.stage || "", text: `🚚 ${who(j)}: ${j.smStatus ? String(j.smStatus) : j.stage}${j.lead ? " · " + [j.truck, String(j.lead).split(" ")[0]].filter(Boolean).join(" ") : ""}` });
+    if ((o.stage || "") !== (j.stage || "") && j.stage && j.stage !== "Scheduled") {
+      // a finished job says who: "Noe is done with Jane Smith #150123-1 · TRL 14"
+      const names = [...new Set(trucksOf(j).map(([t, l]) => leadFirst(l)).filter(Boolean))], trks = trucksOf(j).map(([t]) => t).filter(Boolean).join(" & ");
+      const doneTxt = `✅ ${names.length ? names.join(" & ") + (names.length > 1 ? " are" : " is") : (trks || "The crew") + " is"} done with ${who(j)}${trks && names.length ? " · " + trks : ""}`;
+      out.push({ ...base, kind: "status", status: j.stage, was: o.stage || "", lead: names.join(" & "), text: j.stage === "Done" ? doneTxt : `🚚 ${who(j)}: ${j.smStatus ? String(j.smStatus) : j.stage}${j.lead ? " · " + [j.truck, String(j.lead).split(" ")[0]].filter(Boolean).join(" ") : ""}` });
+    }
     if (crewKey(o) !== crewKey(j)) out.push({ ...base, kind: "crew", crew: crewLine(j), was: crewLine(o), text: `👥 ${who(j)} crew: ${crewLine(j) || "none"}` });
   }
   for (const o of A.values()) if (days.has(o.date)) out.push({ t, id: o.id, smNum: o.smNum || "", customer: o.customer || "", date: "", kind: "removed", from: o.date, text: `🗑 ${who(o)} removed from ${dayName(o.date)}` });
@@ -647,7 +653,7 @@ export async function announceJobChanges(events, settings = {}) {
   const mine = events.filter((e) => want(e.kind));
   if (mine.length && process.env.NTFY_TOPIC) {
     const kinds = new Set(mine.map((e) => e.kind));
-    const title = mine.length === 1 ? ({ status: "Job status", crew: "Crew change", added: "New job", removed: "Job off the schedule", moved: "Job moved" }[mine[0].kind] || "Job update") : `${mine.length} job updates` + (kinds.size === 1 ? "" : "");
+    const title = mine.length === 1 && mine[0].kind === "status" && mine[0].status === "Done" ? `✅ ${mine[0].lead || "Crew"} ${/&/.test(mine[0].lead || "") ? "are" : "is"} done` : mine.length === 1 ? ({ status: "Job status", crew: "Crew change", added: "New job", removed: "Job off the schedule", moved: "Job moved" }[mine[0].kind] || "Job update") : `${mine.length} job updates` + (kinds.size === 1 ? "" : "");
     try { await notify({ kind: "job", title, message: mine.slice(0, 10).map((e) => e.text).join("\n") + (mine.length > 10 ? `\n+${mine.length - 10} more` : "") }); } catch (e) {}
   }
   const dates = [...new Set(events.flatMap((e) => [e.date, e.from]).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d || "")))].sort();
