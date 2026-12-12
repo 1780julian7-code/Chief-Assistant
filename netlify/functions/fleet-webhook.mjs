@@ -51,7 +51,10 @@ export default async (req, context) => {
     const isClaim = /claim/i.test(ev.event), site = process.env.URL || "";
     const msg = isClaim ? [[d.customer, d.jobNum || d.job ? "#" + (d.jobNum || d.job) : ""].filter(Boolean).join(" · "), [d.reportedBy || d.by, d.crew && [].concat(d.crew).join(", ")].filter(Boolean).join(" · "), d.description || d.body || d.message, d.items && [].concat(d.items).map((i) => typeof i === "string" ? i : [i.item, i.damage].filter(Boolean).join(" — ")).join("; ")].filter(Boolean).join("\n")
       : [d.title, d.body, d.message].filter(Boolean).join("\n");
-    try { await notify({ kind: isClaim ? "claim" : "", title: ALERT[ev.event] + (isClaim && d.customer ? ": " + d.customer : "") + (d.unit ? " · " + d.unit : ""), message: msg || ev.event, click: isClaim && site ? site + "/#claims" : "", clickLabel: isClaim ? "Open claims" : "" }); } catch (e) {}
+    // one alert per truck, per kind of problem, per day (the Fleet App can send the same inspection more than once)
+    const day = new Date().toLocaleDateString("en-CA", { timeZone: process.env.CHIEF_TIMEZONE || "America/Chicago" });
+    const once = isClaim ? "" : `fleet:${ev.event}:${String(d.unit || d.title || "").toUpperCase()}:${day}`;
+    try { await notify({ once, kind: isClaim ? "claim" : "fleet-" + ev.event, title: ALERT[ev.event] + (isClaim && d.customer ? ": " + d.customer : "") + (d.unit ? " · " + d.unit : ""), message: msg || ev.event, click: site ? site + (isClaim ? "/#claims" : "/#inspect") : "", clickLabel: isClaim ? "Open claims" : "Open Inspections" }); } catch (e) {}
   }
   return json({ ok: true });
 };

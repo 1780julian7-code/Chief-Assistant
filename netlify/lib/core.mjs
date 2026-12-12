@@ -388,7 +388,7 @@ export function confirmationEmail(ev, business) {
 // This also covers a 5-minute check that got cut off after sending, before it could note that it sent.
 const ONCE_MS = 18 * 3600e3;
 const onceKey = (t) => crypto.createHash("sha1").update(String(t).toLowerCase().replace(/\s+/g, " ").trim()).digest("hex").slice(0, 16);
-async function claimAlert(title, message) {
+async function claimAlert(title, message, once) {
   let st; try { st = getStore({ name: "chief", consistency: "strong" }); } catch (e) { st = getStore("chief"); }
   const whole = onceKey(title + "\n" + message);
   const lines = String(message || "").split("\n").map((l) => l.replace(/^[•\-\s]+/, "").trim()).filter((l) => /#\d{5,8}-\d+/.test(l));
@@ -397,6 +397,7 @@ async function claimAlert(title, message) {
     const now = Date.now(), seen = (r && r.data) || {};
     for (const [k, t] of Object.entries(seen)) if (now - t > ONCE_MS) delete seen[k];
     if (seen[whole]) return { send: false };
+    const onceK = once ? onceKey("once:" + once) : ""; if (onceK && seen[onceK]) return { send: false };
     // a combined alert: drop the job lines already sent; skip it if none are new
     let keep = null;
     if (lines.length > 1) {
@@ -404,7 +405,7 @@ async function claimAlert(title, message) {
       if (!fresh.length) return { send: false };
       if (fresh.length < lines.length) keep = fresh;
     } else if (lines.length === 1 && seen[onceKey("line:" + lines[0])]) return { send: false };
-    seen[whole] = now; lines.forEach((l) => { seen[onceKey("line:" + l)] = now; });
+    seen[whole] = now; if (onceK) seen[onceK] = now; lines.forEach((l) => { seen[onceKey("line:" + l)] = now; });
     const keys = Object.keys(seen); if (keys.length > 3000) keys.sort((x, y) => seen[x] - seen[y]).slice(0, keys.length - 3000).forEach((k) => delete seen[k]);
     const opts = r && r.etag ? { onlyIfMatch: r.etag } : { onlyIfNew: true };
     let res; try { res = await st.setJSON("alert-once", seen, opts); } catch (e) { return { send: true, keep }; }
@@ -413,10 +414,10 @@ async function claimAlert(title, message) {
   return { send: true };
 }
 
-export async function notify({ title, message, callName, callPhone, click, clickLabel, kind }) {
+export async function notify({ title, message, callName, callPhone, click, clickLabel, kind, once }) {
   const sent = [];
   try {
-    const c = await claimAlert(title, message);
+    const c = await claimAlert(title, message, once);
     if (!c.send) return ["duplicate-skipped"];
     if (c.keep) { // only the new lines of a combined alert
       const other = String(message).split("\n").filter((l) => !/#\d{5,8}-\d+/.test(l));
@@ -443,7 +444,8 @@ export async function notify({ title, message, callName, callPhone, click, click
   const at = Date.now(); let entry = null;
   try { entry = await logAlert({ title, message, click: click || "", at, kind: kind || "", ok: sent.some((x) => /:2\d\d$/.test(x)) }); } catch (e) {}
   // job changes already reach the Fleet App as jobs.changed, so their phone alert isn't pushed again as an alert
-  if (forFleet(title) && kind !== "job" && kind !== "claim") { try { await fleetPush("alert", { alert: { id: entry ? entry.id : at.toString(36), at: new Date(at).toISOString(), title, message, link: click || "" } }); } catch (e) {} }
+  // alerts that came from the Fleet App are not sent back to it (that echo was a second alert on your phone)
+  if (forFleet(title) && kind !== "job" && kind !== "claim" && !String(kind || "").startsWith("fleet")) { try { await fleetPush("alert", { alert: { id: entry ? entry.id : at.toString(36), at: new Date(at).toISOString(), title, message, link: click || "" } }); } catch (e) {} }
   const { TWILIO_ACCOUNT_SID: sid, TWILIO_AUTH_TOKEN: tok, TWILIO_FROM: from, ALERT_PHONE: to } = process.env;
   if (sid && tok && from && to) {
     for (const num of to.split(",").map((s) => s.trim()).filter(Boolean)) {

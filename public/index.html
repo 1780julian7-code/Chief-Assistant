@@ -7142,7 +7142,7 @@ ${text.slice(0,40000)}`;
     const jtTags=j=>{ const t=[]; const c=typeof confFor==="function"?confFor(j):null;
       if(c) t.push(c.r.status==="Confirmed"?`<i class="jtg ok" title="Customer confirmed in SmartMoving">✅ Confirmed</i>`:`<i class="jtg wait" title="Customer hasn't confirmed yet">⏳ Not confirmed</i>`);
       const ck=(j.checkins||[]).slice(-1)[0];
-      if(ck){ const bad=ck.status!=="ontrack"||ck.extraTruck||ck.help||!!ck.need; const at=new Date(ck.t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+      if(ck){ const needs=ck.need&&!/^\s*(no|none|nope|n\/?a|nothing|-+)\s*\.?$/i.test(ck.need); const bad=ck.status!=="ontrack"||ck.extraTruck||ck.help||needs; const at=new Date(ck.t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
         const lab={ontrack:"On track",over:"Going over"+(ck.overBy?" "+ck.overBy:""),truck:"Needs a truck",help:"Needs help"}[ck.status]||"Check-in";
         t.push(`<i class="jtg ${bad?"bad":"ok"}" title="${E([lab,ck.doneBy&&"done ~"+ck.doneBy,ck.need&&"needs: "+ck.need,ck.note,ck.who&&"from "+ck.who].filter(Boolean).join(" · "))}">💬 ${E(lab)}${ck.doneBy?" · ~"+E(ck.doneBy):""} · ${E(at)}</i>`); }
       const v=typeof vaultsFor==="function"?vaultsFor(j):[]; if(v.length) t.push(`<i class="jtg" title="Storage vaults">🔐 ${E([...new Set(v.map(x=>x.label))].join(", "))}</i>`);
@@ -9194,6 +9194,65 @@ html body #pg-jobtrack .jtg.ok{background:#ecfdf3;border-color:#bbf7d0;color:#11
 html body #pg-jobtrack .jtg.wait{background:#fff7e6;border-color:#f6d58d;color:#8a5a00!important;-webkit-text-fill-color:#8a5a00!important}
 html body #pg-jobtrack .jtg.bad{background:#fff1f0;border-color:#f5b4b0;color:#b00400!important;-webkit-text-fill-color:#b00400!important}
 </style>
+<style id="ixAttnCss">
+/* ===== INSPECTIONS: "Needs attention" box + blinking until you tap Got it ===== */
+#ixAttn{background:#fff;border:2px solid #e10600;border-radius:16px;padding:14px 16px;margin:0 0 16px;box-shadow:0 6px 20px rgba(225,6,0,.15)}
+#ixAttn.blink{animation:ixPulse 1.1s ease-in-out infinite}
+#ixAttn h3{margin:0 0 10px;font-size:18px;color:#b00400;display:flex;align-items:center;gap:8px}
+#ixAttn h3 .dot{width:12px;height:12px;border-radius:50%;background:#e10600;animation:ixDot 1s steps(2) infinite}
+#ixAttn .it{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start;padding:10px 12px;border-radius:12px;background:#fff3f2;border:1px solid #f5b4b0;margin-top:8px}
+#ixAttn .it.ack{background:#f6f6f8;border-color:#e3e3e8;opacity:.75}
+#ixAttn .it .ic{font-size:22px;line-height:1}
+#ixAttn .it b{display:block;font-size:15.5px;color:#16161a}
+#ixAttn .it p{margin:3px 0 0;font-size:13.5px;color:#3a3a42;white-space:pre-line}
+#ixAttn .it small{display:block;margin-top:4px;font-size:12px;color:#55555f;font-weight:600}
+#ixAttn .it button{border:0;border-radius:999px;padding:8px 14px;font-weight:800;cursor:pointer;background:#e10600;color:#fff;white-space:nowrap}
+#ixAttn .it.ack button{background:#e3e3e8;color:#55555f;cursor:default}
+#ixAttn .more{margin-top:8px;font-size:13px;font-weight:700;color:#c40500;cursor:pointer;background:none;border:0;padding:0}
+html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!important;border-color:#e10600!important}
+@keyframes ixPulse{0%,100%{box-shadow:0 0 0 0 rgba(225,6,0,.55)}50%{box-shadow:0 0 0 8px rgba(225,6,0,0)}}
+@keyframes ixDot{50%{opacity:.15}}
+@media (prefers-reduced-motion:reduce){#ixAttn.blink,html body #pg-inspect .ix-attn{animation:none!important}}
+</style>
+<script id="ixAttnJs">
+/* Today's inspection problems, units out of service and missed inspections from the Fleet App, at the top of Inspections.
+   Each one blinks (and the truck's card blinks) until you tap "Got it". "Got it" is saved, so every device sees it. */
+(()=>{ const sec=document.getElementById("pg-inspect"); if(!sec||typeof api!=="function") return;
+  const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const RX=/Inspection problems|Out of service|Missed inspections/i;
+  let items=[], showAck=false, busy=false;
+  const acks=()=>{ const st=state.settings||(state.settings={}); return st.inspAck||(st.inspAck={}); };
+  const today=()=>{ const d=new Date(); d.setHours(0,0,0,0); return d.getTime(); };
+  async function load(){ if(typeof PASS!=="undefined"&&!PASS) return; try{ const d=await api("/api/notifications"); const t0=today();
+      const seen=new Set(); items=(d.alerts||[]).filter(a=>a.at>=t0&&RX.test(a.title)).filter(a=>{ const k=a.title; if(seen.has(k)) return false; seen.add(k); return true; });
+      paint(); }catch(e){} }
+  const unitOf=a=>{ const m=String(a.title+" "+a.message).match(/\b(TRL|TRK)\s*\d+/i); return m?m[0].toUpperCase().replace(/\s+/," "):""; };
+  function paint(){ if(busy) return; busy=true; obs.disconnect();
+    try{ const A=acks(), open=items.filter(a=>!A[a.id||a.at]), done=items.filter(a=>A[a.id||a.at]);
+      let box=document.getElementById("ixAttn");
+      if(!items.length){ if(box) box.remove(); }
+      else{ if(!box){ box=document.createElement("div"); box.id="ixAttn"; const head=sec.querySelector(".pg-head"); head&&head.nextSibling?sec.insertBefore(box,head.nextSibling):sec.prepend(box); }
+        box.classList.toggle("blink",open.length>0);
+        const row=a=>{ const ack=!!A[a.id||a.at], ic=/Out of service/i.test(a.title)?"🔴":/Missed/i.test(a.title)?"⏰":"⚠️";
+          return `<div class="it ${ack?"ack":""}"><span class="ic">${ic}</span><div><b>${E(a.title.replace(/^[^A-Za-z]+/,""))}</b><p>${E(String(a.message||"").slice(0,280))}</p><small>${new Date(a.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}${ack?" · seen":""}</small></div>
+            ${ack?`<button type="button" disabled>✓ Seen</button>`:`<button type="button" data-ixack="${E(a.id||a.at)}">✓ Got it</button>`}</div>`; };
+        box.innerHTML=`<h3>${open.length?`<span class="dot"></span>Needs attention (${open.length})`:"✓ All inspection alerts seen today"}</h3>${open.map(row).join("")}${done.length?(showAck?done.map(row).join(""):`<button type="button" class="more" data-ixmore>Show ${done.length} already seen</button>`):""}`; }
+      // blink the truck cards and out-of-service lines for units not yet seen
+      const units=new Set(open.map(unitOf).filter(Boolean));
+      sec.querySelectorAll(".ix-attn").forEach(e=>e.classList.remove("ix-attn"));
+      if(units.size) sec.querySelectorAll("article.ix-bay, .ix-panel .ix-item").forEach(el=>{ const t=el.textContent.toUpperCase().replace(/\s+/g," "); for(const u of units) if(new RegExp("\\b"+u.replace(" ","\\s*")+"\\b").test(t)){ el.classList.add("ix-attn"); break; } });
+    } finally { busy=false; watch(); } }
+  sec.addEventListener("click",e=>{ const b=e.target.closest("[data-ixack]"); if(b){ acks()[b.dataset.ixack]=Date.now(); const A=acks(), cut=Date.now()-3*864e5; for(const k of Object.keys(A)) if(A[k]<cut) delete A[k]; save(); paint(); return; }
+    if(e.target.closest("[data-ixmore]")){ showAck=true; paint(); } });
+  let t=null; const obs=new MutationObserver(()=>{ if(t) return; t=setTimeout(()=>{ t=null; paint(); },400); });
+  const watch=()=>obs.observe(sec,{childList:true,subtree:true});
+  let wasOn=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!wasOn) load(); wasOn=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
+  setTimeout(load,5000); setInterval(()=>{ if(!document.hidden) load(); },60000); watch();
+  // the Inspections menu item blinks too while something needs attention
+  setInterval(()=>{ const n=items.filter(a=>!acks()[a.id||a.at]).length, b=document.querySelector('#proSide [data-pg="inspect"]'); if(b) b.classList.toggle("ix-attn-nav",n>0); },3000);
+})();
+</script>
+<style>html body #proSide .ps-item.ix-attn-nav:not(.on){animation:ixNav 1.2s ease-in-out infinite;color:#c40500!important;-webkit-text-fill-color:#c40500!important}@keyframes ixNav{50%{background:#fdecec}}</style>
 <style id="lightTheme">
 /* ===== BRIGHT WHITE & RED THEME (Dec 11): white pages, fire-engine red, dark easy-to-read text. Turn off with the ☀ button. ===== */
 html.lt{--lt-red:#e10600;--lt-red2:#c40500;--lt-ink:#16161a;--lt-mute:#55555f;--lt-line:#e3e3e8;--lt-bg:#f4f4f6;

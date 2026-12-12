@@ -79,6 +79,7 @@ export default async (req) => {
   if (req.method === "POST") {
     const status = ["ontrack", "over", "truck", "help"].includes(body.status) ? body.status : "ontrack";
     const c = { t: Date.now(), status, overBy: s(body.overBy, 40), doneBy: s(body.doneBy, 20), need: s(body.need, 300), note: s(body.note, 400), who: s(body.who, 60), extraTruck: !!body.extraTruck, help: !!body.help };
+    if (/^\s*(no|none|nope|n\/?a|nothing|-+)\s*\.?$/i.test(c.need)) c.need = ""; // "No" means they don't need anything
     if (status === "truck") c.extraTruck = true; if (status === "help") c.help = true;
     let job = null;
     await updateState((state) => {
