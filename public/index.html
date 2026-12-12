@@ -6133,8 +6133,12 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
     };
     const onPhone=/Android|iPhone|iPad|iPod/.test(navigator.userAgent), isMac=/Macintosh/.test(navigator.userAgent)&&!("ontouchend" in document);
     const smsPage=()=>location.origin+"/sms.html#n="+encodeURIComponent(nums().join(","))+"&b="+encodeURIComponent(msgOut());
-    const logSent=how=>{ (j.log=j.log||[]).push({t:Date.now(),m:"Text to crew"+how+(nums().length?" ("+people.filter(p=>p.on&&p.phone).map(p=>first(p.name)).concat(d.extra?["other"]:[]).join(", ")+")":"")+": "+msgOut().slice(0,200)}); j.edited=Date.now(); save(); };
-    const msgOut=()=>{ let t=d.text.trim(); if(d.useLink&&d.link&&!t.includes(d.link)) t+=(t?" ":"")+d.link; if(!d.useLink&&d.link) t=t.split(d.link).join("").replace(/\s+:\s*$/,"").trim(); return t; };
+    const logSent=how=>{ (j.ckSent=j.ckSent||[]).push({t:Date.now(),to:people.filter(p=>p.on&&p.phone).map(p=>sName(p.name)),link:!!(d.useLink&&d.link)}); j.ckSent=j.ckSent.slice(-20);
+      (j.log=j.log||[]).push({t:Date.now(),m:"Text to crew"+how+(nums().length?" ("+people.filter(p=>p.on&&p.phone).map(p=>first(p.name)).concat(d.extra?["other"]:[]).join(", ")+")":"")+": "+msgOut().slice(0,200)}); j.edited=Date.now(); save(); };
+    // texting one person: their name rides along on the link, so the check-in page already knows who's answering
+    const sName=x=>String(x||"").replace(/^\*/,"").replace(/^(A&H|AMG|JNM|STJ)\s+/i,"").trim().split(/\s+/)[0]||"";
+    const pLink=()=>{ const on=people.filter(p=>p.on&&p.phone); return d.link&&on.length===1&&!d.extra.trim()?d.link+"&p="+encodeURIComponent(sName(on[0].name)):d.link; };
+    const msgOut=()=>{ let t=d.text.trim(); if(d.useLink&&d.link&&!t.includes(d.link)) t+=(t?" ":"")+d.link; if(!d.useLink&&d.link) t=t.split(d.link).join("").replace(/\s+:\s*$/,"").trim(); if(d.useLink&&d.link) t=t.split(d.link).join(pLink()); return t; };
     box.oninput=e=>{ const t=e.target; if(t.dataset.c==="text") d.text=t.value; if(t.dataset.c==="extra") d.extra=t.value; };
     box.onchange=e=>{ const t=e.target;
       if(t.dataset.p!=null){ people[+t.dataset.p].on=t.checked; return draw(); }
@@ -9033,6 +9037,59 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
   let wasOn=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!wasOn){ paint(); load(); } wasOn=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
   window.addEventListener("chief-custconf",()=>{ if(sec.classList.contains("on")) paint(); count(); });
   setTimeout(load,4000); setInterval(()=>{ if(!document.hidden) load(); },5*60e3);
+})();
+</script>
+<style id="ckStatsCss">
+/* ===== WHO ANSWERS CHECK-IN TEXTS (Team page) ===== */
+#ckStats{background:#fff;border:1px solid #e3e3e8;border-top:4px solid #e10600;border-radius:14px;padding:14px 16px;margin-bottom:16px;box-shadow:0 3px 12px rgba(20,20,30,.07)}
+#ckStats h3{margin:0 0 4px;font-size:18px;color:#16161a}
+#ckStats .sub{color:#55555f;font-size:13.5px;margin-bottom:10px}
+#ckStats .bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+#ckStats .bar button{border:2px solid #e10600;background:#fff;color:#c40500;border-radius:20px;padding:5px 12px;font-weight:800;cursor:pointer}
+#ckStats .bar button.on{background:#e10600;color:#fff}
+#ckStats table{width:100%;border-collapse:collapse;font-size:15px}
+#ckStats th{text-align:left;font-size:12px;letter-spacing:.06em;text-transform:uppercase;padding:8px;background:#fdecec;color:#9e0400}
+#ckStats td{padding:9px 8px;border-top:1px solid #ececf0;color:#16161a}
+#ckStats td.n{font-weight:800}
+#ckStats .rate{display:inline-block;min-width:44px;font-weight:800}
+#ckStats .meter{display:inline-block;vertical-align:middle;width:90px;height:8px;border-radius:5px;background:#eee;margin-left:8px;overflow:hidden}
+#ckStats .meter i{display:block;height:100%;background:#16a34a}
+#ckStats .star{color:#b07800;font-weight:800;margin-left:6px;font-size:13px}
+#ckStats .none{color:#c40500;font-weight:700;font-size:13px}
+#ckStats .empty{color:#55555f;padding:14px 4px}
+</style>
+<script id="ckStats-js">
+/* ===== Who answers check-in texts: for each crew member, how many check-in texts went to them, how many times they opened
+   the link (proof the text got there), how many times they answered, and how fast. From the last 30 or 90 days of jobs. ===== */
+(()=>{ const sec=document.getElementById("pg-team"); if(!sec) return;
+  const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const sName=x=>String(x||"").replace(/^\*/,"").replace(/^(A&H|AMG|JNM|STJ)\s+/i,"").trim().split(/\s+/)[0]||"";
+  const key=x=>sName(x).toLowerCase();
+  let span=30;
+  function stats(){ const since=Date.now()-span*864e5, P=new Map();
+    const get=n=>{ const k=key(n); if(!k) return null; if(!P.has(k)) P.set(k,{name:sName(n),sent:0,opened:0,answered:0,mins:[],last:0}); return P.get(k); };
+    (state.jobs||[]).forEach(j=>{
+      (j.ckSent||[]).filter(x=>x.t>=since).forEach(x=>(x.to||[]).forEach(n=>{ const p=get(n); if(p) p.sent++; }));
+      const seen=new Set(); (j.ckOpens||[]).filter(x=>x.t>=since&&x.who).forEach(x=>{ const k=key(x.who)+":"+Math.floor(x.t/36e5); if(seen.has(k)) return; seen.add(k); const p=get(x.who); if(p) p.opened++; });
+      (j.checkins||[]).filter(x=>x.t>=since&&x.who).forEach(x=>{ const p=get(x.who); if(!p) return; p.answered++; if(x.replyMins!=null) p.mins.push(x.replyMins); p.last=Math.max(p.last,x.t); }); });
+    return [...P.values()].filter(p=>p.sent||p.answered).map(p=>({...p,rate:p.sent?Math.min(1,p.answered/p.sent):1,avg:p.mins.length?Math.round(p.mins.reduce((a,b)=>a+b,0)/p.mins.length):null}))
+      .sort((a,b)=>b.answered-a.answered||b.rate-a.rate||a.name.localeCompare(b.name)); }
+  const fmtM=m=>m==null?"—":m<60?m+" min":Math.floor(m/60)+" hr "+(m%60)+" min";
+  function paint(){ let box=document.getElementById("ckStats");
+    if(!box){ box=document.createElement("div"); box.id="ckStats"; const head=sec.querySelector(".pg-head"); (head?head.nextSibling:null)?sec.insertBefore(box,head.nextSibling):sec.prepend(box); }
+    const rows=stats(), top=rows.filter(r=>r.answered>=2).sort((a,b)=>b.rate-a.rate||b.answered-a.answered)[0];
+    box.innerHTML=`<h3>📱 Who answers check-in texts</h3>
+      <div class="sub">From "How's the job going?" texts sent from CHIEF. <b>Opened</b> means they tapped the link, so the text reached them. <b>Answered</b> means they sent a check-in. Whoever answers taps their name.</div>
+      <div class="bar"><button data-cks="30" class="${span===30?"on":""}">Last 30 days</button><button data-cks="90" class="${span===90?"on":""}">Last 90 days</button></div>
+      ${!rows.length?`<div class="empty">Nothing yet. Once you send check-in texts with the link, this fills in.</div>`:
+      `<table><thead><tr><th>Crew member</th><th>Texts sent</th><th>Opened</th><th>Answered</th><th>Answer rate</th><th>Avg time to answer</th></tr></thead><tbody>
+      ${rows.map(r=>`<tr><td class="n">${E(r.name)}${top&&r===top?`<span class="star">⭐ Always answers</span>`:""}${r.sent>=2&&!r.answered&&!r.opened?` <span class="none">never opens</span>`:""}</td>
+        <td>${r.sent}</td><td>${r.opened}</td><td>${r.answered}</td>
+        <td><span class="rate">${r.sent?Math.round(r.rate*100)+"%":"—"}</span><span class="meter"><i style="width:${Math.round(r.rate*100)}%"></i></span></td><td>${fmtM(r.avg)}</td></tr>`).join("")}
+      </tbody></table>`}`; }
+  sec.addEventListener("click",e=>{ const b=e.target.closest("[data-cks]"); if(b){ span=+b.dataset.cks; paint(); } });
+  let wasOn=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!wasOn) paint(); wasOn=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
+  if(sec.classList.contains("on")) paint();
 })();
 </script>
 <style id="lightTheme">

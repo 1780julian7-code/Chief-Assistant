@@ -33,6 +33,9 @@
   .msg.ok{background:#0d2416;color:#86efac;border:1px solid #166534}
   .msg.bad{background:#2a0b09;color:#fca5a5;border:1px solid #7f1d1d}
   .last{margin-top:10px;font-size:13px;color:#a39a94}
+  .names{display:flex;flex-wrap:wrap;gap:8px}
+  .nm{padding:12px 16px;border-radius:999px;border:2px solid #2c2624;background:#151415;color:#f4f1ee;font:800 16px Inter,Arial,sans-serif}
+  .nm.on{border-color:#22c55e;background:#0d2416}
   .hide{display:none}
 </style>
 </head>
@@ -43,6 +46,9 @@
   <div class="sub" id="jobline">Loading…</div>
 </div>
 <main id="form" class="hide">
+  <h2 data-t="whoH">Who is answering?</h2>
+  <div class="names" id="names"></div>
+  <div id="otherBox" class="hide"><input type="text" id="who" autocomplete="name" data-ph="whoPh" placeholder="Your name"></div>
   <h2 data-t="how">How is the job going?</h2>
   <div class="opts">
     <button class="opt ok" type="button" data-s="ontrack"><span class="e">✅</span><span data-t="ontrack">On track, within the estimate</span></button>
@@ -59,7 +65,6 @@
   <h2 data-t="needH">Do you need anything?</h2>
   <textarea id="need" data-ph="needPh" placeholder="Boxes, tape, pads, a dolly, materials…"></textarea>
   <label class="f"><span data-t="noteL">Anything else dispatch should know?</span><textarea id="note"></textarea></label>
-  <label class="f"><span data-t="who">Your name</span><input type="text" id="who" autocomplete="name"></label>
   <button class="send" id="send" type="button" data-t="send">Send to dispatch</button>
   <div id="out"></div>
   <div class="last" id="last"></div>
@@ -69,25 +74,24 @@
   const T = {
     en: { how:"How is the job going?", ontrack:"On track, within the estimate", over:"Going over the estimate", truck:"Need another truck", help:"Need help",
       overBy:"About how much over?", alsoTruck:"We'll also need another truck", alsoHelp:"We need more help (movers)", when:"What time will you be done?",
-      needH:"Do you need anything?", needPh:"Boxes, tape, pads, a dolly, materials…", noteL:"Anything else dispatch should know?", who:"Your name", send:"Send to dispatch",
+      needH:"Do you need anything?", needPh:"Boxes, tape, pads, a dolly, materials…", noteL:"Anything else dispatch should know?", whoH:"Who is answering?", whoPh:"Your name", other:"Someone else", pickWho:"Tap your name first.", send:"Send to dispatch",
       sent:"Sent to dispatch. Thank you! You can send another update any time from this same link.", pick:"Pick how the job is going first.", lang:"Español", title:"Job check-in", lastL:"Last update sent" },
     es: { how:"¿Cómo va el trabajo?", ontrack:"Todo bien, dentro del estimado", over:"Nos vamos a pasar del estimado", truck:"Necesitamos otro camión", help:"Necesitamos ayuda",
       overBy:"¿Más o menos cuánto más?", alsoTruck:"También vamos a necesitar otro camión", alsoHelp:"Necesitamos más ayudantes", when:"¿A qué hora van a terminar?",
-      needH:"¿Necesitan algo?", needPh:"Cajas, cinta, cobijas, diablito, materiales…", noteL:"¿Algo más que deba saber dispatch?", who:"Tu nombre", send:"Enviar a dispatch",
+      needH:"¿Necesitan algo?", needPh:"Cajas, cinta, cobijas, diablito, materiales…", noteL:"¿Algo más que deba saber dispatch?", whoH:"¿Quién contesta?", whoPh:"Tu nombre", other:"Otra persona", pickWho:"Primero toca tu nombre.", send:"Enviar a dispatch",
       sent:"Enviado a dispatch. ¡Gracias! Puedes mandar otra actualización cuando quieras desde este mismo enlace.", pick:"Primero escoge cómo va el trabajo.", lang:"English", title:"Reporte del trabajo", lastL:"Última actualización" }
   };
   let L = (navigator.language || "").toLowerCase().startsWith("es") ? "es" : "en";
   try { L = localStorage.getItem("fh-lang") || L; } catch (e) {}
   const $ = (id) => document.getElementById(id);
-  const q = new URLSearchParams(location.search), J = q.get("j"), K = q.get("k");
-  let status = "", job = null;
+  const q = new URLSearchParams(location.search), J = q.get("j"), K = q.get("k"), P = (q.get("p") || "").slice(0, 40);
+  let status = "", job = null, who = "";
   const tr = () => {
     document.querySelectorAll("[data-t]").forEach((el) => { const v = T[L][el.dataset.t]; if (v) el.textContent = v; });
     document.querySelectorAll("[data-ph]").forEach((el) => { el.placeholder = T[L][el.dataset.ph]; });
     $("lang").textContent = T[L].lang; $("title").textContent = T[L].title; document.documentElement.lang = L;
   };
-  $("lang").onclick = () => { L = L === "en" ? "es" : "en"; try { localStorage.setItem("fh-lang", L); } catch (e) {} tr(); };
-  try { $("who").value = localStorage.getItem("fh-who") || ""; } catch (e) {}
+  $("lang").onclick = () => { L = L === "en" ? "es" : "en"; try { localStorage.setItem("fh-lang", L); } catch (e) {} tr(); if (window.__paintNames) window.__paintNames(); };
   document.querySelectorAll(".opt").forEach((b) => b.onclick = () => {
     status = b.dataset.s; document.querySelectorAll(".opt").forEach((x) => x.classList.toggle("on", x === b));
     $("overBox").classList.toggle("hide", status !== "over");
@@ -100,11 +104,29 @@
     const trucks = job.trucks.map((t) => [t.truck, t.lead].filter(Boolean).join(" ")).join(" & ");
     $("jobline").textContent = [job.customer, job.smNum && "#" + job.smNum, trucks, job.hours && job.hours + " hr estimate"].filter(Boolean).join(" · ");
     if (job.last) $("last").textContent = T[L].lastL + ": " + new Date(job.last.t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    // who is answering: tap your name (the text may have gone to the whole crew)
+    let saved = ""; try { saved = localStorage.getItem("fh-who") || ""; } catch (e) {}
+    const names = [...new Set((job.crew || []).filter(Boolean))];
+    const pre = P || (names.includes(saved) ? saved : "");
+    const paint = () => { $("names").innerHTML = ""; names.concat(["__other"]).forEach((n) => { const b = document.createElement("button"); b.type = "button";
+        b.className = "nm" + ((n === "__other" ? (who && !names.includes(who)) || $("otherBox").dataset.on === "1" : n === who) ? " on" : "");
+        b.textContent = n === "__other" ? T[L].other : n;
+        b.onclick = () => { if (n === "__other") { $("otherBox").dataset.on = "1"; $("otherBox").classList.remove("hide"); who = $("who").value.trim(); $("who").focus(); } else { $("otherBox").dataset.on = ""; $("otherBox").classList.add("hide"); who = n; } paint(); };
+        $("names").appendChild(b); }); };
+    if (pre && names.includes(pre)) who = pre; else if (pre || (saved && !names.length)) { who = pre || saved; $("who").value = who; $("otherBox").dataset.on = "1"; $("otherBox").classList.remove("hide"); }
+    if (!names.length) { $("otherBox").dataset.on = "1"; $("otherBox").classList.remove("hide"); }
+    $("who").oninput = () => { who = $("who").value.trim(); };
+    paint(); window.__paintNames = paint;
+    // tell dispatch the text got here (once per visit)
+    try { if (!sessionStorage.getItem("fh-open-" + J)) { sessionStorage.setItem("fh-open-" + J, "1");
+      fetch("/api/checkin", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ j: J, k: K, open: true, who: P || saved }) }).catch(() => {}); } } catch (e) {}
     $("form").classList.remove("hide"); tr();
   }).catch(() => { $("jobline").textContent = "Can't reach CHIEF. Check your signal and try again."; });
   $("send").onclick = async () => {
+    if ($("otherBox").dataset.on === "1") who = $("who").value.trim();
+    if (!who) { say(T[L].pickWho, false); return; }
     if (!status) { say(T[L].pick, false); return; }
-    const who = $("who").value.trim(); try { localStorage.setItem("fh-who", who); } catch (e) {}
+    try { localStorage.setItem("fh-who", who); } catch (e) {}
     $("send").disabled = true;
     try {
       const r = await fetch("/api/checkin", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ j: J, k: K, status, overBy: $("overBy").value, extraTruck: $("xTruck").checked, help: $("xHelp").checked, doneBy: fmt($("doneBy").value), need: $("need").value, note: $("note").value, who }) });

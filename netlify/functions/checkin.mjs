@@ -11,6 +11,11 @@ const okKey = (id, k) => { const a = Buffer.from(keyFor(id)), b = Buffer.from(St
 const s = (v, n = 300) => String(v == null ? "" : v).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
 const first = (x) => String(x || "").trim().split(/\s+/)[0] || "";
 const trucksOf = (j) => [[j.truck, j.lead], [j.truck2, j.lead2], ...(Array.isArray(j.more) ? j.more.map((m) => [m && m.truck, m && m.lead]) : [])].filter(([t, l]) => t || l).map(([t, l]) => ({ truck: t || "", lead: l || "" }));
+// a crew member's short name: no "*" (Firehouse) or LLC company prefix (A&H, AMG, JNM, STJ), just the first name
+const shortName = (x) => String(x || "").replace(/^\*/, "").replace(/^(A&H|AMG|JNM|STJ)\s+/i, "").trim().split(/\s+/)[0] || "";
+const crewNames = (j) => [...new Set([...trucksOf(j).map((t) => t.lead), ...(Array.isArray(j.movers) ? j.movers : [])].map(shortName).filter(Boolean))].slice(0, 12);
+const lastSent = (j) => { const a = Array.isArray(j.ckSent) ? j.ckSent : []; return a.length ? a[a.length - 1] : null; };
+const ago = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? m + " min" : Math.floor(m / 60) + " hr " + (m % 60) + " min"; };
 const LABEL = { ontrack: "✅ On track, within the estimate", over: "⚠️ Going over the estimate", truck: "🚚 Needs another truck", help: "🆘 Needs help" };
 
 export default async (req) => {
@@ -48,7 +53,26 @@ export default async (req) => {
     if (!j) return json({ error: "This job is no longer in CHIEF." }, 404);
     // only what the crew needs: no customer phone, email or full name
     const cust = String(j.customer || "").trim().split(/\s+/);
-    return json({ job: { smNum: j.smNum || "", customer: cust[0] ? cust[0] + (cust[1] ? " " + cust[1][0] + "." : "") : "", date: j.date || "", arrive: j.arrive || j.time || "", hours: j.hours || "", type: j.type || "", trucks: trucksOf(j).map((t) => ({ truck: t.truck, lead: first(t.lead) })), status: j.stage || "", last: (j.checkins || []).slice(-1)[0] || null } });
+    return json({ job: { smNum: j.smNum || "", customer: cust[0] ? cust[0] + (cust[1] ? " " + cust[1][0] + "." : "") : "", date: j.date || "", arrive: j.arrive || j.time || "", hours: j.hours || "", type: j.type || "", trucks: trucksOf(j).map((t) => ({ truck: t.truck, lead: shortName(t.lead) })), crew: crewNames(j), status: j.stage || "", last: (j.checkins || []).slice(-1)[0] || null } });
+  }
+
+  // the crew opened the link: that proves the text got to them. Tell dispatch once per text sent.
+  if (req.method === "POST" && body.open) {
+    const who = s(body.who, 40); let info = null;
+    await updateState((state) => {
+      const j = (state.jobs || []).find((x) => x.id === id); if (!j) return;
+      const sent = lastSent(j), since = sent ? sent.t : Date.now() - 3 * 3600e3;
+      const already = (j.ckOpens || []).some((o) => o.t >= since);
+      (j.ckOpens = j.ckOpens || []).push({ t: Date.now(), who });
+      if (!already) (j.log = j.log || []).push({ t: Date.now(), m: "📬 Check-in text opened" + (who ? " (" + who + ")" : "") }); j.ckOpens = j.ckOpens.slice(-30); j.updatedAt = Date.now(); j.edited = Date.now();
+      if (!already) info = { j: { ...j }, sent };
+    });
+    if (info) {
+      const j = info.j, crew = trucksOf(j).map((t) => [t.truck, shortName(t.lead)].filter(Boolean).join(" ")).join(" & ");
+      const after = info.sent ? " · " + ago(Date.now() - info.sent.t) + " after you texted" : "";
+      try { await notify({ title: "📬 Check-in text received: " + (j.customer || "#" + j.smNum), message: `${who ? who + " opened the link" : "The crew opened the link"}${crew ? " (" + crew + ")" : ""}${after}` }); } catch (e) {}
+    }
+    return json({ ok: true });
   }
 
   if (req.method === "POST") {
@@ -58,6 +82,7 @@ export default async (req) => {
     let job = null;
     await updateState((state) => {
       const j = (state.jobs || []).find((x) => x.id === id); if (!j) return;
+      const sent = lastSent(j); if (sent && c.t >= sent.t) c.replyMins = Math.round((c.t - sent.t) / 60000);
       (j.checkins = j.checkins || []).push(c); j.checkins = j.checkins.slice(-20);
       const line = [LABEL[status], c.overBy && "over by " + c.overBy, c.extraTruck && status !== "truck" && "needs another truck", c.help && status !== "help" && "needs help", c.doneBy && "done by " + c.doneBy, c.need && "needs: " + c.need, c.note].filter(Boolean).join(" · ");
       (j.log = j.log || []).push({ t: c.t, m: "Crew check-in" + (c.who ? " (" + c.who + ")" : "") + ": " + line });
@@ -66,7 +91,8 @@ export default async (req) => {
     if (!job) return json({ error: "This job is no longer in CHIEF." }, 404);
     const urgent = status !== "ontrack" || c.extraTruck || c.help || !!c.need;
     const crew = trucksOf(job).map((t) => [t.truck, first(t.lead)].filter(Boolean).join(" ")).join(" & ");
-    try { await notify({ title: (urgent ? "⚠ " : "") + "Check-in: " + (job.customer || "#" + job.smNum), message: `${crew ? crew + "\n" : ""}${job.line}` }); } catch (e) {}
+    const by = c.who ? `${c.who} answered${c.replyMins != null ? " in " + ago(c.replyMins * 60000) : ""}\n` : "";
+    try { await notify({ title: (urgent ? "⚠ " : "") + "Check-in: " + (job.customer || "#" + job.smNum), message: `${by}${crew ? crew + "\n" : ""}${job.line}` }); } catch (e) {}
     return json({ ok: true });
   }
   return json({ error: "method not allowed" }, 405);
