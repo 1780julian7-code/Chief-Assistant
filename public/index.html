@@ -7138,12 +7138,22 @@ ${text.slice(0,40000)}`;
     const H0=6, H1=21, PX=92, W=(H1-H0)*PX;
     let hh=""; for(let h=H0;h<H1;h++) hh+=`<span style="left:${(h-H0)*PX}px">${(h%12)||12}${h>=12?"pm":"am"}</span>`;
     const now=new Date(), nm=now.getHours()*60+now.getMinutes(), nowX=k===today()&&nm>=H0*60&&nm<=H1*60?(nm-H0*60)/60*PX:null;
+    // on the job itself, small and on one line: customer confirmed?, the crew's latest check-in, vault
+    const jtTags=j=>{ const t=[]; const c=typeof confFor==="function"?confFor(j):null;
+      if(c) t.push(c.r.status==="Confirmed"?`<i class="jtg ok" title="Customer confirmed in SmartMoving">✅ Confirmed</i>`:`<i class="jtg wait" title="Customer hasn't confirmed yet">⏳ Not confirmed</i>`);
+      const ck=(j.checkins||[]).slice(-1)[0];
+      if(ck){ const bad=ck.status!=="ontrack"||ck.extraTruck||ck.help||!!ck.need; const at=new Date(ck.t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+        const lab={ontrack:"On track",over:"Going over"+(ck.overBy?" "+ck.overBy:""),truck:"Needs a truck",help:"Needs help"}[ck.status]||"Check-in";
+        t.push(`<i class="jtg ${bad?"bad":"ok"}" title="${E([lab,ck.doneBy&&"done ~"+ck.doneBy,ck.need&&"needs: "+ck.need,ck.note,ck.who&&"from "+ck.who].filter(Boolean).join(" · "))}">💬 ${E(lab)}${ck.doneBy?" · ~"+E(ck.doneBy):""} · ${E(at)}</i>`); }
+      const v=typeof vaultsFor==="function"?vaultsFor(j):[]; if(v.length) t.push(`<i class="jtg" title="Storage vaults">🔐 ${E([...new Set(v.map(x=>x.label))].join(", "))}</i>`);
+      return t.length?`<div class="jt-tags">${t.join("")}</div>`:""; };
     const blk=(p,r)=>{ const j=p.j, s=stageOf(j), si=STAGES.indexOf(s), left=Math.max(0,(p.st-H0*60)/60*PX), w=Math.max(150,p.h*PX-6);
       return `<div class="jt-blk s${si}" data-tj="${E(j.id)}" style="left:${left}px;width:${w}px;--k:${SK[si]}">${r.plan.length>1?`<span class="jt-ob">${["","1st","2nd","3rd"][p.n]||p.n+"th"}</span>`:""}
         <b>${E(j.smNum?j.smNum+" - ":"")}${E(j.customer||"")}</b>
         <small>📍 ${E(j.from||"No address yet")}${j.to?" → "+E(j.to):""}</small>
+        ${jtTags(j)}
         <div class="jt-bi"><button type="button" class="jt-st" data-stage="${E(j.id)}" style="--k:${SK[si]}" title="${E(trail(j)||"Tap to change")}">${E(s)}${j.stageAt&&s!=="Scheduled"?" · "+E(j.stageAt):""}</button><button type="button" class="jt-ck${s==="Done"?" on":""}" data-tdone="${E(j.id)}" title="${s==="Done"?"Done. Tap to uncheck":"Check off when the job is done"}" aria-label="Mark job done">✓</button>${s!=="Done"?smsTag(j,true,k):""}<span>🚚 ${E(j.trucks||r.cr.filter(c=>c.truck).length||0)}</span><span>👤 ${E(r.cr.filter(c=>c.lead).length+r.movers.size)}</span><span>🕑 ${E(j.arrive||fmtM(p.st))} · ${E(p.h)}h</span></div></div>`; };
-    const tl=rows.filter(r=>hit(rowLabel(r)+" "+[...r.movers].join(" ")+" "+r.plan.map(p=>p.j.customer+" "+p.j.smNum).join(" "))).map(r=>`<section class="jt-row ${r.key.startsWith("none:")?"none":""}"><div class="jt-lab"><b>${E(rowLabel(r))}</b>${!r.key.startsWith("none:")?(()=>{ const lv=leaveOf(r.crewTime,r.plan[0]&&r.plan[0].j,k); return `<em>${E(String(r.crewTime||"").replace(/\s*@\s*/," "))}${lv?" · out by "+E(lv.byS):""}</em>${leaveBadge(lv&&lv.cls!=="wait"?lv:null,true)}`; })():""}<small>${E((()=>{ const tc=r.cr.length>1&&truckCrews(r.units.flatMap(u=>u.fam)); return tc?truckCrewText(tc):(crewList(r).join(", ")||"No crew listed"); })())}</small>${(()=>{ const last=r.jobs.filter(j=>(j.checkins||[]).length).sort((a,b)=>b.checkins.slice(-1)[0].t-a.checkins.slice(-1)[0].t)[0]; return last?ckinTag(last):""; })()}${r.jobs.map(confTag).join("")}${r.jobs.map(vaultTag).join("")}</div><div class="jt-tl" style="width:${W}px">${nowX!=null?`<i class="jt-now" style="left:${nowX}px"></i>`:""}${r.plan.map(p=>blk(p,r)).join("")}${r.plan.length?"":`<span class="jt-free">Crew from Dispatch · no SmartMoving job yet</span>`}</div></section>`).join("");
+    const tl=rows.filter(r=>hit(rowLabel(r)+" "+[...r.movers].join(" ")+" "+r.plan.map(p=>p.j.customer+" "+p.j.smNum).join(" "))).map(r=>`<section class="jt-row ${r.key.startsWith("none:")?"none":""}"><div class="jt-lab"><b>${E(rowLabel(r))}</b>${!r.key.startsWith("none:")?(()=>{ const lv=leaveOf(r.crewTime,r.plan[0]&&r.plan[0].j,k); return `<em>${E(String(r.crewTime||"").replace(/\s*@\s*/," "))}${lv?" · out by "+E(lv.byS):""}</em>${leaveBadge(lv&&lv.cls!=="wait"?lv:null,true)}`; })():""}<small>${E((()=>{ const tc=r.cr.length>1&&truckCrews(r.units.flatMap(u=>u.fam)); return tc?truckCrewText(tc):(crewList(r).join(", ")||"No crew listed"); })())}</small>${(()=>{ const last=r.jobs.filter(j=>(j.checkins||[]).length).sort((a,b)=>b.checkins.slice(-1)[0].t-a.checkins.slice(-1)[0].t)[0]; return ""; })()}</div><div class="jt-tl" style="width:${W}px">${nowX!=null?`<i class="jt-now" style="left:${nowX}px"></i>`:""}${r.plan.map(p=>blk(p,r)).join("")}${r.plan.length?"":`<span class="jt-free">Crew from Dispatch · no SmartMoving job yet</span>`}</div></section>`).join("");
     const trs=rows.flatMap(r=>r.plan.map(p=>({p,r}))).sort((a,b)=>a.p.st-b.p.st).filter(({p,r})=>hit(p.j.customer+" "+p.j.smNum+" "+rowLabel(r)+" "+[...r.movers].join(" ")+" "+(p.j.from||"")));
     tsec.querySelector(".jt-body").innerHTML=`
       <section class="jt-card"><div class="jt-rowh"><h3>Schedule date</h3><span>Choose a day to track</span></div>
@@ -9171,6 +9181,19 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
   setTimeout(()=>{ check(); setInterval(check,4000); },6000);
 })();
 </script>
+<style id="jtClean">
+/* ===== JOB TRACKER: cleaner side panel; customer / check-in / vault tags live on each job ===== */
+html body #pg-jobtrack .jt-lab{display:flex;flex-direction:column;gap:4px;padding:12px 14px!important}
+html body #pg-jobtrack .jt-row:not(.jt-head) .jt-lab>b{font-size:15.5px!important;font-weight:800!important;line-height:1.2}
+html body #pg-jobtrack .jt-row:not(.jt-head) .jt-lab>em{font-style:normal;font-size:12.5px!important;font-weight:600;color:#55555f!important;-webkit-text-fill-color:#55555f!important}
+html body #pg-jobtrack .jt-row:not(.jt-head) .jt-lab>small{font-size:12.5px!important;color:#3a3a42!important;-webkit-text-fill-color:#3a3a42!important;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+html body #pg-jobtrack .jt-lab .lv{align-self:flex-start;font-size:11.5px!important;padding:2px 8px!important;margin:0!important}
+html body #pg-jobtrack .jt-tags{display:flex;gap:5px;flex-wrap:nowrap;overflow:hidden;margin:5px 0 2px}
+html body #pg-jobtrack .jtg{font-style:normal;flex:none;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:#f1f1f4;border:1px solid #e3e3e8;color:#33333b!important;-webkit-text-fill-color:#33333b!important}
+html body #pg-jobtrack .jtg.ok{background:#ecfdf3;border-color:#bbf7d0;color:#11772c!important;-webkit-text-fill-color:#11772c!important}
+html body #pg-jobtrack .jtg.wait{background:#fff7e6;border-color:#f6d58d;color:#8a5a00!important;-webkit-text-fill-color:#8a5a00!important}
+html body #pg-jobtrack .jtg.bad{background:#fff1f0;border-color:#f5b4b0;color:#b00400!important;-webkit-text-fill-color:#b00400!important}
+</style>
 <style id="lightTheme">
 /* ===== BRIGHT WHITE & RED THEME (Dec 11): white pages, fire-engine red, dark easy-to-read text. Turn off with the ☀ button. ===== */
 html.lt{--lt-red:#e10600;--lt-red2:#c40500;--lt-ink:#16161a;--lt-mute:#55555f;--lt-line:#e3e3e8;--lt-bg:#f4f4f6;
