@@ -101,6 +101,44 @@ export async function runAlerts(now = new Date()) {
   }
 
   const results = [];
+  // SmartMoving cancellations and reschedules: compare every SmartMoving job with what CHIEF saw last time.
+  //   date changed = rescheduled · in SmartMoving's Cancelled list = cancelled · dropped off today's board = cancelled or moved
+  if ((state.settings || {}).alertSmChanges !== false) {
+    try {
+      const snap = await getJSON("sm-snap", null);
+      const cur = {};
+      for (const j of state.jobs || []) {
+        if (!j.smNum || j.gone) continue;
+        const prev = cur[j.smNum]; if (prev && prev.d && !j.date) continue;
+        cur[j.smNum] = { d: j.date || "", off: (j.offBoard && j.offBoard.from) || "", x: !!j.smCancelled, c: j.customer || "", t: [j.truck, String(j.lead || "").split(" ")[0]].filter(Boolean).join(" ") };
+      }
+      const nCur = Object.keys(cur).length, nSnap = snap ? Object.keys(snap).length : 0;
+      const day = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+      const minus = (n) => new Date(Date.parse(today + "T12:00:00Z") - n * 864e5).toISOString().slice(0, 10);
+      if (snap && nCur >= nSnap * 0.5) { // (a much shorter job list is a data hiccup, not a wave of cancellations)
+        const lines = [];
+        for (const [no, c] of Object.entries(cur)) {
+          const p = snap[no]; if (!p) continue;
+          const last = p.d || p.last || p.off || "";
+          const who = `${c.c || "Job"} #${no}${c.t ? " (" + c.t + ")" : ""}`;
+          if (c.x && !p.x) { const d = c.d || c.off || last; if (!d || d >= today) lines.push({ k: "x", m: `❌ Cancelled: ${who}${d ? " · was " + day(d) : ""}` }); }
+          else if (c.d && last && c.d !== last && !c.x) { if (c.d >= today || last >= today) lines.push({ k: "r", m: `📅 Rescheduled: ${who} · ${day(last)} → ${day(c.d)}` }); }
+          else if (!c.d && c.off && p.d && !p.off && c.off >= today) lines.push({ k: "o", m: `⚠ Off SmartMoving's board: ${who} was on ${day(c.off)}. Cancelled or moved: you'll get another alert if it shows up on a new day.` });
+        }
+        if (lines.length) {
+          const one = lines.length === 1, k = lines[0].k;
+          jobs.push({ key: "smchg:" + nowMs, title: one ? (k === "x" ? "❌ Job cancelled in SmartMoving" : k === "r" ? "📅 Job rescheduled in SmartMoving" : "⚠ Job off SmartMoving's board") : `📋 ${lines.length} SmartMoving job changes`,
+            message: lines.slice(0, 10).map((x) => x.m).join("\n") + (lines.length > 10 ? `\n+${lines.length - 10} more` : ""), click: (process.env.URL || "") + "/#crewjobs", clickLabel: "Open Crew Jobs" });
+        }
+      }
+      if (!snap || nCur >= nSnap * 0.5) {
+        const keep = {}, cutoff = minus(7);
+        for (const [no, c] of Object.entries(cur)) { const p = (snap || {})[no] || {}; const last = c.d || c.off || p.d || p.last || ""; if (last && last < cutoff) continue; keep[no] = { d: c.d, last, off: c.off, x: c.x }; }
+        if (JSON.stringify(keep) !== JSON.stringify(snap)) await setJSON("sm-snap", keep);
+      }
+    } catch (e) { /* try again next run */ }
+  }
+
   // Out-of-town moves (2 hours or more between pick-up and drop-off): tell dispatch to have the crew check out a fuel card
   // and an out-of-town kit. Once when a job is first found (up to 10 days ahead), then again at 3 PM the day before.
   if ((state.settings || {}).alertOutOfTown !== false) {

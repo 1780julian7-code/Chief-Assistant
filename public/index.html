@@ -6777,14 +6777,14 @@ ${text.slice(0,40000)}`;
     let i0=L.indexOf("Templates"); if(i0<0) i0=0;
     // calendar blocks ("Warehouse Use - DO NOT BOOK HERE / 8:30 AM / hourglass / 9hrs") are not moves
     for(let i=i0;i<L.length;i++){ if(L[i]!=="hourglass") continue; let a=i-1; if(a>i0 && /^\d{1,2}(:\d{2})?\s*[ap]\.?m\.?/i.test(L[a])) a--; let b=i; while(b<L.length && !JOB.test(L[b]) && !HDR.test(L[b]) && !/^\+ ?Add Slot$/i.test(L[b])) b++; for(let x=Math.max(a,i0+1);x<b;x++) L[x]=""; i=b-1; }
-    const crews=[]; let crew=null, job=null, expName=false, expT=false, mode="board";
+    const crews=[], cancelled=[]; let crew=null, job=null, expName=false, expT=false, mode="board";
     const newJob=no=>{ job={jobno:no,title:"",size:"",from:"",to:"",tn:0,nd:0,arrive:"",time:"",hours:0,notes:[]}; if(mode!=="un" && crew) crew.jobs.push(job); };
     for(let i=i0;i<L.length;i++){ const l=L[i]; if(!l) continue;
       if(/^\d{1,2}(am|pm)$/i.test(l) && !job) continue;
       if(/^\+ ?Add Slot$/i.test(l)){ crew=null; job=null; mode="foot"; continue; }
       if(/^Unscheduled \(\d+\)$/i.test(l)){ mode="un"; crew=null; job=null; continue; }
-      if(/^Cancelled \(\d+\)$/i.test(l)) continue;
-      if(mode!=="un" && HDR.test(l)){
+      if(/^Cancelled \(\d+\)$/i.test(l)){ mode="cancel"; crew=null; job=null; continue; }
+      if(mode!=="un" && mode!=="cancel" && HDR.test(l)){
         const notes=[]; l.replace(/\*+([^*]+?)\*+/g,(m0,a)=>{ notes.push(a.trim()); return ""; });
         const label=l.replace(/\*+[^*]*\*+/g," ").replace(/\*+/g," ").replace(/\s*-\s*warehouse use\b.*$/i,"").replace(/\s*-\s*do not book\b.*$/i,"").replace(/\s+/g," ").trim();
         const trls=[], leads=[]; let m; const re=/TRL\s*(\d+)\s+([A-Za-z][A-Za-z.']*(?:\s[A-Z]\b)?)(?:\s*-\s*(\d{1,2})\b)?/g;
@@ -6795,7 +6795,8 @@ ${text.slice(0,40000)}`;
         crews.push(crew); job=null; expName=false; continue; }
       if(l==="person"){ expName=true; continue; }
       if(expName){ expName=false; if(job && /^\d+$/.test(l)){ job.nd=+l; continue; } if(crew && !job){ const nm=l.replace(/^\*+/,"").replace(/\s*\($/,"").trim(); if(!/^(TRL|TRK|TRUCK|BOX)\b/i.test(nm)) crew.members.push(nm); continue; } }
-      const jm=l.match(JOB); if(jm){ if(mode==="foot") mode="un"; newJob(jm[1]); if(jm[2]) job.title=jm[2].trim(); expT=false; continue; }
+      const jm=l.match(JOB); if(jm && mode==="cancel"){ cancelled.push(jm[1]); job=null; continue; }
+      if(jm){ if(mode==="foot") mode="un"; newJob(jm[1]); if(jm[2]) job.title=jm[2].trim(); expT=false; continue; }
       if(!job) continue;
       if(l==="local_shipping"){ expT=true; continue; }
       if(expT && /^\d+$/.test(l)){ job.tn=+l; expT=false; continue; }
@@ -6821,7 +6822,7 @@ ${text.slice(0,40000)}`;
           truck:c.trls[0]||"", truck2:c.trls[1]||"", more, lead, lead2, movers:mem.slice(), trucks:j.tn||c.trls.length||1, hours:j.hours?String(j.hours):"", type,
           notes:[size,...j.notes,c.note?"Crew note: "+c.note:""].filter(Boolean).join(" · "), sm:j.sm||"", fromBoard:true}); });
     });
-    return {date, rows:out};
+    return {date, rows:out, cancelled:[...new Set(cancelled)]};
   }
   // put a read board into CHIEF: jobs get their crew straight from the board
   const hasStreet=a=>/^\s*\d{1,6}[A-Za-z]?\s+\S/.test(String(a||""));
@@ -6839,7 +6840,7 @@ ${text.slice(0,40000)}`;
     rows.forEach(n=>{
       let j=jobs().find(x=>x.smNum===n.smNum) || jobs().find(x=>!x.smNum && x.customer && n.customer && x.customer.trim().toLowerCase()===n.customer.trim().toLowerCase() && x.date===n.date);
       if(!j){ j={id:newId(),added:Date.now(),source:"SmartMoving",status:"new",check:{},log:[],phone:"",email:""}; jobs().push(j); added++; } else updated++;
-      j.missCount=0; j.missAt=0; if(j.offBoard) delete j.offBoard;
+      j.missCount=0; j.missAt=0; if(j.offBoard) delete j.offBoard; if(j.smCancelled && !(rd.cancelled||[]).includes(j.smNum)) delete j.smCancelled;
       ["smNum","customer","date","time","type","hours","arrive"].forEach(k=>{ if(n[k]) j[k]=n[k]; });
       ["from","to"].forEach(k=>{ if(!n[k]) return; if(hasStreet(j[k]) && !hasStreet(n[k])) return; j[k]=n[k]; });
       // SmartMoving decides each job's crew: every update copies its truck, lead and crew members onto the job
@@ -6884,6 +6885,11 @@ ${text.slice(0,40000)}`;
       const older=n.sm && j.smStatus && smMin(n.sm)!=null && smMin(j.smStatus)!=null && smMin(n.sm)<smMin(j.smStatus);
       if(n.sm && n.sm!==j.smStatus && !older){ j.smStatus=n.sm; const st=smStage(n.sm); if(!(j.stage==="Done" && st!=="Done") && setStage(j,st,n.sm)) changes.push({id:j.id,who:j.customer||("#"+j.smNum),truck:[j.truck,(j.lead||"").split(" ")[0]].filter(Boolean).join(" "),s:st,raw:n.sm}); }
     });
+    // jobs in SmartMoving's "Cancelled" list for this day: mark them so CHIEF (and the phone alert) know
+    (rd.cancelled||[]).forEach(no=>{ jobs().filter(j=>j.smNum===no && !j.smCancelled).forEach(j=>{
+      j.smCancelled={at:Date.now(),date:rd.date||j.date||""}; j.edited=Date.now();
+      (j.log=j.log||[]).push({t:Date.now(),m:"❌ Cancelled in SmartMoving"+(rd.date?" (was on "+rd.date+")":"")});
+      try{ toast("❌ "+(j.customer||"#"+j.smNum)+" was cancelled in SmartMoving"); }catch(e){} }); });
     // a job that was on today's board and is gone from it (SmartMoving moved it to another day, or cancelled it):
     // after 3 board reads over 3+ minutes without it, take it off today. It comes back on its new day when SmartMoving shows it there.
     if(rd.date && rd.date===today() && rows.filter(n=>n.smNum).length>=5){
@@ -7727,6 +7733,7 @@ body.pro:not(.pg-inner) header.fhhero .pro-greet p{margin-top:4px}
         ${row("Crew and truck changes","An alert when a job's trucks, leads or crew members change (in SmartMoving or in CHIEF).",sw("alertJobCrew",s.alertJobCrew!==false))}
         ${row("Customer confirmations","An alert when a customer's job turns Confirmed in SmartMoving (today and the next 3 days).",sw("alertCustConfirm",s.alertCustConfirm!==false))}
         ${row("Out-of-town moves","An alert when a job is 2 hours or more from pick-up to drop-off (up to 10 days ahead), and again at 3 PM the day before, so the crew checks out a fuel card and an out-of-town kit.",sw("alertOutOfTown",s.alertOutOfTown!==false))}
+        ${row("SmartMoving cancels and reschedules","An alert when a SmartMoving job is cancelled, moved to another day, or drops off today's board.",sw("alertSmChanges",s.alertSmChanges!==false))}
         ${row("New, moved and removed jobs","An alert when a job is added to today or tomorrow, moved to another day, or taken off.",sw("alertJobs",s.alertJobs!==false))}
       </section>`}
       <section class="st-card"><h3>👥 Team assignments</h3><p>Who handles which kind of SmartMoving job. One line per person.</p>
