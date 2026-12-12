@@ -11,6 +11,17 @@ const s = (v, n = 120) => String(v == null ? "" : v).replace(/[\u0000-\u001f]/g,
 export default async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (!isAppUser(req) && !isApiClient(req)) return json({ error: "wrong password" }, 401);
+  // a crew photo from a Fleet App damage report, passed through so CHIEF can attach it to the claims email.
+  // Only photos that belong to a claim CHIEF already has (claim id + photo number), never any other address.
+  const u = new URL(req.url);
+  if (req.method === "GET" && u.pathname === "/api/claims/photo") {
+    const d = await claimsData(); const c = (d.fleet || []).find((x) => String(x.id) === u.searchParams.get("claim"));
+    const src = c && [].concat(c.photos || [])[+u.searchParams.get("n") || 0];
+    if (!src || !/^https:\/\//.test(src)) return json({ error: "no such photo" }, 404);
+    const r = await fetch(src).catch(() => null);
+    if (!r || !r.ok) return json({ error: "the Fleet App didn't send the photo" }, 502);
+    return new Response(r.body, { headers: { "content-type": r.headers.get("content-type") || "image/jpeg", "cache-control": "private, max-age=600" } });
+  }
   if (req.method === "GET") {
     const d = await claimsData();
     let state = { jobs: [] }; try { ({ state } = await loadState()); } catch (e) {}
@@ -47,4 +58,4 @@ export default async (req) => {
   }
   return json({ error: "nothing to do" }, 400);
 };
-export const config = { path: ["/api/claims"] };
+export const config = { path: ["/api/claims", "/api/claims/photo"] };

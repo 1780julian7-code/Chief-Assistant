@@ -8463,11 +8463,27 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
       if(f.description||f.note) L.push("","What happened:",String(f.description||f.note));
       if([].concat(f.items||[]).length){ L.push("","Items:"); [].concat(f.items).forEach(i=>L.push("- "+(typeof i==="string"?i:[i.item,i.damage,i.location?"("+i.location+")":"",i.amount].filter(Boolean).join(" — ")))); }
       if(f.notes) L.push("","Notes: "+f.notes);
-      if([].concat(f.photos||[]).length){ L.push("","Photos:"); [].concat(f.photos).forEach((u,n)=>L.push(`Photo ${n+1}: ${u}`)); }
+      if([].concat(f.photos||[]).length){ const n=[].concat(f.photos).length; L.push("",`Photos: ${n} attached`); }
       const jl=jobLines(num); if(jl.length) L.push("","Job & crew:",...jl); }
     L.push("","Sent from CHIEF · Firehouse Movers Dispatch");
     return {subj, body:L.join("\n")}; }
-  function openSend(key){ const st=state.settings||(state.settings={}); const t=claimText(key);
+  // crew photos (Fleet App damage reports) come through CHIEF's server, then go into the email as real attachments
+  const fleetOf=key=>key.startsWith("fl:")?(D.fleet||[]).find(x=>String(x.id||x.at||x.jobNum||x.customer)===key.slice(3)):null;
+  async function getPhotos(f){ const out=[]; const list=[].concat(f.photos||[]);
+    for(let n=0;n<list.length&&n<12;n++){ try{ const r=await fetch(`/api/claims/photo?claim=${encodeURIComponent(f.id)}&n=${n}`,{headers:{"x-chief-pass":PASS}}); if(!r.ok) continue;
+        const blob=await r.blob(); const type=blob.type||"image/jpeg", ext=(type.split("/")[1]||"jpg").replace("jpeg","jpg").replace(/[^a-z0-9]/g,"");
+        out.push({blob,type,name:`${String(f.customer||"claim").replace(/[^A-Za-z0-9]+/g,"-")}-photo-${n+1}.${ext}`}); }catch(e){} }
+    return out; }
+  const b64=buf=>{ let s="", u=new Uint8Array(buf); for(let i=0;i<u.length;i+=0x8000) s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000)); return btoa(s); };
+  const b64u=t=>b64(new TextEncoder().encode(t));
+  const wrap=x=>x.replace(/.{1,76}/g,"$&\r\n");
+  async function buildEml(to,cc,subj,body,photos){ const B="----=_CHIEF_"+Date.now().toString(36);
+    let m=`To: ${to}\r\n${cc?"Cc: "+cc+"\r\n":""}Subject: =?UTF-8?B?${b64u(subj)}?=\r\nX-Unsent: 1\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary="${B}"\r\n\r\n`;
+    m+=`--${B}\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${wrap(b64u(body))}\r\n`;
+    for(const p of photos){ m+=`--${B}\r\nContent-Type: ${p.type}; name="${p.name}"\r\nContent-Disposition: attachment; filename="${p.name}"\r\nContent-Transfer-Encoding: base64\r\n\r\n${wrap(b64(await p.blob.arrayBuffer()))}\r\n`; }
+    return new Blob([m+`--${B}--\r\n`],{type:"message/rfc822"}); }
+  const download=(blob,name)=>{ const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },4000); };
+  function openSend(key){ const st=state.settings||(state.settings={}); const t=claimText(key); const fc=fleetOf(key), nPh=fc&&fc.id?[].concat(fc.photos||[]).length:0;
     let m=document.getElementById("clmSendBg"); if(m) m.remove();
     document.body.insertAdjacentHTML("beforeend",`<div id="clmSendBg"><div id="clmSendBox" role="dialog" aria-label="Send claim">
       <h3>📨 Send to the claims department</h3>
@@ -8475,14 +8491,24 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
       <label>CC <small>(optional)</small><input type="text" id="clmCc" placeholder="" value="${E(st.claimsCc||"")}"></label>
       <label>Subject<input type="text" id="clmSubj" value="${E(t.subj)}"></label>
       <label>Message<textarea id="clmBody" rows="12">${E(t.body)}</textarea></label>
-      <p class="clm-note">Opens the email in Outlook, ready to send. Photos go as links; attach anything else there.</p>
-      <div class="clm-btns"><button type="button" id="clmCopy">Copy text</button><button type="button" id="clmCancel">Cancel</button><button type="button" id="clmGo" class="go">Open in Outlook</button></div></div></div>`);
+      ${nPh?`<p class="clm-note" id="clmPhNote">📷 ${nPh} photo${nPh>1?"s":""} from the crew will be attached.</p>`:""}
+      <p class="clm-note">${nPh?"Downloads the email with the photos attached. Open it and Outlook shows it ready to send.":"Opens the email in Outlook, ready to send."}</p>
+      <div class="clm-btns"><button type="button" id="clmCopy">Copy text</button>${nPh?`<button type="button" id="clmPhotos">Download photos</button>`:""}<button type="button" id="clmCancel">Cancel</button><button type="button" id="clmGo" class="go">${nPh?"Open in Outlook with photos":"Open in Outlook"}</button></div></div></div>`);
     const close=()=>{ const x=document.getElementById("clmSendBg"); if(x) x.remove(); };
     document.getElementById("clmCancel").onclick=close; document.getElementById("clmSendBg").onclick=e=>{ if(e.target.id==="clmSendBg") close(); };
     document.getElementById("clmCopy").onclick=async()=>{ try{ await navigator.clipboard.writeText(document.getElementById("clmSubj").value+"\n\n"+document.getElementById("clmBody").value); toast("Copied"); }catch(e){} };
-    document.getElementById("clmGo").onclick=()=>{ const to=document.getElementById("clmTo").value.trim(), cc=document.getElementById("clmCc").value.trim();
+    const phBtn=document.getElementById("clmPhotos"); if(phBtn) phBtn.onclick=async()=>{ phBtn.disabled=true; phBtn.textContent="Getting photos…"; const ph=await getPhotos(fc);
+      ph.forEach((p,i)=>setTimeout(()=>download(p.blob,p.name),i*400)); phBtn.disabled=false; phBtn.textContent=ph.length?`✓ ${ph.length} downloaded`:"Couldn't get the photos"; };
+    document.getElementById("clmGo").onclick=async()=>{ const to=document.getElementById("clmTo").value.trim(), cc=document.getElementById("clmCc").value.trim();
       if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to.split(/[;,]/)[0].trim())){ toast("Type the claims department's email first"); document.getElementById("clmTo").focus(); return; }
-      st.claimsEmail=to; st.claimsCc=cc; sentMap()[key]={at:Date.now(),to}; save();
+      st.claimsEmail=to; st.claimsCc=cc;
+      if(nPh){ const go=document.getElementById("clmGo"); go.disabled=true; go.textContent="Attaching photos…";
+        const ph=await getPhotos(fc); const subj=document.getElementById("clmSubj").value, body=document.getElementById("clmBody").value;
+        const eml=await buildEml(to,cc,subj,body,ph); download(eml,`Claim - ${String(fc.customer||"crew report").replace(/[\\/:*?"<>|]+/g,"")}.eml`);
+        sentMap()[key]={at:Date.now(),to,photos:ph.length}; save();
+        toast(ph.length===nPh?`Email ready with ${ph.length} photo${ph.length>1?"s":""}. Open the downloaded file to send it from Outlook.`:`Email ready with ${ph.length} of ${nPh} photos (the rest didn't come through). Open the downloaded file.`);
+        close(); paint(); return; }
+      sentMap()[key]={at:Date.now(),to}; save();
       const q=[cc?"cc="+encodeURIComponent(cc):"","subject="+encodeURIComponent(document.getElementById("clmSubj").value),"body="+encodeURIComponent(document.getElementById("clmBody").value)].filter(Boolean).join("&");
       location.href="mailto:"+encodeURIComponent(to).replace(/%40/g,"@").replace(/%2C/g,",").replace(/%3B/g,";")+"?"+q; close(); paint(); }; }
   function paint(){ let box=sec.querySelector(".clm-body"); if(!box){ sec.insertAdjacentHTML("beforeend",`<div class="clm-body"></div>`); box=sec.querySelector(".clm-body"); }
