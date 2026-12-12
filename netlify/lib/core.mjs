@@ -384,24 +384,47 @@ export function confirmationEmail(ev, business) {
 // ntfy (free push app) and/or Twilio SMS, whichever is configured.
 // The same alert from two open CHIEF pages (or two quick saves) within 2 minutes goes out once.
 // Claimed with a conditional write, so two copies arriving at the same moment can't both win.
+// Tell you once: an alert (or a job line inside a combined alert) that already went out in the last 18 hours is not sent again.
+// This also covers a 5-minute check that got cut off after sending, before it could note that it sent.
+const ONCE_MS = 18 * 3600e3;
+const onceKey = (t) => crypto.createHash("sha1").update(String(t).toLowerCase().replace(/\s+/g, " ").trim()).digest("hex").slice(0, 16);
 async function claimAlert(title, message) {
-  const key = crypto.createHash("sha1").update(String(title) + "\n" + String(message)).digest("hex").slice(0, 16);
   let st; try { st = getStore({ name: "chief", consistency: "strong" }); } catch (e) { st = getStore("chief"); }
+  const whole = onceKey(title + "\n" + message);
+  const lines = String(message || "").split("\n").map((l) => l.replace(/^[•\-\s]+/, "").trim()).filter((l) => /#\d{5,8}-\d+/.test(l));
   for (let i = 0; i < 4; i++) {
-    const r = await st.getWithMetadata("alert-recent", { type: "json" }).catch(() => null);
+    const r = await st.getWithMetadata("alert-once", { type: "json" }).catch(() => null);
     const now = Date.now(), seen = (r && r.data) || {};
-    for (const [k, t] of Object.entries(seen)) if (now - t > 120e3) delete seen[k];
-    if (seen[key]) return false;
-    seen[key] = now;
+    for (const [k, t] of Object.entries(seen)) if (now - t > ONCE_MS) delete seen[k];
+    if (seen[whole]) return { send: false };
+    // a combined alert: drop the job lines already sent; skip it if none are new
+    let keep = null;
+    if (lines.length > 1) {
+      const fresh = lines.filter((l) => !seen[onceKey("line:" + l)]);
+      if (!fresh.length) return { send: false };
+      if (fresh.length < lines.length) keep = fresh;
+    } else if (lines.length === 1 && seen[onceKey("line:" + lines[0])]) return { send: false };
+    seen[whole] = now; lines.forEach((l) => { seen[onceKey("line:" + l)] = now; });
+    const keys = Object.keys(seen); if (keys.length > 3000) keys.sort((x, y) => seen[x] - seen[y]).slice(0, keys.length - 3000).forEach((k) => delete seen[k]);
     const opts = r && r.etag ? { onlyIfMatch: r.etag } : { onlyIfNew: true };
-    let res; try { res = await st.setJSON("alert-recent", seen, opts); } catch (e) { return true; } // conditional writes not supported: send
-    if (!res || res.modified !== false) return true;
+    let res; try { res = await st.setJSON("alert-once", seen, opts); } catch (e) { return { send: true, keep }; }
+    if (!res || res.modified !== false) return { send: true, keep };
   }
-  return false;
+  return { send: true };
 }
+
 export async function notify({ title, message, callName, callPhone, click, clickLabel, kind }) {
   const sent = [];
-  try { if (!(await claimAlert(title, message))) return ["duplicate-skipped"]; } catch (e) {}
+  try {
+    const c = await claimAlert(title, message);
+    if (!c.send) return ["duplicate-skipped"];
+    if (c.keep) { // only the new lines of a combined alert
+      const other = String(message).split("\n").filter((l) => !/#\d{5,8}-\d+/.test(l));
+      message = [...c.keep.map((l) => (c.keep.length > 1 ? "• " : "") + l), ...other.filter((l) => l.trim() && !/^[•\-]/.test(l.trim()))].join("\n");
+      if (/^\D*\d+\s+job updates/i.test(title)) title = c.keep.length > 1 ? String(title).replace(/\d+(\s+job updates)/i, c.keep.length + "$1") : "Job update";
+      else title = String(title).replace(/^(\D*)\d+(\s+\D)/, (m0, a, b) => a + c.keep.length + b);
+    }
+  } catch (e) {}
   const site = process.env.URL || "";
   const topic = process.env.NTFY_TOPIC;
   if (topic) {
