@@ -8444,6 +8444,47 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
   async function load(){ if(!live){ err="Open CHIEF on the website to see claims."; return; } if(!PASS){ setTimeout(load,3000); return; }
     try{ const r=await api("/api/claims"); if((r.sm&&r.sm.at||0)>=(D.sm.at||0)) D.sm=r.sm||D.sm; D.details=Object.assign({},r.details||{},D.details); D.jobs=r.jobs||{}; D.fleet=r.fleet||[]; err=""; }catch(e){ err=String((e&&e.message)||e); }
     if(sec.classList.contains("on")){ const a=document.activeElement; if(!(a&&a.id==="clmQ")) paint(); } }
+  // ---- Send a claim to the claims department: an email with everything CHIEF knows, ready to send from Outlook ----
+  const sentMap=()=>{ const st=state.settings||(state.settings={}); return st.claimSent||(st.claimSent={}); };
+  const sendRow=key=>{ const x=sentMap()[key]; return `<div class="clm-send">${x?`<span class="clm-sent">✓ Sent to claims ${E(new Date(x.at).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}))}${x.to?" · "+E(x.to):""}</span>`:""}<button type="button" class="clm-sendb" data-clmsend="${E(key)}">📨 ${x?"Send again":"Send to claims department"}</button></div>`; };
+  function claimText(key){ const [kind,id]=[key.slice(0,2),key.slice(3)]; const L=[]; let subj="";
+    const jobLines=num=>(D.jobs[String(num||"").split("-")[0]]||[]).map(j=>{ const t=[[j.truck,j.lead],[j.truck2,j.lead2],...(j.more||[]).map(m=>[m.truck,m.lead])].filter(([a,b])=>a||b).map(([a,b])=>[a,b].filter(Boolean).join(" ")).join(" & ");
+      return `Job #${j.smNum}${j.date?" · "+dl(j.date):""}${j.type?" · "+j.type:""}${t?" · Truck/lead: "+t:""}${(j.movers||[]).length?" · Movers: "+j.movers.join(", "):""}${j.from?"\n  From: "+j.from:""}${j.to?"\n  To: "+j.to:""}`; });
+    if(kind==="sm"){ const c=(D.sm.claims||[]).find(x=>String(x.id||x.num)===id)||{}, d=D.details[c.id]||{};
+      subj=`Claim ${c.num||""} · ${c.claimant||""} · Job #${c.ref||""}`;
+      L.push(`Customer: ${c.claimant||""}`,`Claim: ${c.num||""} (${c.type||"claim"})`,`Job: #${c.ref||""}`,`Received: ${c.received||""} · ${+c.daysOpen||0} days open · status ${c.status||c.lifecycle||""}`);
+      if(c.id) L.push(`SmartMoving: https://app.smartmoving.com/customer-service/claims/${c.id}`);
+      if((d.items||[]).length){ L.push("","Items:"); d.items.forEach(i=>L.push(`- ${i.item||i.commodity||"Item"}${i.damage?" — "+i.damage:""}${i.amount&&i.amount!=="$0.00"?" · "+i.amount:""}${i.crew?" · crew: "+i.crew:""}`)); }
+      const jl=jobLines(c.ref); if(jl.length) L.push("","Job & crew:",...jl);
+    } else { const f=(D.fleet||[]).find(x=>String(x.id||x.at||x.jobNum||x.customer)===id)||{}; const num=f.jobNum||f.job||"";
+      subj=`Damage report · ${f.customer||f.claimant||"customer"}${num?" · Job #"+num:""}`;
+      L.push(`Customer: ${f.customer||f.claimant||""}`,`Job: ${num?"#"+num:""}`,`Reported by: ${f.reportedBy||f.by||"crew"}${f.at?" · "+new Date(f.at).toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):""}`);
+      if(f.unit) L.push(`Truck: ${f.unit}`); if(f.crewLead) L.push(`Crew lead: ${f.crewLead}`); if([].concat(f.crew||[]).length) L.push(`Crew: ${[].concat(f.crew).join(", ")}`); if(f.address) L.push(`Address: ${f.address}`);
+      if(f.description||f.note) L.push("","What happened:",String(f.description||f.note));
+      if([].concat(f.items||[]).length){ L.push("","Items:"); [].concat(f.items).forEach(i=>L.push("- "+(typeof i==="string"?i:[i.item,i.damage,i.location?"("+i.location+")":"",i.amount].filter(Boolean).join(" — ")))); }
+      if(f.notes) L.push("","Notes: "+f.notes);
+      if([].concat(f.photos||[]).length){ L.push("","Photos:"); [].concat(f.photos).forEach((u,n)=>L.push(`Photo ${n+1}: ${u}`)); }
+      const jl=jobLines(num); if(jl.length) L.push("","Job & crew:",...jl); }
+    L.push("","Sent from CHIEF · Firehouse Movers Dispatch");
+    return {subj, body:L.join("\n")}; }
+  function openSend(key){ const st=state.settings||(state.settings={}); const t=claimText(key);
+    let m=document.getElementById("clmSendBg"); if(m) m.remove();
+    document.body.insertAdjacentHTML("beforeend",`<div id="clmSendBg"><div id="clmSendBox" role="dialog" aria-label="Send claim">
+      <h3>📨 Send to the claims department</h3>
+      <label>To<input type="email" id="clmTo" placeholder="claims@firehousemovers.com" value="${E(st.claimsEmail||"")}"></label>
+      <label>CC <small>(optional)</small><input type="text" id="clmCc" placeholder="" value="${E(st.claimsCc||"")}"></label>
+      <label>Subject<input type="text" id="clmSubj" value="${E(t.subj)}"></label>
+      <label>Message<textarea id="clmBody" rows="12">${E(t.body)}</textarea></label>
+      <p class="clm-note">Opens the email in Outlook, ready to send. Photos go as links; attach anything else there.</p>
+      <div class="clm-btns"><button type="button" id="clmCopy">Copy text</button><button type="button" id="clmCancel">Cancel</button><button type="button" id="clmGo" class="go">Open in Outlook</button></div></div></div>`);
+    const close=()=>{ const x=document.getElementById("clmSendBg"); if(x) x.remove(); };
+    document.getElementById("clmCancel").onclick=close; document.getElementById("clmSendBg").onclick=e=>{ if(e.target.id==="clmSendBg") close(); };
+    document.getElementById("clmCopy").onclick=async()=>{ try{ await navigator.clipboard.writeText(document.getElementById("clmSubj").value+"\n\n"+document.getElementById("clmBody").value); toast("Copied"); }catch(e){} };
+    document.getElementById("clmGo").onclick=()=>{ const to=document.getElementById("clmTo").value.trim(), cc=document.getElementById("clmCc").value.trim();
+      if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to.split(/[;,]/)[0].trim())){ toast("Type the claims department's email first"); document.getElementById("clmTo").focus(); return; }
+      st.claimsEmail=to; st.claimsCc=cc; sentMap()[key]={at:Date.now(),to}; save();
+      const q=[cc?"cc="+encodeURIComponent(cc):"","subject="+encodeURIComponent(document.getElementById("clmSubj").value),"body="+encodeURIComponent(document.getElementById("clmBody").value)].filter(Boolean).join("&");
+      location.href="mailto:"+encodeURIComponent(to).replace(/%40/g,"@").replace(/%2C/g,",").replace(/%3B/g,";")+"?"+q; close(); paint(); }; }
   function paint(){ let box=sec.querySelector(".clm-body"); if(!box){ sec.insertAdjacentHTML("beforeend",`<div class="clm-body"></div>`); box=sec.querySelector(".clm-body"); }
     const all=D.sm.claims||[], open=all.filter(c=>!/closed/i.test(c.lifecycle)), ql=q.toLowerCase().trim();
     const list=(show==="open"?open:all).filter(c=>!ql||JSON.stringify([c,D.details[c.id]||{},D.jobs[String(c.ref).split("-")[0]]||[]]).toLowerCase().includes(ql)).sort((a,b)=>(+b.daysOpen||0)-(+a.daysOpen||0));
@@ -8456,15 +8497,16 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
         <div class="clm-sub">Job ${c.opp?`<a href="https://app.smartmoving.com/opportunities/${E(c.opp)}/estimate" target="_blank" rel="noopener" style="color:#93c5fd">#${E(c.ref)}</a>`:"#"+E(c.ref)} · ${E(c.type)} · received ${E(c.received)}${c.assigned?" · "+E(c.assigned):""}${c.ack?"":" · <b style='color:#fbbf24'>not acknowledged</b>"}${c.due&&c.due!=="--"?" · due "+E(c.due):""}${d.lastActivity?" · last activity "+E(d.lastActivity):""}</div></div>
         <div style="text-align:right"><span class="clm-pill">${E(c.status||c.lifecycle)}</span><div class="clm-days ${days>=30?"old":""}" style="margin-top:4px">${days} day${days===1?"":"s"} open</div></div></div>
         ${items?`<div class="clm-sec"><i>Items</i>${items}</div>`:d.t?`<div class="clm-sec" style="color:#8c8580">No items listed on the claim yet.</div>`:""}
-        <div class="clm-sec"><i>Job &amp; crew</i>${crew}</div></div>`; };
+        <div class="clm-sec"><i>Job &amp; crew</i>${crew}</div>${sendRow("sm:"+(c.id||c.num))}</div>`; };
     const fdt=t=>t?new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
-    const fl=(D.fleet||[]).filter(f=>show==="all"||!/closed/i.test(f.status||"")).map(f=>`<div class="clm-card ${/closed/i.test(f.status||"")?"closed":""}"><div class="clm-top"><div><b>${E(f.customer||f.claimant||f.title||"Claim")}</b> ${f.jobNum||f.job?`· #${E(f.jobNum||f.job)}`:""}<div class="clm-sub">Reported by ${E(f.reportedBy||f.by||"crew")}${f.at?" · "+E(fdt(f.at)):""}${f.unit?" · "+E(f.unit):""}${f.crewLead?" · lead "+E(f.crewLead):""}${f.address?" · "+E(f.address):""}${f.closedAt?" · closed "+E(fdt(f.closedAt)):""}</div>${[].concat(f.crew||[]).length?`<div class="clm-sub">Crew: ${E([].concat(f.crew).join(", "))}</div>`:""}</div><span class="clm-pill">${E(f.status||"reported")}</span></div>${f.notes?`<div class="clm-sec"><i>Notes</i>${E(f.notes)}</div>`:""}${f.description||f.note?`<div class="clm-sec">${E(f.description||f.note)}</div>`:""}${[].concat(f.items||[]).length?`<div class="clm-sec"><i>Items</i>${[].concat(f.items).map(i=>`<div>• ${E(typeof i==="string"?i:[i.item,i.damage,i.location?"("+i.location+")":"",i.amount].filter(Boolean).join(" — "))}</div>`).join("")}</div>`:""}${[].concat(f.photos||[]).length?`<div class="clm-sec"><i>Photos</i>${[].concat(f.photos).slice(0,8).map((u,n)=>`<a href="${E(u)}" target="_blank" rel="noopener" style="color:#93c5fd;margin-right:8px">Photo ${n+1}</a>`).join("")}</div>`:""}${(D.jobs[String(f.jobNum||f.job||"").split("-")[0]]||[]).map(j=>`<div class="clm-crew">#${E(j.smNum)} · ${crewOf(j)}</div>`).join("")}</div>`).join("");
+    const fl=(D.fleet||[]).filter(f=>show==="all"||!/closed/i.test(f.status||"")).map(f=>`<div class="clm-card ${/closed/i.test(f.status||"")?"closed":""}"><div class="clm-top"><div><b>${E(f.customer||f.claimant||f.title||"Claim")}</b> ${f.jobNum||f.job?`· #${E(f.jobNum||f.job)}`:""}<div class="clm-sub">Reported by ${E(f.reportedBy||f.by||"crew")}${f.at?" · "+E(fdt(f.at)):""}${f.unit?" · "+E(f.unit):""}${f.crewLead?" · lead "+E(f.crewLead):""}${f.address?" · "+E(f.address):""}${f.closedAt?" · closed "+E(fdt(f.closedAt)):""}</div>${[].concat(f.crew||[]).length?`<div class="clm-sub">Crew: ${E([].concat(f.crew).join(", "))}</div>`:""}</div><span class="clm-pill">${E(f.status||"reported")}</span></div>${f.notes?`<div class="clm-sec"><i>Notes</i>${E(f.notes)}</div>`:""}${f.description||f.note?`<div class="clm-sec">${E(f.description||f.note)}</div>`:""}${[].concat(f.items||[]).length?`<div class="clm-sec"><i>Items</i>${[].concat(f.items).map(i=>`<div>• ${E(typeof i==="string"?i:[i.item,i.damage,i.location?"("+i.location+")":"",i.amount].filter(Boolean).join(" — "))}</div>`).join("")}</div>`:""}${[].concat(f.photos||[]).length?`<div class="clm-sec"><i>Photos</i>${[].concat(f.photos).slice(0,8).map((u,n)=>`<a href="${E(u)}" target="_blank" rel="noopener" style="color:#93c5fd;margin-right:8px">Photo ${n+1}</a>`).join("")}</div>`:""}${(D.jobs[String(f.jobNum||f.job||"").split("-")[0]]||[]).map(j=>`<div class="clm-crew">#${E(j.smNum)} · ${crewOf(j)}</div>`).join("")}${sendRow("fl:"+(f.id||f.at||f.jobNum||f.customer))}</div>`).join("");
     box.innerHTML=`<div class="clm-tiles">${tile(open.length,"open claims")}${tile(old,"open 30+ days")}${tile(noAck,"not acknowledged")}${tile((D.fleet||[]).filter(f=>!/closed/i.test(f.status||"")).length,"open crew reports (Fleet App)")}</div>
       <div class="clm-bar"><input type="search" id="clmQ" placeholder="Search a customer, job #, item or crew" value="${E(q)}" autocomplete="off"><button type="button" class="clm-chip ${show==="open"?"on":""}" data-clm="open">Open (${open.length})</button><button type="button" class="clm-chip ${show==="all"?"on":""}" data-clm="all">All (${all.length})</button></div>
       <div class="clm-meta">${D.sm.at?"From SmartMoving (Customer Service › Claims) at "+E(new Date(D.sm.at).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"}))+" · checked every 15 minutes":err?E(err):"Waiting for the Firehouse extension (1.26) to read SmartMoving's claims"} · oldest first</div>
       ${list.map(card).join("")||`<div class="clm-empty">${all.length?"No claims match.":"No claims yet."}</div>`}
       <h3 class="clm-h">Crew damage reports (Fleet App)</h3>${fl||`<div class="clm-empty">No crew damage reports yet. When a crew sends one from the Fleet App it shows here right away, on the 🔔 bell and on your phone.</div>`}`; }
-  sec.addEventListener("click",e=>{ const c=e.target.closest("[data-clm]"); if(c){ show=c.dataset.clm; paint(); } });
+  sec.addEventListener("click",e=>{ const c=e.target.closest("[data-clm]"); if(c){ show=c.dataset.clm; paint(); return; }
+    const s2=e.target.closest("[data-clmsend]"); if(s2) openSend(s2.dataset.clmsend); });
   sec.addEventListener("input",e=>{ if(e.target.id!=="clmQ") return; q=e.target.value; const pos=e.target.selectionStart; paint(); const i=document.getElementById("clmQ"); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(x){} } });
   let wasOn=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!wasOn){ paint(); load(); } wasOn=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
   setTimeout(load,3500); setInterval(load,5*60000); if(sec.classList.contains("on")) paint();
@@ -9289,6 +9331,22 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
   setTimeout(()=>{ check(); setInterval(check,3000); },6000);
 })();
 </script>
+<style id="clmSendCss">
+#pg-claims .clm-send{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:10px}
+#pg-claims .clm-sendb{border:0;border-radius:999px;padding:8px 16px;font-weight:800;cursor:pointer;background:#e10600;color:#fff!important;-webkit-text-fill-color:#fff!important;box-shadow:0 3px 10px rgba(225,6,0,.25)}
+#pg-claims .clm-sent{font-size:13px;font-weight:700;color:#11772c!important;-webkit-text-fill-color:#11772c!important}
+#clmSendBg{position:fixed;inset:0;z-index:10001;background:rgba(20,20,30,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+#clmSendBox{background:#fff;color:#16161a;border-radius:18px;border-top:5px solid #e10600;padding:18px 20px;width:min(640px,100%);max-height:92vh;overflow:auto;box-shadow:0 24px 70px rgba(0,0,0,.35)}
+#clmSendBox h3{margin:0 0 12px;font-size:20px}
+#clmSendBox label{display:block;font-size:13px;font-weight:800;color:#3a3a42;margin:10px 0 4px}
+#clmSendBox label small{font-weight:600;color:#55555f}
+#clmSendBox input,#clmSendBox textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;border:1.5px solid #cfcfd6;border-radius:10px;padding:9px 11px;font:500 14.5px system-ui,sans-serif;color:#16161a;background:#fff}
+#clmSendBox textarea{font-family:ui-monospace,Consolas,monospace;font-size:13px;line-height:1.45}
+#clmSendBox .clm-note{font-size:12.5px;color:#55555f;margin:8px 0 0}
+#clmSendBox .clm-btns{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+#clmSendBox .clm-btns button{border:2px solid #e10600;background:#fff;color:#c40500;border-radius:999px;padding:9px 16px;font-weight:800;cursor:pointer}
+#clmSendBox .clm-btns button.go{background:#e10600;color:#fff}
+</style>
 <style id="lightTheme">
 /* ===== BRIGHT WHITE & RED THEME (Dec 11): white pages, fire-engine red, dark easy-to-read text. Turn off with the ☀ button. ===== */
 html.lt{--lt-red:#e10600;--lt-red2:#c40500;--lt-ink:#16161a;--lt-mute:#55555f;--lt-line:#e3e3e8;--lt-bg:#f4f4f6;
