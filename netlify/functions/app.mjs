@@ -92,6 +92,38 @@ export default async (req) => {
 
   // GET /api/fleet → trucks, trailers, today's crews and inspections, hookups, equipment from the Fleet App,
   // plus the alerts it pushed to /api/fleet-webhook. ?what=crews&date=2026-12-04 for another day.
+  // /api/insp → inspection history and repairs.
+  //   GET ?date=YYYY-MM-DD → that day's crews and whether each truck/trailer was inspected (from the Fleet App), plus every
+  //     problem CHIEF has seen (kept here, so it stays after the Fleet App clears it), each Open / Completed / Cleared in Fleet App
+  //   POST {key, done:true|false, note, by} → mark a problem complete (with what was done) or undo
+  if (path === "/api/insp") {
+    const store = strongStore(), KEY = "insp-issues";
+    const load = async () => (await store.get(KEY, { type: "json" })) || {};
+    if (req.method === "POST") {
+      const b = await req.json().catch(() => null); if (!b || !b.key) return json({ error: "key required" }, 400);
+      const all = await load(), it = all[b.key]; if (!it) return json({ error: "not found" }, 404);
+      if (b.done) it.done = { at: Date.now(), note: String(b.note || "").slice(0, 300), by: String(b.by || "").slice(0, 40) }; else delete it.done;
+      await store.setJSON(KEY, all); return json({ ok: true, item: it });
+    }
+    const q = new URL(req.url).searchParams, date = /^\d{4}-\d{2}-\d{2}$/.test(q.get("date") || "") ? q.get("date") : "";
+    const all = await load(); let day = null, err = "";
+    try {
+      const now = await fetchFleet("status", {}, { maxAgeMs: 60000 });
+      const seen = new Set();
+      for (const u of now.units || []) for (const p of u.problems || []) {
+        const k = `${u.id}|${p.item}|${p.opened || ""}`; seen.add(k);
+        const it = all[k] || (all[k] = { key: k, unit: u.id, type: u.type, item: p.item, opened: p.opened || "", firstSeen: Date.now() });
+        Object.assign(it, { note: p.note || "", severity: p.severity || "", priority: p.priority || "", fleetStatus: p.status || "Open", lastSeen: Date.now(), outOfService: !!u.outOfService, inspectedBy: (u.lastInspection && u.lastInspection.by) || it.inspectedBy || "" });
+        delete it.cleared;
+      }
+      for (const it of Object.values(all)) if (!seen.has(it.key) && !it.cleared) it.cleared = Date.now();
+      const cut = Date.now() - 120 * 864e5; for (const [k, it] of Object.entries(all)) if ((it.done ? it.done.at : it.cleared || it.lastSeen || 0) < cut) delete all[k];
+      await store.setJSON(KEY, all);
+      if (date) { const d = await fetchFleet("status", { date }, { maxAgeMs: 300000 }); day = { date, crews: d.crews || [] }; }
+    } catch (e) { err = String(e.message || e); }
+    return json({ day, issues: Object.values(all).sort((a, b) => String(b.opened || "").localeCompare(String(a.opened || ""))), error: err });
+  }
+
   if (path === "/api/fleet" && req.method === "GET") {
     const q = new URL(req.url).searchParams;
     const events = (await fleetEvents()).filter((e) => !/^fuelcard\./.test(e.event || "")).slice(0, 50);
@@ -105,4 +137,4 @@ export default async (req) => {
   return json({ error: "not found" }, 404);
 };
 
-export const config = { path: ["/api/state", "/api/ai", "/api/equipment", "/api/fleet", "/api/drive", "/api/otplan"] };
+export const config = { path: ["/api/state", "/api/ai", "/api/equipment", "/api/fleet", "/api/drive", "/api/otplan", "/api/insp"] };
