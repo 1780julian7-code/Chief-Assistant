@@ -37,6 +37,7 @@ export default async (req) => {
       const k = s(b.person, 60).toLowerCase(); const p = P.people[k] || (P.people[k] = { name: s(b.person, 60), checks: {}, notes: [] });
       if (b.stage && STAGES.includes(b.stage)) { if (p.stage !== b.stage) (p.history = p.history || []).push({ at: Date.now(), from: p.stage || "", to: b.stage }); p.stage = b.stage; }
       if (b.checks && typeof b.checks === "object") for (const [c, v] of Object.entries(b.checks)) { if (v) p.checks[s(c, 80)] = Date.now(); else delete p.checks[s(c, 80)]; }
+      if (b.company !== undefined) { const c = s(b.company, 40); if (c) p.company = c; else delete p.company; (p.history = p.history || []).push({ at: Date.now(), from: "", to: c === "fh" ? "Moved to Firehouse Movers" : c ? "Moved to LLC · " + c : "Company set back to automatic" }); }
       if (b.note) p.notes.unshift({ at: Date.now(), text: s(b.note, 500), by: s(b.by, 40) });
       if (b.removeNote) p.notes = p.notes.filter((n) => String(n.at) !== String(b.removeNote));
       // gift cards for good reviews, each with optional photos (photos saved on their own as "gift-photo:<id>")
