@@ -1,0 +1,73 @@
+// Crew Progress: each employee's path to crew lead — stage, skills checklist, notes, jobs worked (from the Fleet App's
+// daily crews) and the claims tied to them (every claim is tied to the crew that did the job, as soon as it comes in).
+//   GET  /api/progress            → { store:{people, links}, days:{date:[{lead,members,llc}]}, claims:[...], roster }
+//   POST /api/progress {person, stage?, checks?, note?, removeNote?}   → update one person's file
+//   POST /api/progress {claim, people:[names], lead}                    → tie a claim to who did it (or fix it)
+import { json, CORS, isAppUser, loadState, strongStore, fetchFleet, claimsData, claimJobs, crewHistory, dateToLocal } from "../lib/core.mjs";
+const s = (v, n = 120) => String(v == null ? "" : v).replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
+const STAGES = ["Mover", "Experienced mover", "Driver", "Lead in training", "Crew lead"];
+
+// Fleet App crews for past days, saved here so job counts keep growing (fills in up to 12 missing days per visit, 120 days back)
+async function crewDays() {
+  const st = strongStore(), days = (await st.get("progress-days", { type: "json" })) || {};
+  const today = dateToLocal(new Date()).slice(0, 10); let added = 0, ch = false;
+  for (let i = 1; i <= 120 && added < 12; i++) {
+    const d = dateToLocal(new Date(Date.now() - i * 864e5)).slice(0, 10);
+    if (days[d]) continue;
+    try { const r = await fetchFleet("status", { date: d }, { maxAgeMs: 0 }); days[d] = (r.crews || []).map((c) => ({ lead: c.lead || "", members: c.members || [], llc: !!c.llc })); added++; ch = true; } catch (e) { break; }
+  }
+  const cut = dateToLocal(new Date(Date.now() - 200 * 864e5)).slice(0, 10);
+  for (const k of Object.keys(days)) if (k < cut) { delete days[k]; ch = true; }
+  if (ch) await st.setJSON("progress-days", days);
+  return { days, today };
+}
+
+export default async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+  if (!isAppUser(req)) return json({ error: "unauthorized" }, 401);
+  const st = strongStore(), KEY = "progress";
+  const load = async () => (await st.get(KEY, { type: "json" })) || { people: {}, links: {} };
+
+  if (req.method === "POST") {
+    const b = await req.json().catch(() => null); if (!b) return json({ error: "bad request" }, 400);
+    const P = await load(); P.people = P.people || {}; P.links = P.links || {};
+    if (b.person) {
+      const k = s(b.person, 60).toLowerCase(); const p = P.people[k] || (P.people[k] = { name: s(b.person, 60), checks: {}, notes: [] });
+      if (b.stage && STAGES.includes(b.stage)) { if (p.stage !== b.stage) (p.history = p.history || []).push({ at: Date.now(), from: p.stage || "", to: b.stage }); p.stage = b.stage; }
+      if (b.checks && typeof b.checks === "object") for (const [c, v] of Object.entries(b.checks)) { if (v) p.checks[s(c, 80)] = Date.now(); else delete p.checks[s(c, 80)]; }
+      if (b.note) p.notes.unshift({ at: Date.now(), text: s(b.note, 500), by: s(b.by, 40) });
+      if (b.removeNote) p.notes = p.notes.filter((n) => String(n.at) !== String(b.removeNote));
+      p.notes = p.notes.slice(0, 60); p.updatedAt = Date.now();
+      await st.setJSON(KEY, P); return json({ ok: true, person: p });
+    }
+    if (b.claim) {
+      P.links[s(b.claim, 60)] = { people: (b.people || []).map((x) => s(x, 60)).filter(Boolean).slice(0, 12), lead: s(b.lead, 60), at: Date.now(), manual: true };
+      await st.setJSON(KEY, P); return json({ ok: true, link: P.links[s(b.claim, 60)] });
+    }
+    return json({ error: "nothing to do" }, 400);
+  }
+
+  // GET
+  const [P, { days }, cd] = await Promise.all([load(), crewDays(), claimsData()]);
+  let state = { jobs: [], crew: [] }; try { ({ state } = await loadState()); } catch (e) {}
+  const hist = await crewHistory().catch(() => ({}));
+  const refs = (cd.sm.claims || []).map((c) => c.ref);
+  const jobs = claimJobs(state, refs, hist);
+  const claims = [];
+  for (const c of cd.sm.claims || []) {
+    const key = "sm:" + c.num, link = (P.links || {})[key], js = jobs[String(c.ref || "").split("-")[0]] || [];
+    const auto = js.flatMap((j) => [[j.lead, true], [j.lead2, true], ...(j.more || []).map((m) => [m.lead, true]), ...(j.movers || []).map((m) => [m, false])]).filter(([n]) => n);
+    claims.push({ key, kind: "sm", num: c.num, customer: c.claimant, ref: c.ref, received: c.received, status: c.status, lifecycle: c.lifecycle, date: (js[0] && js[0].date) || "",
+      people: link ? link.people : [...new Set(auto.map(([n]) => n))], leads: link ? [link.lead].filter(Boolean) : [...new Set(auto.filter(([, l]) => l).map(([n]) => n))], manual: !!(link && link.manual),
+      items: ((cd.details[c.id] || {}).items || []).map((i) => [i.item || i.commodity, i.damage].filter(Boolean).join(" — ")).slice(0, 6) });
+  }
+  for (const f of cd.fleet || []) {
+    const key = "fl:" + (f.id || f.at), link = (P.links || {})[key];
+    const crew = [].concat(f.crew || []).filter(Boolean);
+    claims.push({ key, kind: "fleet", num: "Crew report", customer: f.customer || f.claimant || "", ref: f.jobNum || "", received: f.at ? dateToLocal(new Date(f.at)).slice(0, 10) : "", status: f.officeStatus || f.status || "", date: f.at ? dateToLocal(new Date(f.at)).slice(0, 10) : "",
+      people: link ? link.people : crew, leads: link ? [link.lead].filter(Boolean) : crew.slice(0, 1), manual: !!(link && link.manual), items: [].concat(f.items || []).map((i) => typeof i === "string" ? i : [i.item, i.damage].filter(Boolean).join(" — ")).slice(0, 6) });
+  }
+  return json({ store: P, days, claims, stages: STAGES, roster: (state.crew || []).map((c) => ({ name: c.name, short: c.short || "", role: c.role || "", company: c.company || "" })) });
+};
+
+export const config = { path: ["/api/progress"] };

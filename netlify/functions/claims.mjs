@@ -41,9 +41,16 @@ export default async (req) => {
       if (fresh.length) {
         let state = { jobs: [] }; try { ({ state } = await loadState()); } catch (e) {}
         const jobs = claimJobs(state, fresh.map((c) => c.ref), await crewHistory().catch(() => ({})));
-        const line = (c) => { const j = (jobs[c.ref] || [])[0]; return `${c.claimant} · #${c.ref}${j ? ` · ${j.date} ${[j.truck, j.lead].filter(Boolean).join(" ")}` : ""} · ${c.status}`; };
+        // who did the job: every lead and mover on it, tied to their Crew Progress file right away
+        const crewOf = (c) => { const js = jobs[String(c.ref || "").split("-")[0]] || []; const leads = [...new Set(js.flatMap((j) => [j.lead, j.lead2, ...(j.more || []).map((m) => m.lead)]).filter(Boolean))];
+          const movers = [...new Set(js.flatMap((j) => j.movers || []).filter((m) => m && !leads.includes(m)))]; return { js, leads, movers }; };
+        try { const pst = st(); const P = (await pst.get("progress", { type: "json" })) || { people: {}, links: {} }; P.links = P.links || {};
+          for (const c of fresh) { const { leads, movers } = crewOf(c); if ((leads.length || movers.length) && !P.links["sm:" + c.num]) P.links["sm:" + c.num] = { people: [...leads, ...movers], lead: leads[0] || "", at: Date.now(), auto: true }; }
+          await pst.setJSON("progress", P); } catch (e) {}
+        const line = (c) => { const { js, leads, movers } = crewOf(c), j = js[0];
+          return `${c.claimant} · #${c.ref}${j ? ` · ${j.date} · ${[j.truck, j.truck2].filter(Boolean).join(" & ")}` : ""} · ${c.status}\n${leads.length || movers.length ? `Crew: ${leads.map((x) => x + " (lead)").concat(movers).join(", ")} · added to Crew Progress` : "Crew not known yet: pick who did it in Crew Progress"}`; };
         const site = process.env.URL || "";
-        await notify({ kind: "claim", title: fresh.length === 1 ? `🧾 New claim: ${fresh[0].claimant}` : `🧾 ${fresh.length} new claims`, message: fresh.map(line).join("\n"), click: site ? site + "/#claims" : "", clickLabel: "Open claims" }).catch(() => {});
+        await notify({ kind: "claim", title: fresh.length === 1 ? `🧾 New claim: ${fresh[0].claimant}` : `🧾 ${fresh.length} new claims`, message: fresh.map(line).join("\n"), click: site ? site + "/#progress" : "", clickLabel: "Open Crew Progress" }).catch(() => {});
       }
       if (fresh.length || moved.length) await fleetPush("claims.changed", { added: fresh, changed: moved }).catch(() => {});
     }

@@ -16,10 +16,11 @@ import * as fleetWebhook from "../netlify/functions/fleet-webhook.mjs";
 import * as fuelcards from "../netlify/functions/fuelcards.mjs";
 import * as notifications from "../netlify/functions/notifications.mjs";
 import * as v1 from "../netlify/functions/v1.mjs";
+import * as progress from "../netlify/functions/progress.mjs";
 import * as vaults from "../netlify/functions/vaults.mjs";
 import { runAlerts } from "../netlify/functions/alerts.mjs";
 
-const ROUTES = [app, checkin, claims, confirmations, devices, eqevent, files, fleetWebhook, fuelcards, notifications, v1, vaults]
+const ROUTES = [app, checkin, claims, confirmations, devices, eqevent, files, fleetWebhook, fuelcards, notifications, v1, vaults, progress]
   .flatMap((m) => [].concat((m.config && m.config.path) || []).map((p) => ({ p, h: m.default })));
 function route(path) {
   for (const r of ROUTES) {
