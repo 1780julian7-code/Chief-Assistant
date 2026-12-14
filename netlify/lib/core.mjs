@@ -1081,23 +1081,36 @@ export function crewKindOfJob(state, j) {
 export async function syncInspIssues({ maxAgeMs = 60000 } = {}) {
   const st = strongStore(), all = (await st.get("insp-issues", { type: "json" })) || {}, now = await fetchFleet("status", {}, { maxAgeMs });
   const first = !Object.keys(all).length, changes = [], seen = new Set(), t = Date.now();
+  // the problem's note plus any repair notes / comments / fix note the Fleet App sends with it
+  const noteOf = (p) => [p.note, ...[].concat(p.notes || p.comments || p.updates || []).map((n) => typeof n === "string" ? n : [n.text || n.note || n.body || "", n.by || n.author ? "— " + (n.by || n.author) : ""].filter(Boolean).join(" ")), p.resolution || p.fixNote || p.repairNote || ""].filter(Boolean).join(" | ");
   const log = (it, kind, text, from, to) => { const c = { at: t, kind, text, from: from || "", to: to || "" }; (it.changes = it.changes || []).push(c); it.changes = it.changes.slice(-20); if (!first) changes.push({ ...c, key: it.key, unit: it.unit, item: it.item }); };
   for (const u of now.units || []) for (const p of u.problems || []) {
     const k = `${u.id}|${p.item}|${p.opened || ""}`; seen.add(k);
     let it = all[k];
-    if (!it) { it = all[k] = { key: k, unit: u.id, type: u.type, item: p.item, opened: p.opened || "", firstSeen: t }; log(it, "new", "New problem reported", "", p.note || ""); }
+    if (!it) { it = all[k] = { key: k, unit: u.id, type: u.type, item: p.item, opened: p.opened || "", firstSeen: t }; log(it, "new", "New problem reported", "", noteOf(p)); }
     else {
-      if ((it.note || "") !== (p.note || "")) log(it, "note", "Note updated", it.note, p.note || "");
+      if ((it.note || "") !== noteOf(p)) log(it, "note", "Note updated", it.note, noteOf(p));
       if ((it.fleetStatus || "Open") !== (p.status || "Open")) log(it, "status", "Status changed", it.fleetStatus || "Open", p.status || "Open");
       if ((it.severity || "") !== (p.severity || "") && it.severity !== undefined) log(it, "severity", "Severity changed", it.severity, p.severity || "");
       if (!!it.outOfService !== !!u.outOfService) log(it, "oos", u.outOfService ? "Unit put out of service" : "Unit back in service", "", "");
       if (it.cleared) log(it, "reopened", "Reopened in the Fleet App", "", "");
     }
-    Object.assign(it, { note: p.note || "", severity: p.severity || "", priority: p.priority || "", fleetStatus: p.status || "Open", lastSeen: t, outOfService: !!u.outOfService, inspectedBy: (u.lastInspection && u.lastInspection.by) || it.inspectedBy || "" });
+    Object.assign(it, { note: noteOf(p), severity: p.severity || "", priority: p.priority || "", fleetStatus: p.status || "Open", lastSeen: t, outOfService: !!u.outOfService, inspectedBy: (u.lastInspection && u.lastInspection.by) || it.inspectedBy || "" });
     delete it.cleared;
   }
   for (const it of Object.values(all)) if (!seen.has(it.key) && !it.cleared) { it.cleared = t; log(it, "fixed", "Closed in the Fleet App (fixed)", "", ""); }
   const cut = t - 120 * 864e5; for (const [k, it] of Object.entries(all)) if ((it.done ? it.done.at : it.cleared || it.lastSeen || 0) < cut) delete all[k];
   await st.setJSON("insp-issues", all);
   return { all, changes };
+}
+// a problem change the Fleet App pushes (note added, fixed, updated): saved on that problem so Inspections shows it
+export async function recordInspChange(d, event) {
+  const st = strongStore(), all = (await st.get("insp-issues", { type: "json" })) || {};
+  const unit = String(d.unit || "").toUpperCase(), item = String(d.item || d.problem || "").toLowerCase();
+  const it = Object.values(all).find((x) => x.unit === unit && (!item || String(x.item).toLowerCase() === item || String(d.title || "").toLowerCase().includes(String(x.item).toLowerCase()))) ;
+  if (!it) return false;
+  const fixed = /resolv|fix|clos|complet/i.test(event), text = String(d.note || d.body || d.text || d.message || "").slice(0, 400);
+  (it.changes = it.changes || []).push({ at: Date.now(), kind: fixed ? "fixed" : "note", text: fixed ? "Marked fixed in the Fleet App" + (d.by ? " by " + d.by : "") : "Note from the Fleet App" + (d.by ? " (" + d.by + ")" : ""), from: "", to: text });
+  it.changes = it.changes.slice(-20); if (fixed) it.cleared = it.cleared || Date.now();
+  await st.setJSON("insp-issues", all); return true;
 }
