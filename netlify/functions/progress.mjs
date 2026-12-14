@@ -67,7 +67,8 @@ export default async (req) => {
     claims.push({ key, kind: "fleet", num: "Crew report", customer: f.customer || f.claimant || "", ref: f.jobNum || "", received: f.at ? dateToLocal(new Date(f.at)).slice(0, 10) : "", status: f.officeStatus || f.status || "", date: f.at ? dateToLocal(new Date(f.at)).slice(0, 10) : "",
       people: link ? link.people : crew, leads: link ? [link.lead].filter(Boolean) : crew.slice(0, 1), manual: !!(link && link.manual), items: [].concat(f.items || []).map((i) => typeof i === "string" ? i : [i.item, i.damage].filter(Boolean).join(" — ")).slice(0, 6) });
   }
-  const reviews = Object.values((await st.get("reviews", { type: "json" })) || {}).map((r) => ({ name: r.name, date: r.date, stars: r.stars, source: r.source, job: r.job, crew: r.crew || [], text: (r.text || "").slice(0, 300) }));
+  const rvCut = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+  const reviews = Object.values((await st.get("reviews", { type: "json" })) || {}).filter((r) => String(r.date || "") >= rvCut).map((r) => ({ name: r.name, date: r.date, stars: r.stars, source: r.source, job: r.job, crew: r.crew || [], text: (r.text || "").slice(0, 300) }));
   return json({ store: P, days, claims, reviews, stages: STAGES, roster: (state.crew || []).map((c) => ({ name: c.name, short: c.short || "", role: c.role || "", company: c.company || "" })) });
 };
 
