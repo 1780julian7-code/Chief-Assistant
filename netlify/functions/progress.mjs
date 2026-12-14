@@ -2,6 +2,8 @@
 // daily crews) and the claims tied to them (every claim is tied to the crew that did the job, as soon as it comes in).
 //   GET  /api/progress            → { store:{people, links}, days:{date:[{lead,members,llc}]}, claims:[...], roster }
 //   POST /api/progress {person, stage?, checks?, note?, removeNote?}   → update one person's file
+//   POST /api/progress {person, gift:{date,amount,card,reason,reviews}} | {person, removeGift} | {person, giftPhoto:{gift,data}} | {person, removePhoto:{gift,photo}}
+//   GET  /api/progress/photo?id=  → { data } (a gift-card photo)
 //   POST /api/progress {claim, people:[names], lead}                    → tie a claim to who did it (or fix it)
 import { json, CORS, isAppUser, loadState, strongStore, fetchFleet, claimsData, claimJobs, crewHistory, dateToLocal } from "../lib/core.mjs";
 const s = (v, n = 120) => String(v == null ? "" : v).replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
@@ -37,6 +39,18 @@ export default async (req) => {
       if (b.checks && typeof b.checks === "object") for (const [c, v] of Object.entries(b.checks)) { if (v) p.checks[s(c, 80)] = Date.now(); else delete p.checks[s(c, 80)]; }
       if (b.note) p.notes.unshift({ at: Date.now(), text: s(b.note, 500), by: s(b.by, 40) });
       if (b.removeNote) p.notes = p.notes.filter((n) => String(n.at) !== String(b.removeNote));
+      // gift cards for good reviews, each with optional photos (photos saved on their own as "gift-photo:<id>")
+      p.gifts = p.gifts || [];
+      if (b.gift && typeof b.gift === "object") p.gifts.unshift({ id: crypto.randomUUID().slice(0, 12), at: Date.now(), date: s(b.gift.date, 10), amount: s(b.gift.amount, 20), card: s(b.gift.card, 40), reason: s(b.gift.reason, 300), reviews: (b.gift.reviews || []).map((x) => s(x, 120)).slice(0, 20), by: s(b.by, 40), photos: [] });
+      if (b.removeGift) { const g = p.gifts.find((x) => x.id === b.removeGift); if (g) for (const ph of g.photos || []) await st.delete("gift-photo:" + ph).catch(() => {}); p.gifts = p.gifts.filter((x) => x.id !== b.removeGift); }
+      if (b.giftPhoto && b.giftPhoto.gift) {
+        const g = p.gifts.find((x) => x.id === b.giftPhoto.gift), data = String(b.giftPhoto.data || "");
+        if (!g) return json({ error: "gift not found" }, 404);
+        if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(data) || data.length > 1_500_000) return json({ error: "photo too big or not an image" }, 400);
+        if ((g.photos || []).length >= 8) return json({ error: "8 photos max per gift card" }, 400);
+        const id = crypto.randomUUID().slice(0, 12); await st.setJSON("gift-photo:" + id, { data, at: Date.now() }); (g.photos = g.photos || []).push(id);
+      }
+      if (b.removePhoto && b.removePhoto.gift) { const g = p.gifts.find((x) => x.id === b.removePhoto.gift); if (g) { g.photos = (g.photos || []).filter((x) => x !== b.removePhoto.photo); await st.delete("gift-photo:" + b.removePhoto.photo).catch(() => {}); } }
       p.notes = p.notes.slice(0, 60); p.updatedAt = Date.now();
       await st.setJSON(KEY, P); return json({ ok: true, person: p });
     }
@@ -48,6 +62,8 @@ export default async (req) => {
   }
 
   // GET
+  const url = new URL(req.url);
+  if (url.pathname.endsWith("/photo")) { const id = s(url.searchParams.get("id"), 20); const ph = id ? await st.get("gift-photo:" + id, { type: "json" }) : null; return ph ? json({ data: ph.data }) : json({ error: "not found" }, 404); }
   const [P, { days }, cd] = await Promise.all([load(), crewDays(), claimsData()]);
   let state = { jobs: [], crew: [] }; try { ({ state } = await loadState()); } catch (e) {}
   const hist = await crewHistory().catch(() => ({}));
@@ -72,4 +88,4 @@ export default async (req) => {
   return json({ store: P, days, claims, reviews, stages: STAGES, roster: (state.crew || []).map((c) => ({ name: c.name, short: c.short || "", role: c.role || "", company: c.company || "" })) });
 };
 
-export const config = { path: ["/api/progress"] };
+export const config = { path: ["/api/progress", "/api/progress/photo"] };
