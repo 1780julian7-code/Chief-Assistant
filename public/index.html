@@ -7566,6 +7566,24 @@ html body.pro header.fhhero{min-height:0!important}
         <div class="ix-who"><b>${E(c.lead)}</b><small>${E((c.members||[]).join(" · ")||"No movers listed")}</small></div>
         <div class="ix-units">${unit("Trailer",c.trailer,c.trailerInspected,x.tr,false)}${unit("Truck",c.truck,c.truckInspected,x.tk,c.llc)}</div>
         <div class="ix-foot">${j?`<span>First job <b>${E(j.arrive||j.time||"")}</b></span><span>${E(j.customer||"#"+j.smNum)}</span>`:`<span>No job in CHIEF today</span>`}</div></article>`; }).join("");
+    // every truck + trailer combination (today's crews and the Fleet App's hookups), with each unit inspected or not
+    const combos=()=>{ const uOf=id=>units.find(u=>u.id===id)||units.find(u=>num(u.id)===num(id)&&String(u.id).slice(0,3)===String(id).slice(0,3));
+      const rows=[], seen=new Set();
+      crews.forEach(c=>{ const key=(c.truck||"LLC")+"|"+(c.trailer||""); seen.add(c.trailer||key);
+        rows.push({truck:c.truck, trailer:c.trailer, llc:!!c.llc, lead:c.lead, tIns:c.truckInspected, rIns:c.trailerInspected, tU:c.truck?uOf(c.truck):null, rU:c.trailer?uOf(c.trailer):null, crew:true}); });
+      hooks.filter(h=>h.trailer&&!seen.has(h.trailer)).forEach(h=>{ const tU=h.truck?uOf(h.truck):null, rU=uOf(h.trailer);
+        rows.push({truck:h.truck, trailer:h.trailer, llc:!!h.llc, lead:"", tIns:tU?!!tU.inspectedToday:null, rIns:rU?!!rU.inspectedToday:null, tU, rU, crew:false}); });
+      if(!rows.length) return "";
+      const needT=r=>r.truck&&!r.llc&&!/llc/i.test(r.truck), cell=(id,ins,u,need)=>{ if(!id) return `<td class="na">${need===false?"LLC truck":"—"}</td>`;
+        const x=u&&u.outOfService; return `<td><b>${E(id)}</b> ${x?`<span class="cb x">⛔ Out of service</span>`:ins?`<span class="cb y">✓ Inspected</span>`:`<span class="cb n">✗ Not inspected</span>`}</td>`; };
+      const st=r=>{ const down=(r.tU&&r.tU.outOfService)||(r.rU&&r.rU.outOfService); if(down) return 0; const ok=(!r.trailer||r.rIns)&&(!needT(r)||r.tIns); return ok?2:1; };
+      rows.sort((a,b)=>(b.crew-a.crew)||(st(a)-st(b))||String(a.trailer).localeCompare(String(b.trailer),undefined,{numeric:true}));
+      const done=rows.filter(r=>r.crew&&st(r)===2).length, crewRows=rows.filter(r=>r.crew).length;
+      return `<div class="ix-combos"><div class="ix-combos-h"><h4>🚛 Truck &amp; trailer combinations</h4><span>${done} of ${crewRows} working today fully inspected</span></div>
+        <table><thead><tr><th>Truck</th><th></th><th>Trailer</th><th>Crew lead</th><th>Status</th></tr></thead><tbody>${rows.map(r=>{ const s2=st(r);
+          return `<tr class="${r.crew?"":"idle"} s${s2}">${needT(r)?cell(r.truck,r.tIns,r.tU,true):`<td class="na">${r.truck&&!/llc/i.test(r.truck)?E(r.truck)+" · ":""}${r.llc?"LLC truck":"No truck"} · no inspection needed</td>`}<td class="ar">→</td>${cell(r.trailer,r.rIns,r.rU,true)}
+            <td>${r.lead?E(r.lead):`<span class="na">Not working today</span>`}${r.llc?` <span class="cb l">LLC</span>`:""}</td>
+            <td>${s2===0?`<span class="cb x">⛔ Grounded</span>`:s2===2?`<span class="cb y">✓ Ready</span>`:r.crew?`<span class="cb n">● Needs inspection</span>`:`<span class="cb m">Parked</span>`}</td></tr>`; }).join("")}</tbody></table></div>`; };
     const tone=e=>({unsafe:"r",claim:"r",issues:"a",missed:"a",equipment:"a",request:"a",test:"g",inspection:"g"}[e]||"");
     const evRows=evs.slice(0,12).map(x=>{ const d=x.data||{}; return `<div class="ix-item ${tone(x.event)}"><b>${E(LBL[x.event]||x.event)}</b>${d.unit?" · "+E(d.unit):""}<small>${E(tm(x.receivedAt||x.sentAt))}${d.title?" · "+E(d.title):""}</small>${d.body?`<small>${E(String(d.body).slice(0,160))}</small>`:""}</div>`; }).join("");
     const li=u=>typeof u.lastInspection==="object"&&u.lastInspection?(u.lastInspection.at||u.lastInspection.time||u.lastInspection.date):u.lastInspection;
@@ -7576,6 +7594,7 @@ html body.pro header.fhhero{min-height:0!important}
           <div class="ix-chips">${chip("all","All")}${chip("wait","Waiting")}${chip("down","Grounded")}${chip("ok","Cleared")}</div></div>
         <div class="ix-clock">${clock("Firehouse",390,false)}${clock("LLC",450,true)}</div></section>
       <div class="ix-meta"><span>${F&&F.asOf?"Fleet App · updated "+E(tm(F.asOf)):err?"⚠ "+E(err):""}</span><button type="button" class="dc-btn sm" id="inRefresh">${busy?"Refreshing…":"↻ Refresh"}</button></div>
+      ${combos()}
       <div class="ix-main"><div class="ix-bays">${bays||`<div class="ix-empty">No crews here.</div>`}</div>
         <aside class="ix-rail">
           <div class="ix-panel ${bad.length?"red":""}"><h4>Out of service <span>${bad.length||"none"}</span></h4>${bad.map(u=>`<div class="ix-item"><b>⛔ ${E(u.id)}</b><small>${E((u.problems||[]).map(p=>p.item+": "+p.status+(p.note?" ("+p.note+")":"")).join("; ")||u.description||"Out of service")}</small>${ago(li(u))?`<small>Last inspection ${E(ago(li(u)))}</small>`:""}</div>`).join("")||`<div class="ix-empty">✓ All trucks and trailers good to go.</div>`}</div>
@@ -9456,6 +9475,26 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
   setInterval(()=>{ if(sec.classList.contains("on")&&!document.hidden&&!editing) load(); },5*60000);
 })();
 </script>
+<style id="ixCombosCss">
+#pg-inspect .ix-combos{background:#fff;border:1px solid #e3e3e8;border-top:4px solid #e10600;border-radius:16px;padding:14px 16px;margin:0 0 16px;box-shadow:0 3px 12px rgba(20,20,30,.06);overflow-x:auto}
+#pg-inspect .ix-combos-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+#pg-inspect .ix-combos-h h4{margin:0;font-size:18px;color:#16161a!important;-webkit-text-fill-color:#16161a!important}
+#pg-inspect .ix-combos-h span{font-size:13.5px;font-weight:700;color:#55555f!important;-webkit-text-fill-color:#55555f!important}
+#pg-inspect .ix-combos table{width:100%;border-collapse:collapse;font-size:14.5px;min-width:620px}
+#pg-inspect .ix-combos th{text-align:left;font-size:12px;letter-spacing:.06em;text-transform:uppercase;padding:8px;background:#fdecec;color:#9e0400!important;-webkit-text-fill-color:#9e0400!important}
+#pg-inspect .ix-combos td{padding:8px;border-top:1px solid #ececf0;color:#16161a!important;-webkit-text-fill-color:#16161a!important;white-space:nowrap}
+#pg-inspect .ix-combos td b{font-weight:800;margin-right:4px}
+#pg-inspect .ix-combos td.ar{color:#9a9aa3!important;-webkit-text-fill-color:#9a9aa3!important;width:20px;padding:8px 2px}
+#pg-inspect .ix-combos .na{color:#7a7a84!important;-webkit-text-fill-color:#7a7a84!important}
+#pg-inspect .ix-combos tr.idle td{background:#fafafb}
+#pg-inspect .ix-combos tr.s0 td{background:#fff3f2}
+#pg-inspect .ix-combos .cb{display:inline-block;font-size:12px;font-weight:800;border-radius:999px;padding:2px 9px;border:1px solid}
+#pg-inspect .ix-combos .cb.y{background:#ecfdf3;border-color:#bbf7d0;color:#11772c!important;-webkit-text-fill-color:#11772c!important}
+#pg-inspect .ix-combos .cb.n{background:#fff1f0;border-color:#f5b4b0;color:#b00400!important;-webkit-text-fill-color:#b00400!important}
+#pg-inspect .ix-combos .cb.x{background:#b00400;border-color:#b00400;color:#fff!important;-webkit-text-fill-color:#fff!important}
+#pg-inspect .ix-combos .cb.l{background:#eef2ff;border-color:#c7d2fe;color:#3730a3!important;-webkit-text-fill-color:#3730a3!important}
+#pg-inspect .ix-combos .cb.m{background:#f1f1f4;border-color:#e3e3e8;color:#55555f!important;-webkit-text-fill-color:#55555f!important}
+</style>
 <style id="lightTheme">
 /* ===== BRIGHT WHITE & RED THEME (Dec 11): white pages, fire-engine red, dark easy-to-read text. Turn off with the ☀ button. ===== */
 html.lt{--lt-red:#e10600;--lt-red2:#c40500;--lt-ink:#16161a;--lt-mute:#55555f;--lt-line:#e3e3e8;--lt-bg:#f4f4f6;
