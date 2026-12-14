@@ -7,14 +7,19 @@ const iso = (d) => { const t = Date.parse(d); return isNaN(t) ? "" : new Date(t)
 
 export default async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
-  if (!isAppUser(req)) return json({ error: "unauthorized" }, 401);
   const st = strongStore(), KEY = "reviews";
+  // one-time import key (15 min) so a logged-in SmartMoving page can hand over a big batch of reviews
+  let viaKey = false;
+  const tk = req.headers.get("x-import-token");
+  if (tk && req.method === "PUT") { const k = await st.get("reviews-import", { type: "json" }).catch(() => null); viaKey = !!(k && k.tok && k.tok === tk && k.exp > Date.now()); }
+  if (!viaKey && !isAppUser(req)) return json({ error: "unauthorized" }, 401);
+  if (req.method === "POST") { const tok = crypto.randomUUID(); await st.setJSON("reviews-import", { tok, exp: Date.now() + 15 * 60e3 }); return json({ ok: true, tok }); }
   const all = (await st.get(KEY, { type: "json" })) || {};
   if (req.method === "PUT") {
     const b = await req.json().catch(() => null); if (!b || !Array.isArray(b.reviews)) return json({ error: "reviews required" }, 400);
-    const first = !Object.keys(all).length, fresh = [];
+    const first = !Object.keys(all).length || viaKey, fresh = [];
     let hist = {}; try { hist = await crewHistory(); } catch (e) {}
-    for (const r of b.reviews.slice(0, 60)) {
+    for (const r of b.reviews.slice(0, viaKey ? 1000 : 60)) {
       const name = s(r.name, 80), date = iso(r.date) || s(r.date, 20), job = s(r.job, 20); if (!name) continue;
       const key = `${name}|${date}|${job}`.toLowerCase();
       let crew = (Array.isArray(r.crew) ? r.crew : []).map((x) => s(x, 60)).filter(Boolean).slice(0, 12);

@@ -21,7 +21,7 @@ export const json = (data, status = 200, extra = {}) =>
   });
 export const CORS = {
   "access-control-allow-origin": "*",
-  "access-control-allow-headers": "content-type, x-api-key, authorization, x-chief-pass",
+  "access-control-allow-headers": "content-type, x-api-key, authorization, x-chief-pass, x-import-token",
   "access-control-allow-methods": "GET, POST, PATCH, PUT, DELETE, OPTIONS",
 };
 
