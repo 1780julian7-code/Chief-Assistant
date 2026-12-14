@@ -1,0 +1,40 @@
+// Reviews from SmartMoving → Smart Reputation (Google and SmartMoving reviews), read by the Firehouse extension every 2 hours.
+//   GET /api/reviews             → { reviews:[{key,name,date,stars,source,job,text,crew,at}] } newest first, last 200 days
+//   PUT /api/reviews {reviews}   → saves them; a new 5-star review → phone alert naming the crew (credited in Crew Progress)
+import { json, CORS, isAppUser, notify, strongStore, crewHistory } from "../lib/core.mjs";
+const s = (v, n = 120) => String(v == null ? "" : v).replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
+const iso = (d) => { const t = Date.parse(d); return isNaN(t) ? "" : new Date(t).toISOString().slice(0, 10); };
+
+export default async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+  if (!isAppUser(req)) return json({ error: "unauthorized" }, 401);
+  const st = strongStore(), KEY = "reviews";
+  const all = (await st.get(KEY, { type: "json" })) || {};
+  if (req.method === "PUT") {
+    const b = await req.json().catch(() => null); if (!b || !Array.isArray(b.reviews)) return json({ error: "reviews required" }, 400);
+    const first = !Object.keys(all).length, fresh = [];
+    let hist = {}; try { hist = await crewHistory(); } catch (e) {}
+    for (const r of b.reviews.slice(0, 60)) {
+      const name = s(r.name, 80), date = iso(r.date) || s(r.date, 20), job = s(r.job, 20); if (!name) continue;
+      const key = `${name}|${date}|${job}`.toLowerCase();
+      let crew = (Array.isArray(r.crew) ? r.crew : []).map((x) => s(x, 60)).filter(Boolean).slice(0, 12);
+      if (!crew.length && job) { const h = (hist[job.split("-")[0]] || []).find((x) => x.smNum === job) || (hist[job.split("-")[0]] || [])[0]; if (h) crew = [h.lead, h.lead2, ...(h.movers || [])].filter(Boolean); }
+      const rec = { key, name, date, stars: Math.max(0, Math.min(5, +r.stars || 0)), source: /google/i.test(r.source) ? "Google" : /internal|smartmoving/i.test(r.source || "") ? "SmartMoving" : s(r.source, 30) || "SmartMoving", job, text: s(r.text, 1200), crew };
+      if (!all[key]) { rec.at = Date.now(); all[key] = rec; if (!first) fresh.push(rec); }
+      else Object.assign(all[key], { stars: rec.stars, text: rec.text || all[key].text, crew: crew.length ? crew : all[key].crew });
+    }
+    const cut = new Date(Date.now() - 200 * 864e5).toISOString().slice(0, 10);
+    for (const [k, v] of Object.entries(all)) if (v.date && v.date < cut) delete all[k];
+    await st.setJSON(KEY, all);
+    const five = fresh.filter((r) => r.stars >= 5);
+    if (five.length) {
+      const site = process.env.URL || "";
+      const line = (r) => `${r.name} (${r.source})${r.job ? " · #" + r.job : ""}${r.crew.length ? "\nCrew: " + r.crew.join(", ") : ""}${r.text ? "\n“" + r.text.slice(0, 160) + (r.text.length > 160 ? "…" : "") + "”" : ""}`;
+      await notify({ kind: "review", title: five.length === 1 ? `⭐ 5-star review: ${five[0].name}` : `⭐ ${five.length} new 5-star reviews`, message: five.slice(0, 5).map(line).join("\n\n"), click: site ? site + "/#progress" : "", clickLabel: "Open Crew Progress" }).catch(() => {});
+    }
+    return json({ ok: true, count: Object.keys(all).length, fresh: fresh.length });
+  }
+  return json({ reviews: Object.values(all).sort((a, b) => String(b.date).localeCompare(String(a.date))) });
+};
+
+export const config = { path: ["/api/reviews"] };

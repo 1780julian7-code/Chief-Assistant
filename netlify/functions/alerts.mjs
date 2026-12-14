@@ -139,6 +139,9 @@ export async function runAlerts(now = new Date()) {
     } catch (e) { /* try again next run */ }
   }
 
+  // Monday morning: last week's report is ready to print
+  try { const wd = new Date(today + "T12:00:00Z").getUTCDay(); if (wd === 1 && dateToLocal(now).slice(11, 16) >= "07:30" && !log["weekly:" + today]) jobs.push({ key: "weekly:" + today, title: "🖨 Weekly report ready", message: "Last week's 5-star reviews, claims, inspections and crew progression, ready to print.", click: (process.env.URL || "") + "/#weekly", clickLabel: "Open the report" }); } catch (e) {}
+
   // All of today's jobs done: one celebration alert to your phone (again if more jobs are added and finished later)
   try {
     const todays = (state.jobs || []).filter((j) => j.date === today && (j.customer || j.smNum) && !j.gone && !j.smCancelled);
