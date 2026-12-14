@@ -31,11 +31,11 @@ export default async (req) => {
     const cut = new Date(Date.now() - 200 * 864e5).toISOString().slice(0, 10);
     for (const [k, v] of Object.entries(all)) if (v.date && v.date < cut) delete all[k];
     await st.setJSON(KEY, all);
-    const five = fresh.filter((r) => r.stars >= 5);
+    const five = fresh; // every new review, any number of stars
     if (five.length) {
       const site = process.env.URL || "";
-      const line = (r) => `${r.name} (${r.source})${r.job ? " · #" + r.job : ""}${r.crew.length ? "\nCrew: " + r.crew.join(", ") : ""}${r.text ? "\n“" + r.text.slice(0, 160) + (r.text.length > 160 ? "…" : "") + "”" : ""}`;
-      await notify({ kind: "review", title: five.length === 1 ? `⭐ 5-star review: ${five[0].name}` : `⭐ ${five.length} new 5-star reviews`, message: five.slice(0, 5).map(line).join("\n\n"), click: site ? site + "/#progress" : "", clickLabel: "Open Crew Progress" }).catch(() => {});
+      const line = (r) => `${"★".repeat(r.stars)}${r.stars <= 3 ? " ⚠️" : ""} ${r.name} (${r.source})${r.job ? " · #" + r.job : ""}${r.crew.length ? "\nCrew: " + r.crew.join(", ") : ""}${r.text ? "\n“" + r.text.slice(0, 160) + (r.text.length > 160 ? "…" : "") + "”" : ""}`;
+      await notify({ kind: "review", title: five.length === 1 ? `${five[0].stars <= 3 ? "⚠️ " + five[0].stars + "-star" : "⭐ " + five[0].stars + "-star"} review: ${five[0].name}` : `⭐ ${five.length} new reviews${five.some((r) => r.stars <= 3) ? " (includes a low one)" : ""}`, message: five.slice(0, 5).map(line).join("\n\n"), click: site ? site + "/#progress" : "", clickLabel: "Open Crew Progress" }).catch(() => {});
     }
     return json({ ok: true, count: Object.keys(all).length, fresh: fresh.length });
   }
