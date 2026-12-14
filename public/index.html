@@ -9529,6 +9529,9 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
 #pg-progress .prv{display:inline-flex;border:1.5px solid #cfcfd6;border-radius:999px;overflow:hidden}
 #pg-progress .prv button{border:0!important;border-radius:0!important;background:#fff!important;color:#16161a!important;padding:7px 12px;font-weight:700;cursor:pointer}
 #pg-progress .prv button.on{background:#e10600!important;color:#fff!important}
+#pg-progress .pf-h{margin:22px 0 2px;font:800 16px Arial,sans-serif;color:#16161a;border-left:5px solid #e10600;padding-left:9px}
+#pg-progress .pf-h small{color:#55555f;font-weight:700}
+#pg-progress tr.grp td{background:#fff3f2!important;color:#b00400!important;font-weight:800;font-size:13px;padding:9px 10px!important;border-top:2px solid #e10600}
 #pg-progress .pf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-top:12px}
 #pg-progress .pf{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:3px;padding:14px 14px 12px;border-radius:12px;background:#fff;border:1px solid #e3e3e8;border-top:5px solid #f5b400;box-shadow:0 1px 2px rgba(0,0,0,.05);color:#16161a}
 #pg-progress .pf:hover{border-color:#e10600;border-top-color:#e10600;box-shadow:0 4px 14px rgba(225,6,0,.12)}
@@ -9660,6 +9663,7 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
       p.cl30=p.claims.filter(c=>(c.date||isoOf(c.received))>=cut90); p.c90=p.claims.filter(c=>(c.date||isoOf(c.received))>=cut90).length; p.last=p.days[p.days.length-1]||"";
       p.revPct=p.reviews.length?Math.max(0,Math.min(1,(+p.avg-3)/2-p.low.length*.1)):.5; p.jobPct=Math.min(1,p.days.length/LEAD_JOBS); p.claimPct=p.c90===0?1:p.c90===1?.5:0;
       p.ready=p.si>=4?1:Math.round((p.jobPct*.3+p.claimPct*.35+p.revPct*.35)*100)/100; p.rate=p.days.length?Math.round(p.claims.length/p.days.length*1000)/10:0; });
+    out.forEach(p=>{ p.llcCo=coOf(p); if(p.llcCo&&!/llc/i.test(p.company||"")) p.company=(p.company?p.company+" · ":"")+"LLC"; });
     return out.filter(p=>p.days.length||p.claims.length||p.role); }
   // ---- one printable page per employee: where they are, what's left to become a crew lead, jobs, claims, reviews, skills, notes ----
   function reportHtml(p){ const ck=(p.file&&p.file.checks)||{}, today=new Date().toISOString().slice(0,10), cut30=new Date(Date.now()-30*864e5).toISOString().slice(0,10);
@@ -9715,10 +9719,10 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
         <span class="sp"></span><select id="prSort" style="border:1.5px solid #cfcfd6;border-radius:999px;padding:7px 12px;font:inherit">${[["ready","Sort: closest to lead"],["claims","Sort: most claims"],["jobs","Sort: most jobs"],["name","Sort: name"]].map(([k,l])=>`<option value="${k}" ${sort===k?"selected":""}>${l}</option>`).join("")}</select>
         <span class="prv"><button data-prview="folders" class="${view==="folders"?"on":""}">📁 Folders</button><button data-prview="list" class="${view==="list"?"on":""}">☰ List</button></span><button id="prCsv">⬇ Export</button><button id="prPrintAll" style="background:#e10600;color:#fff">🖨 Print reports (${list.length})</button></div>
       ${view==="folders"?folders(list):""}<div class="pr-card" ${view==="folders"?"hidden":""}><table><thead><tr><th>Name</th><th>Stage</th><th>Jobs</th><th>As lead</th><th>Claims (30 days)</th><th>Claims total</th><th>⭐ Reviews (30 days)</th><th>Ready for lead</th></tr></thead><tbody>
-      ${list.map(p=>`<tr class="row" data-pro="${E(p.key)}"><td class="nm"><b>${E(p.name)}</b>${/llc/i.test(p.company)?`<span class="tag">LLC</span>`:""}${((p.file&&p.file.gifts)||[]).length?` <span title="Gift cards" style="font-size:12px">🎁${p.file.gifts.length>1?"×"+p.file.gifts.length:""}</span>`:""}<small>${p.last?"Last worked "+E(dl(p.last)):"No jobs in the Fleet App yet"}</small></td>
+      ${groups(list).map(([gt,ps])=>`<tr class="grp"><td colspan="8">${gt} <small>(${ps.length})</small></td></tr>`+ps.map(p=>`<tr class="row" data-pro="${E(p.key)}"><td class="nm"><b>${E(p.name)}</b>${/llc/i.test(p.company)?`<span class="tag">${E(p.llcCo||"LLC")}</span>`:""}${((p.file&&p.file.gifts)||[]).length?` <span title="Gift cards" style="font-size:12px">🎁${p.file.gifts.length>1?"×"+p.file.gifts.length:""}</span>`:""}<small>${p.last?"Last worked "+E(dl(p.last)):"No jobs in the Fleet App yet"}</small></td>
         <td><span class="stg s${p.si}">${E(p.stage)}</span></td><td>${p.days.length}</td><td>${p.led.length}</td>
         <td class="${p.c90===0?"cl0":p.c90===1?"cl1":"cl2"}">${p.c90}</td><td>${p.claims.length}${p.claimsLead.length?` <small>(${p.claimsLead.length} as lead)</small>`:""}</td><td class="${p.low.length?"cl2":p.reviews.length?"cl0":""}">${p.reviews.length?p.reviews.length+` <small>${p.avg}★${p.low.length?" · "+p.low.length+" low":""}</small>`:"—"}</td>
-        <td>${p.si>=4?`<span class="stg s4">Crew lead</span>`:`<div class="rd"><i><u style="width:${Math.round(p.ready*100)}%"></u></i><em>${Math.round(p.ready*100)}%</em></div>`}</td></tr>`).join("")||`<tr><td colspan="8">Nobody here.</td></tr>`}
+        <td>${p.si>=4?`<span class="stg s4">Crew lead</span>`:`<div class="rd"><i><u style="width:${Math.round(p.ready*100)}%"></u></i><em>${Math.round(p.ready*100)}%</em></div>`}</td></tr>`).join("")).join("")||`<tr><td colspan="8">Nobody here.</td></tr>`}
       </tbody></table><p style="color:#55555f;font-size:12.5px;margin:10px 0 0">Jobs come from the Fleet App's daily crews (${nDays} days so far, filling in as you visit). Claims are tied to everyone on the job's crew as soon as they come in. Ready for lead = jobs (${LEAD_JOBS}) 30% · no claims in 30 days 35% · customer reviews (last 30 days) 35%.</p></div>`; }
   function detail(key){ const p=people().find(x=>x.key===key); if(!p) return; open=key;
     let bg=document.getElementById("prBg"); if(!bg){ document.body.insertAdjacentHTML("beforeend",`<div id="prBg"><div id="prBox"></div></div>`); bg=document.getElementById("prBg"); bg.addEventListener("click",e=>{ if(e.target===bg) closeD(); }); bgEvents(bg); }
@@ -9766,9 +9770,17 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
   function confirmBox(btn){ if(btn.dataset.armed&&Date.now()-btn.dataset.armed<4000) return true; btn.dataset.armed=Date.now(); btn.textContent="Tap again to delete"; btn.classList.add("armed"); setTimeout(()=>{ if(btn.isConnected){ btn.textContent="✕"; btn.classList.remove("armed"); delete btn.dataset.armed; } },4000); return false; }
   async function addPhotos(p,giftId,files){ let n=0; for(const f of [...files].slice(0,8)){ try{ const d=await shrink(f); await api("/api/progress",{method:"POST",body:{person:p.name,giftPhoto:{gift:giftId,data:d}}}); n++; }catch(e){ toast("A photo couldn't be added: "+(e.message||e)); } } if(n) toast(n+" photo"+(n>1?"s":"")+" added"); await load(); }
   // ---- folders: one folder per employee, and the profile split into folder tabs ----
-  function folders(list){ return `<div class="pf-grid">${list.map(p=>{ const g=((p.file&&p.file.gifts)||[]).length, d=((p.file&&p.file.docs)||[]).length;
-      return `<button class="pf" data-pro="${E(p.key)}"><span class="pf-ic">📁</span><b>${E(p.name)}</b><small>${E(p.stage)}${/llc/i.test(p.company)?" · LLC":""}</small>
-        <span class="pf-m"><i>${p.days.length} jobs</i><i class="${p.c90?"bad":""}">${p.c90} claim${p.c90===1?"":"s"}</i><i>⭐ ${p.reviews.length} review${p.reviews.length===1?"":"s"}</i>${g?`<i>🎁 ${g}</i>`:""}${d?`<i>📄 ${d}</i>`:""}</span></button>`; }).join("")||`<div class="pr-card">Nobody here.</div>`}</div>`; }
+  // Firehouse movers first, then each LLC company on its own
+  const LLCS=[[/^A\s*&\s*H\b|^A&H|hauling/i,"A & H Hauling"],[/^AMG\b/i,"AMG"],[/^JNM\b/i,"JNM"],[/^STJ\b/i,"STJ"]];
+  function coOf(p){ const names=[p.name,...p.alias,p.company||""]; for(const [re,co] of LLCS) if(names.some(n=>re.test(String(n).replace(/^[\s*]+/,"")))) return co;
+    if(/llc/i.test(p.company||"")) return "LLC"; const m=(state.settings&&state.settings.crewKind)||{}; const k=String(p.name).split(/\s+/)[0].toLowerCase().replace(/[^a-z]/g,""); if(p.led.length&&m[k]==="llc") return "LLC"; return ""; }
+  function groups(list){
+    const fh=list.filter(p=>!p.llcCo), out=[]; if(fh.length) out.push(["🚒 Firehouse Movers",fh]);
+    const cos=[...new Set(list.filter(p=>p.llcCo).map(p=>p.llcCo))].sort((a,b)=>(a==="LLC")-(b==="LLC")||a.localeCompare(b));
+    cos.forEach(co=>out.push([`🤝 LLC · ${co==="LLC"?"company not set":co}`,list.filter(p=>p.llcCo===co)])); return out; }
+  function folders(list){ return groups(list).map(([gt,ps])=>`<h3 class="pf-h">${gt} <small>(${ps.length})</small></h3><div class="pf-grid">${ps.map(p=>{ const g=((p.file&&p.file.gifts)||[]).length, d=((p.file&&p.file.docs)||[]).length;
+      return `<button class="pf" data-pro="${E(p.key)}"><span class="pf-ic">📁</span><b>${E(p.name)}</b><small>${E(p.stage)}${p.llcCo?" · "+E(p.llcCo):""}</small>
+        <span class="pf-m"><i>${p.days.length} jobs</i><i class="${p.c90?"bad":""}">${p.c90} claim${p.c90===1?"":"s"}</i><i>⭐ ${p.reviews.length} review${p.reviews.length===1?"":"s"}</i>${g?`<i>🎁 ${g}</i>`:""}${d?`<i>📄 ${d}</i>`:""}</span></button>`; }).join("")}</div>`).join("")||`<div class="pr-card">Nobody here.</div>`; }
   const TABS=[["overview","Overview"],["claims","Claims"],["reviews","Reviews"],["gifts","Gift cards"],["docs","Documents"],["notes","Notes"],["file","Full file"]];
   function folderTabs(){ const box=document.getElementById("prBox"); if(!box) return; let bar=box.querySelector(".pft");
     if(!bar){ let cur="";
