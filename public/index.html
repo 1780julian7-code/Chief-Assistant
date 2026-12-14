@@ -9768,7 +9768,7 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
   // ---- folders: one folder per employee, and the profile split into folder tabs ----
   function folders(list){ return `<div class="pf-grid">${list.map(p=>{ const g=((p.file&&p.file.gifts)||[]).length, d=((p.file&&p.file.docs)||[]).length;
       return `<button class="pf" data-pro="${E(p.key)}"><span class="pf-ic">📁</span><b>${E(p.name)}</b><small>${E(p.stage)}${/llc/i.test(p.company)?" · LLC":""}</small>
-        <span class="pf-m"><i>${p.days.length} jobs</i><i class="${p.c90?"bad":""}">${p.c90} claim${p.c90===1?"":"s"}</i><i>${p.reviews.length}★ reviews</i>${g?`<i>🎁 ${g}</i>`:""}${d?`<i>📄 ${d}</i>`:""}</span></button>`; }).join("")||`<div class="pr-card">Nobody here.</div>`}</div>`; }
+        <span class="pf-m"><i>${p.days.length} jobs</i><i class="${p.c90?"bad":""}">${p.c90} claim${p.c90===1?"":"s"}</i><i>⭐ ${p.reviews.length} review${p.reviews.length===1?"":"s"}</i>${g?`<i>🎁 ${g}</i>`:""}${d?`<i>📄 ${d}</i>`:""}</span></button>`; }).join("")||`<div class="pr-card">Nobody here.</div>`}</div>`; }
   const TABS=[["overview","Overview"],["claims","Claims"],["reviews","Reviews"],["gifts","Gift cards"],["docs","Documents"],["notes","Notes"],["file","Full file"]];
   function folderTabs(){ const box=document.getElementById("prBox"); if(!box) return; let bar=box.querySelector(".pft");
     if(!bar){ let cur="";
