@@ -1074,3 +1074,30 @@ export function crewKindOfJob(state, j) {
   const map = (state.settings && state.settings.crewKind) || KIND_SEED;
   return map[key] || KIND_SEED[key] || "fh";
 }
+
+/* ---------- Inspection problems from the Fleet App: kept by CHIEF, every change recorded ----------
+   A change = a new problem, a note added or changed, a status / severity change, a unit going in or out of service,
+   or the problem closed in the Fleet App (fixed). Returns the new changes so the 5-minute check can tell you once. */
+export async function syncInspIssues({ maxAgeMs = 60000 } = {}) {
+  const st = strongStore(), all = (await st.get("insp-issues", { type: "json" })) || {}, now = await fetchFleet("status", {}, { maxAgeMs });
+  const first = !Object.keys(all).length, changes = [], seen = new Set(), t = Date.now();
+  const log = (it, kind, text, from, to) => { const c = { at: t, kind, text, from: from || "", to: to || "" }; (it.changes = it.changes || []).push(c); it.changes = it.changes.slice(-20); if (!first) changes.push({ ...c, key: it.key, unit: it.unit, item: it.item }); };
+  for (const u of now.units || []) for (const p of u.problems || []) {
+    const k = `${u.id}|${p.item}|${p.opened || ""}`; seen.add(k);
+    let it = all[k];
+    if (!it) { it = all[k] = { key: k, unit: u.id, type: u.type, item: p.item, opened: p.opened || "", firstSeen: t }; log(it, "new", "New problem reported", "", p.note || ""); }
+    else {
+      if ((it.note || "") !== (p.note || "")) log(it, "note", "Note updated", it.note, p.note || "");
+      if ((it.fleetStatus || "Open") !== (p.status || "Open")) log(it, "status", "Status changed", it.fleetStatus || "Open", p.status || "Open");
+      if ((it.severity || "") !== (p.severity || "") && it.severity !== undefined) log(it, "severity", "Severity changed", it.severity, p.severity || "");
+      if (!!it.outOfService !== !!u.outOfService) log(it, "oos", u.outOfService ? "Unit put out of service" : "Unit back in service", "", "");
+      if (it.cleared) log(it, "reopened", "Reopened in the Fleet App", "", "");
+    }
+    Object.assign(it, { note: p.note || "", severity: p.severity || "", priority: p.priority || "", fleetStatus: p.status || "Open", lastSeen: t, outOfService: !!u.outOfService, inspectedBy: (u.lastInspection && u.lastInspection.by) || it.inspectedBy || "" });
+    delete it.cleared;
+  }
+  for (const it of Object.values(all)) if (!seen.has(it.key) && !it.cleared) { it.cleared = t; log(it, "fixed", "Closed in the Fleet App (fixed)", "", ""); }
+  const cut = t - 120 * 864e5; for (const [k, it] of Object.entries(all)) if ((it.done ? it.done.at : it.cleared || it.lastSeen || 0) < cut) delete all[k];
+  await st.setJSON("insp-issues", all);
+  return { all, changes };
+}

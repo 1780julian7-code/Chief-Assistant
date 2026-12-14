@@ -108,17 +108,7 @@ export default async (req) => {
     const q = new URL(req.url).searchParams, date = /^\d{4}-\d{2}-\d{2}$/.test(q.get("date") || "") ? q.get("date") : "";
     const all = await load(); let day = null, err = "";
     try {
-      const now = await fetchFleet("status", {}, { maxAgeMs: 60000 });
-      const seen = new Set();
-      for (const u of now.units || []) for (const p of u.problems || []) {
-        const k = `${u.id}|${p.item}|${p.opened || ""}`; seen.add(k);
-        const it = all[k] || (all[k] = { key: k, unit: u.id, type: u.type, item: p.item, opened: p.opened || "", firstSeen: Date.now() });
-        Object.assign(it, { note: p.note || "", severity: p.severity || "", priority: p.priority || "", fleetStatus: p.status || "Open", lastSeen: Date.now(), outOfService: !!u.outOfService, inspectedBy: (u.lastInspection && u.lastInspection.by) || it.inspectedBy || "" });
-        delete it.cleared;
-      }
-      for (const it of Object.values(all)) if (!seen.has(it.key) && !it.cleared) it.cleared = Date.now();
-      const cut = Date.now() - 120 * 864e5; for (const [k, it] of Object.entries(all)) if ((it.done ? it.done.at : it.cleared || it.lastSeen || 0) < cut) delete all[k];
-      await store.setJSON(KEY, all);
+      const r = await syncInspIssues(); for (const k of Object.keys(all)) delete all[k]; Object.assign(all, r.all);
       if (date) { const d = await fetchFleet("status", { date }, { maxAgeMs: 300000 }); day = { date, crews: d.crews || [] }; }
     } catch (e) { err = String(e.message || e); }
     return json({ day, issues: Object.values(all).sort((a, b) => String(b.opened || "").localeCompare(String(a.opened || ""))), error: err });

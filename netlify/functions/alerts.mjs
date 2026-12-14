@@ -1,6 +1,6 @@
 // Runs every 5 minutes on Netlify. Pushes due reminders, daily duties, upcoming events and emails-to-send
 // to your phone (ntfy and/or Twilio SMS), even when the CHIEF page is closed.
-import { loadState, getJSON, setJSON, notify, localToDate, dateToLocal, fmtTime, fetchEquipment, equipSnap, equipChanges, fuelCardsDoc, fuelCardMoves, fcNorm, updateDriveTimes, driveForJob, fmtDrive, OUT_OF_TOWN_MINS, crewKindOfJob, strongStore } from "../lib/core.mjs";
+import { syncInspIssues, loadState, getJSON, setJSON, notify, localToDate, dateToLocal, fmtTime, fetchEquipment, equipSnap, equipChanges, fuelCardsDoc, fuelCardMoves, fcNorm, updateDriveTimes, driveForJob, fmtDrive, OUT_OF_TOWN_MINS, crewKindOfJob, strongStore } from "../lib/core.mjs";
 
 const isWholeCrew = (n) => /^(the\s+)?(crew|whole crew|all|everyone|team|all crew)$/i.test(String(n || "").trim());
 
@@ -138,6 +138,18 @@ export async function runAlerts(now = new Date()) {
       }
     } catch (e) { /* try again next run */ }
   }
+
+  // Fleet App changes to truck/trailer problems: fixed, notes, status, out of service (one alert per check, each change once)
+  try {
+    const { changes } = await syncInspIssues({ maxAgeMs: 0 });
+    const show = changes.filter((c) => c.kind !== "severity");
+    if (show.length) {
+      const ic = { new: "⚠", note: "📝", status: "🔄", oos: "⛔", fixed: "✅", reopened: "↩" };
+      const line = (c) => `${ic[c.kind] || "•"} ${c.unit} · ${c.item}: ${c.text}${c.kind === "note" ? ` — “${String(c.to || "").slice(0, 140)}”` : c.kind === "status" ? ` (${c.from} → ${c.to})` : c.kind === "new" && c.to ? ` — ${String(c.to).slice(0, 120)}` : ""}`;
+      jobs.push({ kind: "fleet-change", key: "inspchg:" + nowMs, title: show.length === 1 ? `${ic[show[0].kind] || "🔧"} Fleet App: ${show[0].unit} ${show[0].kind === "fixed" ? "fixed" : show[0].kind === "note" ? "note added" : "updated"}` : `🔧 ${show.length} Fleet App inspection updates`,
+        message: show.slice(0, 8).map(line).join("\n") + (show.length > 8 ? `\n+${show.length - 8} more` : ""), click: (process.env.URL || "") + "/#inspect", clickLabel: "Open Inspections" });
+    }
+  } catch (e) {}
 
   // Monday morning: last week's report is ready to print
   try { const wd = new Date(today + "T12:00:00Z").getUTCDay(); if (wd === 1 && dateToLocal(now).slice(11, 16) >= "07:30" && !log["weekly:" + today]) jobs.push({ key: "weekly:" + today, title: "🖨 Weekly report ready", message: "Last week's 5-star reviews, claims, inspections and crew progression, ready to print.", click: (process.env.URL || "") + "/#weekly", clickLabel: "Open the report" }); } catch (e) {}
