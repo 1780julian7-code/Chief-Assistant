@@ -1,5 +1,5 @@
 // Reviews from SmartMoving → Smart Reputation (Google and SmartMoving reviews), read by the Firehouse extension every 2 hours.
-//   GET /api/reviews             → { reviews:[{key,name,date,stars,source,job,text,crew,at}] } newest first, last 200 days
+//   GET /api/reviews             → { reviews:[{key,name,date,stars,source,job,text,crew,at}] } newest first, last 5 years (kept for each crew member's file)
 //   PUT /api/reviews {reviews}   → saves them; a new 5-star review → phone alert naming the crew (credited in Crew Progress)
 import { json, CORS, isAppUser, notify, strongStore, crewHistory } from "../lib/core.mjs";
 const s = (v, n = 120) => String(v == null ? "" : v).replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
@@ -28,7 +28,7 @@ export default async (req) => {
       if (!all[key]) { rec.at = Date.now(); all[key] = rec; if (!first) fresh.push(rec); }
       else Object.assign(all[key], { stars: rec.stars, text: rec.text || all[key].text, crew: crew.length ? crew : all[key].crew });
     }
-    const cut = new Date(Date.now() - 200 * 864e5).toISOString().slice(0, 10);
+    const cut = new Date(Date.now() - 5 * 365 * 864e5).toISOString().slice(0, 10);
     for (const [k, v] of Object.entries(all)) if (v.date && v.date < cut) delete all[k];
     await st.setJSON(KEY, all);
     const five = fresh; // every new review, any number of stars

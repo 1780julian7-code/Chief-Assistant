@@ -18,7 +18,7 @@ async function crewDays() {
     if (days[d]) continue;
     try { const r = await fetchFleet("status", { date: d }, { maxAgeMs: 0 }); days[d] = (r.crews || []).map((c) => ({ lead: c.lead || "", members: c.members || [], llc: !!c.llc })); added++; ch = true; } catch (e) { break; }
   }
-  const cut = dateToLocal(new Date(Date.now() - 200 * 864e5)).slice(0, 10);
+  const cut = dateToLocal(new Date(Date.now() - 5 * 365 * 864e5)).slice(0, 10);
   for (const k of Object.keys(days)) if (k < cut) { delete days[k]; ch = true; }
   if (ch) await st.setJSON("progress-days", days);
   return { days, today };
@@ -83,8 +83,12 @@ export default async (req) => {
     claims.push({ key, kind: "fleet", num: "Crew report", customer: f.customer || f.claimant || "", ref: f.jobNum || "", received: f.at ? dateToLocal(new Date(f.at)).slice(0, 10) : "", status: f.officeStatus || f.status || "", date: f.at ? dateToLocal(new Date(f.at)).slice(0, 10) : "",
       people: link ? link.people : crew, leads: link ? [link.lead].filter(Boolean) : crew.slice(0, 1), manual: !!(link && link.manual), items: [].concat(f.items || []).map((i) => typeof i === "string" ? i : [i.item, i.damage].filter(Boolean).join(" — ")).slice(0, 6) });
   }
-  const rvCut = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
-  const reviews = Object.values((await st.get("reviews", { type: "json" })) || {}).filter((r) => String(r.date || "") >= rvCut).map((r) => ({ name: r.name, date: r.date, stars: r.stars, source: r.source, job: r.job, crew: r.crew || [], text: (r.text || "").slice(0, 300) }));
+  // every claim ever seen is kept here, so a crew member's file still has it after SmartMoving or the Fleet App drop it
+  try { const arch = (await st.get("claims-archive", { type: "json" })) || {}; let ch = false; const seen = new Set(claims.map((c) => c.key));
+    for (const c of claims) { const prev = arch[c.key]; if (!prev || JSON.stringify(prev) !== JSON.stringify(c)) { arch[c.key] = c; ch = true; } }
+    for (const [k, c] of Object.entries(arch)) if (!seen.has(k)) { const link = (P.links || {})[k]; claims.push(link ? { ...c, people: link.people, leads: [link.lead].filter(Boolean), manual: true, archived: true } : { ...c, archived: true }); }
+    if (ch) await st.setJSON("claims-archive", arch); } catch (e) {}
+  const reviews = Object.values((await st.get("reviews", { type: "json" })) || {}).map((r) => ({ name: r.name, date: r.date, stars: r.stars, source: r.source, job: r.job, crew: r.crew || [], text: (r.text || "").slice(0, 300) }));
   return json({ store: P, days, claims, reviews, stages: STAGES, roster: (state.crew || []).map((c) => ({ name: c.name, short: c.short || "", role: c.role || "", company: c.company || "" })) });
 };
 
