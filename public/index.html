@@ -1482,7 +1482,7 @@ function checkDue(){
     const d=parseLocal(e.start); if(e.alerted||!d) return;
     const lead=e.remind==="off"?null:(e.remind===undefined||e.remind===null||e.remind===""?15:Number(e.remind)); const mins=(d-now)/6e4;
     if(lead===null){ if(mins<=-5){ e.alerted=true; changed=true; } return; }
-    if(mins<=lead && mins>-5){ e.alerted=true; changed=true; if(!claimOnce("ev:"+e.id+":"+e.start)) return;
+    if(mins<=lead && mins>-5){ e.alerted=true; changed=true; if(!claimOnce("ev:"+String(e.title||"").toLowerCase().trim()+":"+e.start)) return; // same title at the same time = one reminder
       showAlert({head:(lead>=1440?"TOMORROW · ":"COMING UP · ")+fmtTime(d),msg:e.title+(e.location?" — "+e.location:""),buttons:[{label:"Got it",cls:"ghost"}]});
       say(`${state.settings.address}, ${e.title} starts at ${fmtTime(d)}.`); }
     else if(mins<=-5 && !e.alerted){ e.alerted=true; changed=true; }
@@ -9673,7 +9673,7 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
 #pg-weekly .wk-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
 #pg-weekly .wk-bar button{border:2px solid #e10600;background:#fff;color:#c40500!important;-webkit-text-fill-color:#c40500!important;border-radius:999px;padding:8px 16px;font-weight:800;cursor:pointer}
 #pg-weekly .wk-bar button.go{background:#e10600;color:#fff!important;-webkit-text-fill-color:#fff!important}
-#pg-weekly .wk-bar b{font-size:16px;color:#16161a!important;-webkit-text-fill-color:#16161a!important;margin:0 6px}
+#pg-weekly .wk-bar b{font-size:15px;color:#16161a!important;-webkit-text-fill-color:#16161a!important;margin:0 6px;background:#fff;border-radius:999px;padding:7px 14px;border:1px solid #e3e3e8}
 #pg-weekly .wk-paper{background:#fff;border:1px solid #e3e3e8;border-radius:12px;box-shadow:0 6px 24px rgba(20,20,30,.08);padding:28px 32px;max-width:980px}
 #pg-weekly .wk-paper,#pg-weekly .wk-paper *{-webkit-text-fill-color:currentColor;text-shadow:none!important}
 </style>

@@ -43,7 +43,7 @@ export async function runAlerts(now = new Date()) {
     const mins = (t.getTime() - nowMs) / 60e3;
     if (e.remind === "off") continue;
     const lead = e.remind === undefined || e.remind === null || e.remind === "" ? 15 : Number(e.remind) || 0;
-    const key = `ev:${e.id}:${e.start}:${lead}`;
+    const key = `ev:${String(e.title || "").toLowerCase().trim()}:${e.start}:${lead}`; // copies of the same event = one alert
     if (log[key] || mins > lead || mins < -5) continue;
     jobs.push({ key, title: `${lead >= 1440 ? "Tomorrow" : "Coming up"} - ${fmtTime(e.start)}`, message: `${e.title}${e.owner ? ` (${e.owner})` : ""}${e.location ? ` — ${e.location}` : ""}`, callName: e.customer, callPhone: e.phone });
   }
