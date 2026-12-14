@@ -7550,12 +7550,14 @@ html body.pro header.fhhero{min-height:0!important}
     const chiefCrews=()=>{ const t=new Date(), dk=t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0");
       const code=(str,k)=>{ const m=String(str||"").toUpperCase().match(new RegExp("\\b"+k+"\\s*0*(\\d+)")); return m?k+" "+String(m[1]).padStart(2,"0"):""; };
       const uIns=id=>{ const u=id&&units.find(x=>x.id===id); return u?!!u.inspectedToday:false; };
-      const llcOf=(lead,time)=>{ if(/^\s*start\b/i.test(time||"")) return true; if(/^\s*meet\b/i.test(time||"")) return false; if(/^(A&H|AMG|STJ|JNM)\s/i.test(lead||"")) return true; if(/^\*/.test(lead||"")) return false;
-        const k=String(lead||"").replace(/^[\s*]+/,"").split(/\s+/)[0].toLowerCase(); const m=(state.settings&&state.settings.crewKind)||{}; return m[k]==="llc"; };
+      // Firehouse or LLC: your setting for the lead first, then the Fleet App's hookup for that trailer, then the dispatch wording
+      const llcOf=(lead,time,h)=>{ const k=String(lead||"").replace(/^[\s*]+/,"").replace(/^(A&H|AMG|STJ|JNM)\s+/i,"").split(/\s+/)[0].toLowerCase(); const m=(state.settings&&state.settings.crewKind)||{};
+        if(m[k]) return m[k]==="llc"; if(/^(A&H|AMG|STJ|JNM)\s/i.test(lead||"")) return true; if(/^\*/.test(lead||"")) return false; if(h&&typeof h.llc==="boolean") return h.llc;
+        if(/^\s*start\b/i.test(time||"")) return true; if(/^\s*meet\b/i.test(time||"")) return false; return false; };
       const out=[];
       (state.jobs||[]).filter(j=>j.date===dk&&(j.customer||j.smNum)&&!j.gone&&!j.smCancelled).forEach(j=>{
         [[j.truck,j.lead,j.movers],[j.truck2,j.lead2,j.mv2]].forEach(([tk,ld,mv],i)=>{ if(!tk&&!ld) return; const trailer=code(tk,"TRL"); let truck=code(tk,"TRK");
-          const h=trailer&&hooks.find(x=>x.trailer===trailer); const llc=llcOf(ld,j.crewTime); if(!truck&&h&&h.truck&&!llc) truck=h.truck;
+          const h=trailer&&hooks.find(x=>x.trailer===trailer); const llc=llcOf(ld,j.crewTime,h); if(!truck&&h&&h.truck&&!llc) truck=h.truck;
           let c=out.find(x=>(ld&&x.lead===ld)||(!ld&&trailer&&x.trailer===trailer));
           if(!c){ c={lead:ld||trailer||"Crew",members:[],truck:llc?null:(truck||null),trailer:trailer||null,llc,fromChief:true,sort:out.length+1}; out.push(c); }
           (i===0?(j.movers||[]):(mv||[])).forEach(m=>{ if(m&&m!==c.lead&&!c.members.includes(m)) c.members.push(m); }); }); });
