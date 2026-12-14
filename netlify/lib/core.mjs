@@ -1098,7 +1098,7 @@ export async function syncInspIssues({ maxAgeMs = 60000 } = {}) {
     Object.assign(it, { note: noteOf(p), severity: p.severity || "", priority: p.priority || "", fleetStatus: p.status || "Open", lastSeen: t, outOfService: !!u.outOfService, inspectedBy: (u.lastInspection && u.lastInspection.by) || it.inspectedBy || "" });
     delete it.cleared;
   }
-  for (const it of Object.values(all)) if (!seen.has(it.key) && !it.cleared) { it.cleared = t; log(it, "fixed", "Closed in the Fleet App (fixed)", "", ""); }
+  for (const it of Object.values(all)) if (!seen.has(it.key) && !it.cleared) { it.cleared = t; const days = Math.max(0, Math.round((t - (Date.parse(it.opened) || it.firstSeen || t)) / 864e5)); log(it, "fixed", `Fixed — cleared in the Fleet App${days ? ` after ${days} day${days > 1 ? "s" : ""}` : ""}`, "", it.note ? "Was reported as: " + it.note : ""); }
   const cut = t - 120 * 864e5; for (const [k, it] of Object.entries(all)) if ((it.done ? it.done.at : it.cleared || it.lastSeen || 0) < cut) delete all[k];
   await st.setJSON("insp-issues", all);
   return { all, changes };

@@ -145,7 +145,7 @@ export async function runAlerts(now = new Date()) {
     const show = changes.filter((c) => c.kind !== "severity");
     if (show.length) {
       const ic = { new: "⚠", note: "📝", status: "🔄", oos: "⛔", fixed: "✅", reopened: "↩" };
-      const line = (c) => `${ic[c.kind] || "•"} ${c.unit} · ${c.item}: ${c.text}${c.kind === "note" ? ` — “${String(c.to || "").slice(0, 140)}”` : c.kind === "status" ? ` (${c.from} → ${c.to})` : c.kind === "new" && c.to ? ` — ${String(c.to).slice(0, 120)}` : ""}`;
+      const line = (c) => `${ic[c.kind] || "•"} ${c.unit} · ${c.item}: ${c.text}${c.kind === "note" ? ` — “${String(c.to || "").slice(0, 140)}”` : c.kind === "fixed" && c.to ? ` — ${String(c.to).slice(0, 140)}` : c.kind === "status" ? ` (${c.from} → ${c.to})` : c.kind === "new" && c.to ? ` — ${String(c.to).slice(0, 120)}` : ""}`;
       jobs.push({ kind: "fleet-change", key: "inspchg:" + nowMs, title: show.length === 1 ? `${ic[show[0].kind] || "🔧"} Fleet App: ${show[0].unit} ${show[0].kind === "fixed" ? "fixed" : show[0].kind === "note" ? "note added" : "updated"}` : `🔧 ${show.length} Fleet App inspection updates`,
         message: show.slice(0, 8).map(line).join("\n") + (show.length > 8 ? `\n+${show.length - 8} more` : ""), click: (process.env.URL || "") + "/#inspect", clickLabel: "Open Inspections" });
     }
