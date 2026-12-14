@@ -50,6 +50,16 @@ export default async (req) => {
         if ((g.photos || []).length >= 8) return json({ error: "8 photos max per gift card" }, 400);
         const id = crypto.randomUUID().slice(0, 12); await st.setJSON("gift-photo:" + id, { data, at: Date.now() }); (g.photos = g.photos || []).push(id);
       }
+      // documents in this person's folder (any file up to ~1 MB: photos, PDFs, write-ups, certificates)
+      p.docs = p.docs || [];
+      if (b.doc && typeof b.doc === "object") {
+        const data = String(b.doc.data || "");
+        if (!/^data:[\w.+-]+\/[\w.+-]+;base64,[A-Za-z0-9+/=]+$/.test(data) || data.length > 1_500_000) return json({ error: "file too big (1 MB max) or not readable" }, 400);
+        if (p.docs.length >= 60) return json({ error: "60 documents max per person" }, 400);
+        const id = crypto.randomUUID().slice(0, 12); await st.setJSON("emp-doc:" + id, { data, at: Date.now() });
+        p.docs.unshift({ id, at: Date.now(), name: s(b.doc.name, 100) || "Document", type: s(b.doc.type, 60), size: Math.round(data.length * 0.75), label: s(b.doc.label, 60), by: s(b.by, 40) });
+      }
+      if (b.removeDoc) { p.docs = p.docs.filter((x) => x.id !== b.removeDoc); await st.delete("emp-doc:" + b.removeDoc).catch(() => {}); }
       if (b.removePhoto && b.removePhoto.gift) { const g = p.gifts.find((x) => x.id === b.removePhoto.gift); if (g) { g.photos = (g.photos || []).filter((x) => x !== b.removePhoto.photo); await st.delete("gift-photo:" + b.removePhoto.photo).catch(() => {}); } }
       p.notes = p.notes.slice(0, 60); p.updatedAt = Date.now();
       await st.setJSON(KEY, P); return json({ ok: true, person: p });
@@ -63,6 +73,7 @@ export default async (req) => {
 
   // GET
   const url = new URL(req.url);
+  if (url.pathname.endsWith("/doc")) { const id = s(url.searchParams.get("id"), 20); const d = id ? await st.get("emp-doc:" + id, { type: "json" }) : null; return d ? json({ data: d.data }) : json({ error: "not found" }, 404); }
   if (url.pathname.endsWith("/photo")) { const id = s(url.searchParams.get("id"), 20); const ph = id ? await st.get("gift-photo:" + id, { type: "json" }) : null; return ph ? json({ data: ph.data }) : json({ error: "not found" }, 404); }
   const [P, { days }, cd] = await Promise.all([load(), crewDays(), claimsData()]);
   let state = { jobs: [], crew: [] }; try { ({ state } = await loadState()); } catch (e) {}
@@ -92,4 +103,4 @@ export default async (req) => {
   return json({ store: P, days, claims, reviews, stages: STAGES, roster: (state.crew || []).map((c) => ({ name: c.name, short: c.short || "", role: c.role || "", company: c.company || "" })) });
 };
 
-export const config = { path: ["/api/progress", "/api/progress/photo"] };
+export const config = { path: ["/api/progress", "/api/progress/photo", "/api/progress/doc"] };
