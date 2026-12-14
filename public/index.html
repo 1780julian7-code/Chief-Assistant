@@ -7545,7 +7545,23 @@ html body.pro header.fhhero{min-height:0!important}
     const evs=((F&&F.events)||[]);
     if(code==="setup" && !evs.length){ box.innerHTML=`<div class="ix-panel"><h4>Not connected yet</h4><div class="ix-set">CHIEF needs Peter's keys in Netlify: <b>FLEET_ANON</b>, <b>FLEET_KEY</b> and <b>FLEET_WEBHOOK_SECRET</b>.<br>Alerts address for Peter: <b>${E(location.origin)}/api/fleet-webhook</b></div></div>`; return; }
     if(!F && !evs.length){ box.innerHTML=`<div class="ix-panel"><div class="ix-set">${err?"Couldn't reach the Fleet App: "+E(err):"Loading inspections…"}</div></div>`; return; }
-    const crews=(F&&F.crews)||[], units=(F&&F.units)||[], hooks=(F&&F.hookups)||[], eq=(F&&F.equipmentOut)||[];
+    const units=(F&&F.units)||[], hooks=(F&&F.hookups)||[], eq=(F&&F.equipmentOut)||[];
+    // the Fleet App's crews; if it has none yet today, CHIEF's own crews (inspections still come from the Fleet App's units)
+    const chiefCrews=()=>{ const t=new Date(), dk=t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0");
+      const code=(str,k)=>{ const m=String(str||"").toUpperCase().match(new RegExp("\\b"+k+"\\s*0*(\\d+)")); return m?k+" "+String(m[1]).padStart(2,"0"):""; };
+      const uIns=id=>{ const u=id&&units.find(x=>x.id===id); return u?!!u.inspectedToday:false; };
+      const llcOf=(lead,time)=>{ if(/^\s*start\b/i.test(time||"")) return true; if(/^\s*meet\b/i.test(time||"")) return false; if(/^(A&H|AMG|STJ|JNM)\s/i.test(lead||"")) return true; if(/^\*/.test(lead||"")) return false;
+        const k=String(lead||"").replace(/^[\s*]+/,"").split(/\s+/)[0].toLowerCase(); const m=(state.settings&&state.settings.crewKind)||{}; return m[k]==="llc"; };
+      const out=[];
+      (state.jobs||[]).filter(j=>j.date===dk&&(j.customer||j.smNum)&&!j.gone&&!j.smCancelled).forEach(j=>{
+        [[j.truck,j.lead,j.movers],[j.truck2,j.lead2,j.mv2]].forEach(([tk,ld,mv],i)=>{ if(!tk&&!ld) return; const trailer=code(tk,"TRL"); let truck=code(tk,"TRK");
+          const h=trailer&&hooks.find(x=>x.trailer===trailer); const llc=llcOf(ld,j.crewTime); if(!truck&&h&&h.truck&&!llc) truck=h.truck;
+          let c=out.find(x=>(ld&&x.lead===ld)||(!ld&&trailer&&x.trailer===trailer));
+          if(!c){ c={lead:ld||trailer||"Crew",members:[],truck:llc?null:(truck||null),trailer:trailer||null,llc,fromChief:true,sort:out.length+1}; out.push(c); }
+          (i===0?(j.movers||[]):(mv||[])).forEach(m=>{ if(m&&m!==c.lead&&!c.members.includes(m)) c.members.push(m); }); }); });
+      out.forEach(c=>{ c.trailerInspected=c.trailer?uIns(c.trailer):null; c.truckInspected=c.truck?uIns(c.truck):null; c.done=(!c.trailer||c.trailerInspected)&&(!c.truck||c.truckInspected); });
+      return out; };
+    const fleetCrews=(F&&F.crews)||[], crews=fleetCrews.length?fleetCrews:chiefCrews(), fromChief=!fleetCrews.length&&crews.length>0;
     const bad=units.filter(u=>u.outOfService), eqLate=eq.filter(x=>x.overdue);
     // each crew: cleared, waiting or grounded (a unit out of service)
     const list=crews.map(c=>{ const tr=units.find(u=>u.type!=="truck"&&num(u.id)===num(c.trailer)), tk=c.truck?units.find(u=>u.id===c.truck):null;
@@ -7593,7 +7609,7 @@ html body.pro header.fhhero{min-height:0!important}
           <p>${bad.length?`${bad.length} unit${bad.length>1?"s":""} out of service`:"No units out of service"} · ${eqLate.length?`${eqLate.length} equipment overdue`:"no equipment overdue"}</p>
           <div class="ix-chips">${chip("all","All")}${chip("wait","Waiting")}${chip("down","Grounded")}${chip("ok","Cleared")}</div></div>
         <div class="ix-clock">${clock("Firehouse",390,false)}${clock("LLC",450,true)}</div></section>
-      <div class="ix-meta"><span>${F&&F.asOf?"Fleet App · updated "+E(tm(F.asOf)):err?"⚠ "+E(err):""}</span><button type="button" class="dc-btn sm" id="inRefresh">${busy?"Refreshing…":"↻ Refresh"}</button></div>
+      <div class="ix-meta"><span>${F&&F.asOf?"Fleet App · updated "+E(tm(F.asOf)):err?"⚠ "+E(err):""}${fromChief?" · crews from CHIEF (the Fleet App has no crews for today yet)":""}</span><button type="button" class="dc-btn sm" id="inRefresh">${busy?"Refreshing…":"↻ Refresh"}</button></div>
       ${combos()}
       <div class="ix-main"><div class="ix-bays">${bays||`<div class="ix-empty">No crews here.</div>`}</div>
         <aside class="ix-rail">
