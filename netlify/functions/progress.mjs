@@ -64,6 +64,9 @@ export default async (req) => {
       p.notes = p.notes.slice(0, 60); p.updatedAt = Date.now();
       await st.setJSON(KEY, P); return json({ ok: true, person: p });
     }
+    // remove an employee from Crew Progress (their file is kept, so they can be restored) / restore them
+    if (b.remove) { P.removed = P.removed || {}; P.removed[s(b.remove, 60).toLowerCase()] = { name: s(b.remove, 60), aliases: (b.aliases || []).map((x) => s(x, 60)).slice(0, 10), at: Date.now(), by: s(b.by, 40) }; await st.setJSON(KEY, P); return json({ ok: true }); }
+    if (b.restore) { P.removed = P.removed || {}; delete P.removed[s(b.restore, 60).toLowerCase()]; await st.setJSON(KEY, P); return json({ ok: true }); }
     if (b.claim) {
       P.links[s(b.claim, 60)] = { people: (b.people || []).map((x) => s(x, 60)).filter(Boolean).slice(0, 12), lead: s(b.lead, 60), at: Date.now(), manual: true };
       await st.setJSON(KEY, P); return json({ ok: true, link: P.links[s(b.claim, 60)] });
