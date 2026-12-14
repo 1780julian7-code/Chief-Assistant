@@ -9809,7 +9809,7 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
     bg.addEventListener("click",e=>{ const p=people().find(x=>x.key===open); if(!p) return;
     if(e.target.closest("[data-prx]")) return closeD();
     const rmb=e.target.closest("[data-prremove]"); if(rmb){ if(rmb.dataset.armed&&Date.now()-rmb.dataset.armed<5000){ closeD(); post({remove:p.name,aliases:p.alias,by:(state.settings&&state.settings.name)||"Dispatch"},p.name+" removed from Crew Progress (their file is kept — see 🗑 Removed to restore)"); } else { rmb.dataset.armed=Date.now(); rmb.textContent="Tap again to remove "+p.name.split(" ")[0]; setTimeout(()=>{ if(rmb.isConnected){ rmb.textContent="🗑 Remove"; delete rmb.dataset.armed; } },5000); } return; }
-    if(e.target.closest("[data-prrestore]")){ closeD(); post({restore:p.removed&&p.removed.name||p.name},p.name+" restored"); return; }
+    if(e.target.closest("[data-prrestore]")){ closeD(); flt="all"; post({restore:p.removed&&p.removed.name||p.name},p.name+" restored"); return; }
     if(e.target.closest("[data-prprint]")) return printReports([p]);
     if(e.target.closest("[data-prfull]")) return printReports([p],true);
     const st=e.target.closest("[data-prstage]"); if(st) return post({person:p.name,stage:st.dataset.prstage},p.name+" → "+st.dataset.prstage);
