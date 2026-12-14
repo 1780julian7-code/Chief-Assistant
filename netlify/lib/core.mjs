@@ -392,6 +392,8 @@ async function claimAlert(title, message, once) {
   let st; try { st = getStore({ name: "chief", consistency: "strong" }); } catch (e) { st = getStore("chief"); }
   const whole = onceKey(title + "\n" + message);
   const lines = String(message || "").split("\n").map((l) => l.replace(/^[•\-\s]+/, "").trim()).filter((l) => /#\d{5,8}-\d+/.test(l));
+  // a crew change tells you once per job (crews get shuffled several times in the morning); other lines once per exact text
+  const lineKey = (l) => { const m = l.match(/#(\d{5,8}-\d+)\s+crew:/i); return onceKey(m ? "crew:" + m[1] : "line:" + l); };
   for (let i = 0; i < 4; i++) {
     const r = await st.getWithMetadata("alert-once", { type: "json" }).catch(() => null);
     const now = Date.now(), seen = (r && r.data) || {};
@@ -401,11 +403,11 @@ async function claimAlert(title, message, once) {
     // a combined alert: drop the job lines already sent; skip it if none are new
     let keep = null;
     if (lines.length > 1) {
-      const fresh = lines.filter((l) => !seen[onceKey("line:" + l)]);
+      const fresh = lines.filter((l) => !seen[lineKey(l)]);
       if (!fresh.length) return { send: false };
       if (fresh.length < lines.length) keep = fresh;
-    } else if (lines.length === 1 && seen[onceKey("line:" + lines[0])]) return { send: false };
-    seen[whole] = now; if (onceK) seen[onceK] = now; lines.forEach((l) => { seen[onceKey("line:" + l)] = now; });
+    } else if (lines.length === 1 && seen[lineKey(lines[0])]) return { send: false };
+    seen[whole] = now; if (onceK) seen[onceK] = now; lines.forEach((l) => { seen[lineKey(l)] = now; });
     const keys = Object.keys(seen); if (keys.length > 3000) keys.sort((x, y) => seen[x] - seen[y]).slice(0, keys.length - 3000).forEach((k) => delete seen[k]);
     const opts = r && r.etag ? { onlyIfMatch: r.etag } : { onlyIfNew: true };
     let res; try { res = await st.setJSON("alert-once", seen, opts); } catch (e) { return { send: true, keep }; }
