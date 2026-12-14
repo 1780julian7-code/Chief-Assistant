@@ -1000,6 +1000,9 @@ function adopt(s){
   for(const c of COLS) if(!Array.isArray(state[c])) state[c]=[];
 }
 let saveTimer=null;
+// Tell once per device: when CHIEF is open in more than one window, only the first one pops up / speaks a reminder or alert
+function claimOnce(key){ try{ const k="chiefOnce:"+key, now=Date.now(), was=+localStorage.getItem(k)||0; if(now-was<6*3600e3) return false; localStorage.setItem(k,String(now));
+    if(Math.random()<0.05) Object.keys(localStorage).filter(x=>x.startsWith("chiefOnce:")&&now-(+localStorage.getItem(x)||0)>2*864e5).forEach(x=>localStorage.removeItem(x)); }catch(e){} return true; }
 function save(){
   render();
   try{ localStorage.setItem(LS, JSON.stringify(persistable())); }catch(e){}
@@ -1467,7 +1470,7 @@ function checkDue(){
   state.reminders.forEach(r=>{
     const d=parseLocal(r.due); if(r.done||r.fired||!d||d>now) return;
     if(now-d > 6*3600e3){ r.fired=true; changed=true; return; } // too old, don't nag on reopen
-    r.fired=true; changed=true;
+    r.fired=true; changed=true; if(!claimOnce("rm:"+r.id+":"+r.due)) return;
     const c=crewFor(r.crewName);
     const btns=[{label:"Done ✓",fn:()=>completeReminder(r)},{label:"Snooze 10 min",cls:"ghost",fn:()=>{r.due=toLocalISO(new Date(Date.now()+6e5));r.fired=false;save();}},{label:"1 hour",cls:"ghost",fn:()=>{r.due=toLocalISO(new Date(Date.now()+36e5));r.fired=false;save();}}];
     if(c&&c.phone) btns.unshift({label:`Call ${c.name} · ${c.phone}`,cls:"amber",href:telLink(c.phone)});
@@ -1479,7 +1482,7 @@ function checkDue(){
     const d=parseLocal(e.start); if(e.alerted||!d) return;
     const lead=e.remind==="off"?null:(e.remind===undefined||e.remind===null||e.remind===""?15:Number(e.remind)); const mins=(d-now)/6e4;
     if(lead===null){ if(mins<=-5){ e.alerted=true; changed=true; } return; }
-    if(mins<=lead && mins>-5){ e.alerted=true; changed=true;
+    if(mins<=lead && mins>-5){ e.alerted=true; changed=true; if(!claimOnce("ev:"+e.id+":"+e.start)) return;
       showAlert({head:(lead>=1440?"TOMORROW · ":"COMING UP · ")+fmtTime(d),msg:e.title+(e.location?" — "+e.location:""),buttons:[{label:"Got it",cls:"ghost"}]});
       say(`${state.settings.address}, ${e.title} starts at ${fmtTime(d)}.`); }
     else if(mins<=-5 && !e.alerted){ e.alerted=true; changed=true; }
@@ -1489,6 +1492,7 @@ function checkDue(){
     if(!du.time || du.lastDone===tk || du.alertedOn===tk || hm<du.time) return;
     du.alertedOn=tk; changed=true;
     const [h,m]=du.time.split(":").map(Number); if((now.getHours()*60+now.getMinutes())-(h*60+m) > 120) return; // missed long ago: don't nag
+    if(!claimOnce("du:"+du.id+":"+tk)) return;
     showAlert({head:"DAILY DUTY · "+fmtTime(new Date(tk+"T"+du.time)),msg:du.text,buttons:[{label:"Done ✓",fn:()=>{du.lastDone=tk;save();}},{label:"Later",cls:"ghost"}]});
     say(`${state.settings.address}, time to ${du.text.charAt(0).toLowerCase()+du.text.slice(1)}.`);
   });
@@ -8423,7 +8427,7 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
   async function load(){ if(!live){ err="Open CHIEF on the website to see alerts."; return; } if(!PASS){ setTimeout(load,3000); return; }
     try{ const r=await api("/api/notifications"); A=r.alerts||[]; topic=r.topic||""; err="";
       const top=A[0]?A[0].at:0;
-      if(!first&&top>newest){ const fresh=A.filter(a=>a.at>newest).slice(0,3); chime(); const bl=document.getElementById("chiefBell"); if(bl){ bl.classList.remove("ring"); void bl.offsetWidth; bl.classList.add("ring"); } fresh.forEach(a=>say("🔔 "+a.title));
+      if(!first&&top>newest){ const fresh=A.filter(a=>a.at>newest&&!/^(Coming up|Tomorrow|Daily duty|Reminder)\b/i.test(a.title)&&claimOnce("al:"+(a.id||a.at))).slice(0,3); if(fresh.length) chime(); const bl=document.getElementById("chiefBell"); if(bl){ bl.classList.remove("ring"); void bl.offsetWidth; bl.classList.add("ring"); } fresh.forEach(a=>say("🔔 "+a.title));
         if(typeof Notification!=="undefined"&&Notification.permission==="granted"&&document.visibilityState!=="visible") fresh.forEach(a=>{ try{ const n=new Notification(a.title,{body:a.message||"",tag:a.id}); n.onclick=()=>{ window.focus(); try{ proRoute("alerts"); }catch(x){} }; }catch(x){} }); }
       newest=Math.max(newest,top); first=false;
       if(sec.classList.contains("on")){ const a=document.activeElement; if(!(a&&a.id==="alQ")) paint(); markSeen(); } badge(); }catch(e){ err=String((e&&e.message)||e); if(sec.classList.contains("on")) paint(); } }
