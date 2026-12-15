@@ -24,6 +24,25 @@ async function crewDays() {
   return { days, today };
 }
 
+const LOGS = { writeup: "writeups", review: "perfReviews", training: "trainings", attendance: "attendance" };
+export const DEF_W = { inspections: 20, claims: 20, attendance: 20, reviews: 20, training: 10, writeups: 10 };
+const nk = (x) => { const w = String(x || "").replace(/^[\s*]+/, "").replace(/^(A&H|AMG|JNM|STJ)\s+/i, "").replace(/\(.*?\)/g, " ").trim().toLowerCase().split(/\s+/).filter(Boolean); return w.length ? w[0] + (w[1] ? " " + w[1][0] : "") : ""; };
+// Who was on the schedule (CHIEF's SmartMoving crews) but doesn't show as working (Fleet App crews + inspections) that day.
+export async function attendanceCheck(date) {
+  const st = strongStore(); let state = { jobs: [] }; try { ({ state } = await loadState()); } catch (e) {}
+  const sched = new Map();
+  for (const j of state.jobs || []) { if (j.date !== date || j.gone || j.smCancelled) continue;
+    const ppl = [j.lead, j.lead2, ...(j.movers || []), ...(Array.isArray(j.more) ? j.more.flatMap((m) => [m && m.lead, ...((m && m.movers) || [])]) : [])].filter(Boolean);
+    for (const n of ppl) { const name = String(n).replace(/^[\s*]+/, "").trim(); if (!name || /extra mover|tbd|helper/i.test(name)) continue; const k = nk(name); if (k && !sched.has(k)) sched.set(k, { name, job: (j.customer || "") + (j.smNum ? " #" + j.smNum : ""), truck: j.truck || "" }); } }
+  const worked = new Set(); let fleetOk = false;
+  try { const f = await fetchFleet("status", { date }, { maxAgeMs: 10 * 60e3 }); fleetOk = (f.crews || []).length > 0; for (const c of f.crews || []) for (const n of [c.lead, ...(c.members || [])]) if (n) worked.add(nk(n)); } catch (e) {}
+  try { const log = (await st.get("insp-log", { type: "json" })) || {}; for (const x of Object.values(log)) if (dateToLocal(new Date(x.at)).slice(0, 10) === date) worked.add(nk(x.by)); } catch (e) {}
+  const P = (await st.get("progress", { type: "json" })) || {}; const ok = new Set(((P.attOk || {})[date] || []).map(nk));
+  const logged = new Set(Object.values(P.people || {}).filter((p) => (p.attendance || []).some((a) => a.date === date)).map((p) => nk(p.name)));
+  const missing = fleetOk ? [...sched.entries()].filter(([k]) => !worked.has(k) && !ok.has(k) && !logged.has(k)).map(([, v]) => v) : [];
+  return { date, scheduled: sched.size, worked: worked.size, fleetOk, missing };
+}
+
 export default async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (!isAppUser(req)) return json({ error: "unauthorized" }, 401);
@@ -39,6 +58,12 @@ export default async (req) => {
       if (b.checks && typeof b.checks === "object") for (const [c, v] of Object.entries(b.checks)) { if (v) p.checks[s(c, 80)] = Date.now(); else delete p.checks[s(c, 80)]; }
       if (b.company !== undefined) { const c = s(b.company, 40); if (c) p.company = c; else delete p.company; (p.history = p.history || []).push({ at: Date.now(), from: "", to: c === "fh" ? "Moved to Firehouse Movers" : c ? "Moved to LLC · " + c : "Company set back to automatic" }); }
       if (b.note) p.notes.unshift({ at: Date.now(), text: s(b.note, 500), by: s(b.by, 40) });
+      // write-ups, reviews, trainings and attendance (each counts in the person's score)
+      if (b.log && LOGS[b.log.kind]) { const L = b.log, arr = p[LOGS[L.kind]] = p[LOGS[L.kind]] || [];
+        arr.unshift({ id: crypto.randomUUID().slice(0, 10), at: Date.now(), by: s(b.by, 40), date: /^\d{4}-\d{2}-\d{2}$/.test(L.date || "") ? L.date : dateToLocal(new Date()).slice(0, 10),
+          type: s(L.type, 40), title: s(L.title, 120), note: s(L.note, 800), rating: Math.max(0, Math.min(5, +L.rating || 0)), severity: s(L.severity, 20) });
+        p[LOGS[L.kind]] = arr.slice(0, 300); }
+      if (b.removeLog && LOGS[b.removeLog.kind]) p[LOGS[b.removeLog.kind]] = (p[LOGS[b.removeLog.kind]] || []).filter((x) => x.id !== b.removeLog.id);
       if (b.removeNote) p.notes = p.notes.filter((n) => String(n.at) !== String(b.removeNote));
       // gift cards for good reviews, each with optional photos (photos saved on their own as "gift-photo:<id>")
       p.gifts = p.gifts || [];
@@ -74,6 +99,23 @@ export default async (req) => {
     // remove an employee from Crew Progress (their file is kept, so they can be restored) / restore them
     if (b.remove) { P.removed = P.removed || {}; P.removed[s(b.remove, 60).toLowerCase()] = { name: s(b.remove, 60), aliases: (b.aliases || []).map((x) => s(x, 60)).slice(0, 10), at: Date.now(), by: s(b.by, 40) }; await st.setJSON(KEY, P); return json({ ok: true }); }
     if (b.restore) { P.removed = P.removed || {}; delete P.removed[s(b.restore, 60).toLowerCase()]; await st.setJSON(KEY, P); return json({ ok: true }); }
+    // scoring settings (weights, tiers, days counted)
+    if (b.scoring && typeof b.scoring === "object") { const c = b.scoring, w = c.weights || {};
+      P.scoring = { days: [30, 60, 90, 180].includes(+c.days) ? +c.days : 90, weights: Object.fromEntries(Object.keys(DEF_W).map((k) => [k, Math.max(0, Math.min(100, Math.round(+w[k] || 0)))])),
+        tiers: { gold: Math.max(1, Math.min(100, +((c.tiers || {}).gold) || 85)), silver: Math.max(1, Math.min(100, +((c.tiers || {}).silver) || 70)), bronze: Math.max(1, Math.min(100, +((c.tiers || {}).bronze) || 55)) }, at: Date.now() };
+      await st.setJSON(KEY, P); return json({ ok: true, scoring: P.scoring }); }
+    // import trainings from a spreadsheet: [{name, training, date}]
+    if (Array.isArray(b.importTrainings)) { let n = 0, dup = 0;
+      for (const r of b.importTrainings.slice(0, 2000)) { const nm = s(r.name, 60), tr = s(r.training, 120); if (!nm || !tr) continue;
+        const d = /^\d{4}-\d{2}-\d{2}$/.test(r.date || "") ? r.date : dateToLocal(new Date()).slice(0, 10), k = nm.toLowerCase();
+        const p = P.people[k] || (P.people[k] = { name: nm, checks: {}, notes: [] }); p.trainings = p.trainings || [];
+        if (p.trainings.some((x) => x.title.toLowerCase() === tr.toLowerCase() && x.date === d)) { dup++; continue; }
+        p.trainings.unshift({ id: crypto.randomUUID().slice(0, 10), at: Date.now(), by: s(b.by, 40) || "Import", date: d, type: "Imported", title: tr, note: s(r.note, 300), rating: 0, severity: "" }); n++; }
+      await st.setJSON(KEY, P); return json({ ok: true, added: n, skipped: dup }); }
+    // attendance check: someone on the schedule worked after all (hides them from the check for that day)
+    if (b.attOk && b.attOk.date && b.attOk.name) { P.attOk = P.attOk || {}; const d = s(b.attOk.date, 10); (P.attOk[d] = P.attOk[d] || []).push(s(b.attOk.name, 60));
+      for (const k of Object.keys(P.attOk)) if (k < dateToLocal(new Date(Date.now() - 60 * 864e5)).slice(0, 10)) delete P.attOk[k];
+      await st.setJSON(KEY, P); return json({ ok: true }); }
     if (b.claim) {
       P.links[s(b.claim, 60)] = { people: (b.people || []).map((x) => s(x, 60)).filter(Boolean).slice(0, 12), lead: s(b.lead, 60), at: Date.now(), manual: true };
       await st.setJSON(KEY, P); return json({ ok: true, link: P.links[s(b.claim, 60)] });
@@ -82,6 +124,8 @@ export default async (req) => {
   }
 
   // GET
+  const qs = new URL(req.url).searchParams;
+  if (qs.get("attcheck")) { const d = /^\d{4}-\d{2}-\d{2}$/.test(qs.get("attcheck")) ? qs.get("attcheck") : dateToLocal(new Date()).slice(0, 10); return json(await attendanceCheck(d)); }
   const url = new URL(req.url);
   if (url.pathname.endsWith("/doc")) { const id = s(url.searchParams.get("id"), 20); const d = id ? await st.get("emp-doc:" + id, { type: "json" }) : null; return d ? json({ data: d.data }) : json({ error: "not found" }, 404); }
   if (url.pathname.endsWith("/photo")) { const id = s(url.searchParams.get("id"), 20); const ph = id ? await st.get("gift-photo:" + id, { type: "json" }) : null; return ph ? json({ data: ph.data }) : json({ error: "not found" }, 404); }
@@ -110,7 +154,7 @@ export default async (req) => {
     for (const [k, c] of Object.entries(arch)) if (!seen.has(k)) { const link = (P.links || {})[k]; claims.push(link ? { ...c, people: link.people, leads: [link.lead].filter(Boolean), manual: true, archived: true } : { ...c, archived: true }); }
     if (ch) await st.setJSON("claims-archive", arch); } catch (e) {}
   const reviews = Object.values((await st.get("reviews", { type: "json" })) || {}).map((r) => ({ name: r.name, date: r.date, stars: r.stars, source: r.source, job: r.job, crew: r.crew || [], text: (r.text || "").slice(0, 300) }));
-  return json({ store: P, days, claims, reviews, stages: STAGES, roster: (state.crew || []).map((c) => ({ name: c.name, short: c.short || "", role: c.role || "", company: c.company || "" })) });
+  return json({ store: P, days, claims, reviews, stages: STAGES, scoring: Object.assign({ days: 90, weights: DEF_W, tiers: { gold: 85, silver: 70, bronze: 55 } }, P.scoring || {}), roster: (state.crew || []).map((c) => ({ name: c.name, short: c.short || "", role: c.role || "", company: c.company || "" })) });
 };
 
 export const config = { path: ["/api/progress", "/api/progress/photo", "/api/progress/doc"] };

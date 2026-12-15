@@ -6,6 +6,7 @@
 //   Crew agent             check-in texts sent / opened / answered, crews that haven't answered
 // The agents are rule-based (no AI cost). When ANTHROPIC_API_KEY is set they can be given AI write-ups later.
 import { strongStore, dateToLocal, fetchFleet, notify, AGENTS, deskLoad, deskSave, fileReport } from "./core.mjs";
+import { attendanceCheck } from "../functions/progress.mjs";
 
 const day = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -64,7 +65,7 @@ async function claimsAgent({ today, site }) {
     metrics: [["Reviews 7 days", wk.length], ["Average stars", avg], ["Low reviews", low.length], ["Claims 7 days", claims7], ["Gift-card picks", top.length]], findings };
 }
 
-async function crewAgent({ state, today, site }) {
+async function crewAgent({ state, today, nowHM, site }) {
   const js = (state.jobs || []).filter((j) => j.date === today && !j.gone && !j.smCancelled);
   const sentJobs = js.filter((j) => (j.ckSent || []).some((s) => dateToLocal(new Date(s.t)).slice(0, 10) === today));
   const last = (j) => (j.ckSent || []).slice(-1)[0];
@@ -73,6 +74,11 @@ async function crewAgent({ state, today, site }) {
   const noAns = sentJobs.filter((j) => !answered.includes(j) && j.stage !== "Done" && Date.now() - last(j).t > 60 * 60e3);
   const help = js.filter((j) => (j.checkins || []).slice(-1).some((c) => (c.help || c.extraTruck) && dateToLocal(new Date(c.t)).slice(0, 10) === today));
   const findings = noAns.map((j) => ({ key: `crew:noans:${j.id}:${last(j).t}`, level: "info", title: `No check-in answer: ${String(j.lead || "crew").split(" ")[0]}`, text: `${j.customer || "Job"}${j.smNum ? " #" + j.smNum : ""} · text sent ${Math.round((Date.now() - last(j).t) / 60000)} min ago`, link: site + "/#jobtrack" }));
+  // attendance: at midday for today, and early the next morning for yesterday — people on the schedule who don't show as working
+  for (const [d, when] of [[today, nowHM >= "12:00"], [new Date(Date.parse(today + "T12:00:00Z") - 864e5).toISOString().slice(0, 10), nowHM >= "06:30" && nowHM < "12:00"]]) {
+    if (!when) continue;
+    try { const a = await attendanceCheck(d); if (a.missing.length) findings.push({ key: `crew:att:${d}:${nowHM >= "12:00" && d === today ? "mid" : "am"}`, level: "info", title: `🕒 ${(a.missing.length === 1 ? "1 person" : a.missing.length + " people")} on the ${d === today ? "schedule today" : "schedule yesterday"} didn't show as working`, text: a.missing.slice(0, 10).map((m) => `${m.name}${m.job ? " · " + m.job : ""}`).join("\n") + "\nConfirm each in Crew Progress → Attendance.", link: site + "/#progress" }); } catch (e) {}
+  }
   return { summary: sentJobs.length ? `Check-ins: ${sentJobs.length} sent · ${opened.length} opened · ${answered.length} answered${noAns.length ? " · " + noAns.length + " no answer after 1 hr" : ""}${help.length ? " · " + help.length + " need help/truck" : ""}` : "No check-in texts sent yet today",
     metrics: [["Texts sent", sentJobs.length], ["Opened", opened.length], ["Answered", answered.length], ["No answer 1 hr+", noAns.length], ["Need help / truck", help.length]], findings };
 }
