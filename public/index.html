@@ -8757,7 +8757,7 @@ html.lt #bellPop .bp-e{color:#55555f!important;-webkit-text-fill-color:#55555f!i
     try{ C=await api("/api/fuelcards"); err=""; }catch(e){ err=String(e.message||e); } if(sec.classList.contains("on")) paint(); }
   let saveT=null;
   function save(quiet){ clearTimeout(saveT); saveT=setTimeout(async()=>{ try{ await api("/api/fuelcards",{method:"PUT",body:{cards:C.cards}}); if(!quiet) say("Fuel cards saved"); }catch(e){ say("Couldn't save: "+(e.message||e)); } },quiet?400:0); }
-  let editing="", wasOut=null, tab="", noteFor="", noteEdit="";
+  let editing="", wasOut=null, tab="";
   // a fuel card drawn as a card: blue = fuel only, dark = regular; in the red box each card sits at its own slight angle
   const tilt=c=>{ let h=0; for(const ch of String(c.label)) h=(h*31+ch.charCodeAt(0))%997; return ((h%9)-4)*0.9; };
   const fcard=(c,cls,extra,tip)=>`<div data-fci="${c.i}" class="fcard ${/fuel only/i.test(c.restrictions)?"fuel":""} ${cls||""}" style="--r:${cls&&/out|flat/.test(cls)?0:tilt(c)}deg" title="${E([c.label,String(c.vehicle||"").replace(/^Firehouse Movers\s*·?\s*/,""),/fuel only/i.test(c.restrictions)?"Fuel only":"",c.check?"Double-check: "+c.check:"",tip||""].filter(Boolean).join(" · "))}">
@@ -9483,7 +9483,7 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
   const dk=(off=0)=>{ const d=new Date(); d.setDate(d.getDate()+off); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
   const dlab=d=>new Date(d+"T12:00").toLocaleDateString([],{weekday:"short",month:"short",day:"numeric"});
   const when=t=>t?new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
-  let tab="issues", date=dk(-1), flt="open", D={day:null,issues:[]}, loading=false, err="", editing="";
+  let tab="issues", date=dk(-1), flt="open", D={day:null,issues:[]}, loading=false, err="", editing="", noteFor="", noteEdit="";
   async function load(){ if(typeof PASS!=="undefined"&&!PASS) return; loading=true; paint();
     try{ const r=await api("/api/insp?date="+date); D=r; err=r.error||""; }catch(e){ err=String(e.message||e.code||e); } loading=false; paint(); }
   const status=i=>i.done?"done":i.cleared?"cleared":"open";
