@@ -1119,6 +1119,8 @@ export function crewKindOfJob(state, j) {
 /* ---------- Inspection problems from the Fleet App: kept by CHIEF, every change recorded ----------
    A change = a new problem, a note added or changed, a status / severity change, a unit going in or out of service,
    or the problem closed in the Fleet App (fixed). Returns the new changes so the 5-minute check can tell you once. */
+// "doug@firehousemovers.com" → "Doug"
+export const personName = (v) => { const t = String(v || "").trim(); if (!t.includes("@")) return t; return t.split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()); };
 export async function syncInspIssues({ maxAgeMs = 60000 } = {}) {
   // The Fleet App sends each problem with an id, its notes [{text, by, at}] (repair notes and work-done records), and once
   // it's closed: resolvedAt, resolvedBy, resolution. Closed problems stay in the list for resolvedDays.
@@ -1131,7 +1133,7 @@ export async function syncInspIssues({ maxAgeMs = 60000 } = {}) {
     if (p.id && !all[k] && all[old]) { all[k] = { ...all[old], key: k }; delete all[old]; } // same problem, now with its id
     seen.add(k);
     let it = all[k];
-    const notes = (Array.isArray(p.notes) ? p.notes : []).filter((n) => n && (n.text || n.note)).map((n) => ({ text: String(n.text || n.note).slice(0, 600), by: String(n.by || n.author || ""), at: n.at || "" }));
+    const notes = (Array.isArray(p.notes) ? p.notes : []).filter((n) => n && (n.text || n.note)).map((n) => ({ text: String(n.text || n.note).slice(0, 600), by: personName(n.by || n.author || ""), at: n.at || "" }));
     const resolved = !!(p.resolvedAt || p.resolved_at);
     if (!it) { it = all[k] = { key: k, id: p.id || "", unit: u.id, type: u.type, item: p.item, opened: p.opened || "", firstSeen: t, noteKeys: [] };
       if (!resolved) log(it, "new", "New problem reported", "", p.note || "");
@@ -1147,11 +1149,11 @@ export async function syncInspIssues({ maxAgeMs = 60000 } = {}) {
     for (const n of notes) { const nk = n.text + "|" + n.at; if (it.noteKeys.includes(nk)) continue; it.noteKeys.push(nk); log(it, "note", "Note" + (n.by ? " from " + n.by : ""), "", n.text, { by: n.by }); }
     it.noteKeys = it.noteKeys.slice(-60);
     if (resolved && !it.cleared) {
-      const at = Date.parse(p.resolvedAt || p.resolved_at) || t; it.cleared = at; it.resolvedBy = p.resolvedBy || p.resolved_by || ""; it.resolution = p.resolution || "";
+      const at = Date.parse(p.resolvedAt || p.resolved_at) || t; it.cleared = at; it.resolvedBy = personName(p.resolvedBy || p.resolved_by || ""); it.resolution = p.resolution || "";
       const d = days(it, at); log(it, "fixed", `Fixed${it.resolvedBy ? " by " + it.resolvedBy : ""}${d ? ` after ${d} day${d > 1 ? "s" : ""}` : ""}`, "", it.resolution || (it.note ? "Was reported as: " + it.note : ""), { by: it.resolvedBy });
     }
     Object.assign(it, { id: p.id || it.id || "", note: p.note || "", notes, severity: p.severity || "", priority: p.priority || "", fleetStatus: p.status || (resolved ? "Resolved" : "Open"), lastSeen: t, outOfService: !!u.outOfService, inspectedBy: (u.lastInspection && u.lastInspection.by) || it.inspectedBy || "" });
-    if (resolved) Object.assign(it, { resolvedBy: p.resolvedBy || p.resolved_by || it.resolvedBy || "", resolution: p.resolution || it.resolution || "" });
+    if (resolved) Object.assign(it, { resolvedBy: personName(p.resolvedBy || p.resolved_by || it.resolvedBy || ""), resolution: p.resolution || it.resolution || "" });
   }
   // gone from the list without a resolvedAt (deleted, or older than resolvedDays): treat as cleared
   for (const it of Object.values(all)) if (!seen.has(it.key) && !it.cleared) { it.cleared = t; const d = days(it); log(it, "fixed", `Cleared in the Fleet App${d ? ` after ${d} day${d > 1 ? "s" : ""}` : ""}`, "", it.note ? "Was reported as: " + it.note : ""); }
@@ -1169,7 +1171,7 @@ export async function recordInspChange(d, event) {
   if (!it) it = Object.values(all).find((x) => (id && x.id === id) || (x.unit === unit && item && String(x.item).toLowerCase() === item && !x.cleared));
   if (!it) { const k = id ? "id:" + id : `${unit}|${d.item || P.item || ""}|${P.opened || ""}`; it = all[k] = { key: k, id, unit, item: d.item || P.item || "", opened: P.opened || "", firstSeen: Date.now(), note: P.note || "", noteKeys: [] }; }
   it.noteKeys = it.noteKeys || [];
-  const fixed = /resolv|fix|clos|complet/i.test(event), text = String(d.note || P.resolution || d.body || d.text || "").slice(0, 600), by = String(d.by || P.resolvedBy || ""), at = d.at || P.resolvedAt || "";
+  const fixed = /resolv|fix|clos|complet/i.test(event), text = String(d.note || P.resolution || d.body || d.text || "").slice(0, 600), by = personName(d.by || P.resolvedBy || ""), at = d.at || P.resolvedAt || "";
   let out = null;
   if (fixed) {
     if (!it.cleared) { it.cleared = Date.parse(at) || Date.now(); it.resolvedBy = by; it.resolution = P.resolution || text; it.fleetStatus = d.status || "Resolved";
