@@ -108,7 +108,25 @@ export function mergeStates(base, incoming) {
   if (incoming && Array.isArray(incoming.chat)) out.chat = incoming.chat.slice(-20);
   out.rev = Math.max(base?.rev || 0, incoming?.rev || 0);
   dedupeCrew(out);
+  dedupeEvents(out);
   return out;
+}
+/* ---------- one SmartMoving calendar item, one event ---------- */
+// Two CHIEF tabs (or the computer and the phone) importing the SmartMoving office calendar at the same moment each
+// added their own copy. Copies share the same SmartMoving key (title + time + slot); keep the newest, tombstone the rest.
+export function dedupeEvents(state) {
+  const list = Array.isArray(state && state.events) ? state.events : null; if (!list) return 0;
+  const keep = new Map(), drop = new Set();
+  const k = (e) => (e && e.smKey ? "k:" + String(e.smKey).toLowerCase() : e && e.source === "SmartMoving" && e.title && e.start ? "t:" + String(e.title).toLowerCase().trim() + "|" + e.start + "|" + String(e.owner || "").toLowerCase() : "");
+  for (const e of list) { const key = k(e); if (!key) continue; const cur = keep.get(key);
+    if (!cur) { keep.set(key, e); continue; }
+    const better = (e.updatedAt || 0) > (cur.updatedAt || 0) || ((e.updatedAt || 0) === (cur.updatedAt || 0) && String(e.id) < String(cur.id));
+    if (better) { drop.add(cur.id); keep.set(key, e); } else drop.add(e.id); }
+  if (!drop.size) return 0;
+  const now = Date.now(); state.tombstones = state.tombstones || {};
+  for (const id of drop) state.tombstones[id] = now;
+  state.events = list.filter((e) => !drop.has(e.id));
+  return drop.size;
 }
 /* ---------- one person, one line on the Team list ---------- */
 // Same name (dots, case and spaces ignored) = same person. A short board name ("Mark V.", "Alberto")
