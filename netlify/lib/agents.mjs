@@ -52,12 +52,12 @@ async function claimsAgent({ today, site }) {
   const ago = (n) => new Date(Date.parse(today + "T12:00:00Z") - n * 864e5).toISOString().slice(0, 10);
   const wk = rv.filter((r) => r.date >= ago(7)), low = wk.filter((r) => r.stars <= 3), m30 = rv.filter((r) => r.date >= ago(30));
   const findings = low.map((r) => ({ key: "rv:low:" + r.key, level: "info", title: `⚠️ ${r.stars}-star review: ${r.name}`, text: `${r.source}${r.job ? " · job #" + r.job : ""}${r.crew && r.crew.length ? "\nCrew: " + r.crew.join(", ") : ""}${r.text ? "\n“" + r.text.slice(0, 200) + "”" : ""}`, link: site + "/#progress" }));
-  // gift-card suggestions: 10+ five-star reviews in 30 days and no gift card in the last 30 days
+  // gift-card suggestions: the top 5 with 15+ five-star reviews in 30 days and no gift card in the last 30 days
   const tally = {}; for (const r of m30) if (r.stars >= 5) for (const n of r.crew || []) { const k = String(n).replace(/^(A&H|AMG|JNM|STJ)\s+/i, "").trim(); if (k) tally[k] = (tally[k] || 0) + 1; }
   const gifted = (name) => Object.values(P.people || {}).some((p) => String(p.name || "").toLowerCase().includes(name.toLowerCase().split(" ")[0]) && (p.gifts || []).some((g) => (g.date || "") >= ago(30)));
   const removed = Object.values(P.removed || {}).map((r) => String(r.name).toLowerCase());
-  const top = Object.entries(tally).filter(([n, c]) => c >= 10 && !gifted(n) && !removed.includes(n.toLowerCase())).sort((a, b) => b[1] - a[1]);
-  if (top.length) findings.push({ key: `rv:gift:${today.slice(0, 7)}:${top.map(([n]) => n).join(",")}`, level: "info", title: `🎁 ${plural(top.length, "crew member")} earned a gift card`, text: top.slice(0, 8).map(([n, c]) => `${n}: ${c} five-star reviews in 30 days`).join("\n"), link: site + "/#progress" });
+  const top = Object.entries(tally).filter(([n, c]) => c >= 15 && !gifted(n) && !removed.includes(n.toLowerCase())).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  if (top.length) findings.push({ key: `rv:gift:${today.slice(0, 7)}:${top.map(([n]) => n).join(",")}`, level: "info", title: `🎁 Gift-card picks: ${top.map(([n]) => n.split(" ")[0]).join(", ")}`, text: top.slice(0, 8).map(([n, c]) => `${n}: ${c} five-star reviews in 30 days`).join("\n"), link: site + "/#progress" });
   let claims7 = 0; try { const c = (await st.get("claims-archive", { type: "json" })) || {}; claims7 = Object.values(c).filter((x) => (x.date || x.received || "") >= ago(7)).length; } catch (e) {}
   const avg = wk.length ? (wk.reduce((t, r) => t + (+r.stars || 0), 0) / wk.length).toFixed(1) : "—";
   return { summary: `${plural(wk.length, "review")} this week (avg ${avg}★${low.length ? ", " + low.length + " low" : ""}) · ${plural(claims7, "claim")} in 7 days${top.length ? " · " + top.length + " gift-card pick" + (top.length > 1 ? "s" : "") : ""}`,
