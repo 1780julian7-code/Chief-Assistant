@@ -4220,6 +4220,7 @@ body.pro .mnav button.on,body.pro .mnav button.on span{color:#ff6b70!important}
     {id:"calls", title:"Calls & reminders", sub:"Who you need to call and when. Overdue calls are highlighted.", panel:"p-reminders"},
     {id:"duties", title:"Daily duties", sub:"Today's SmartMoving jobs and your daily checklist.", panel:"p-duties"},
     {id:"team", title:"Team", sub:"Your crew list and who is doing what this week.", panel:"p-crew"},
+    {id:"certs", title:"Certificates", sub:"Recognize a crew member or a whole crew: inspections, 5-star reviews, claim-free work, safety or anything else. Print it or save it as a PDF."},
     {id:"agents", title:"Agent Desk", sub:"CHIEF's sub-agents — Dispatch, Fleet, Claims & Reviews and Crew — report everything here, and CHIEF briefs you from it."},
     {id:"weekly", title:"Weekly Report", sub:"One printable page per week: customer reviews, claims and who did the job, inspections and repairs, and crew progression."},
     {id:"progress", title:"Crew Progress", sub:"Each mover's path to crew lead: performance, jobs worked, claims tied to them, customer reviews and notes."},
@@ -4247,7 +4248,7 @@ body.pro .mnav button.on,body.pro .mnav button.on span{color:#ff6b70!important}
   PAGES.forEach(p=>{ if(p.panel){ const w=document.createElement("div"); w.className="pg-wide"; w.appendChild($(p.panel)); sec[p.id].appendChild(w); } });
   // sidebar: one entry per page
   const nav=document.querySelector("#proSide .ps-nav");
-  const ICON={agents:"🤖",jobs:"✅",crewjobs:"🚚",outoftown:"🛣",progress:"📈",weekly:"🖨",jobtrack:"📡",custconf:"✅",alerts:"🔔",claims:"🧾",fuelcards:"⛽",vaults:"🔐",inspect:"🛡",devices:"📱",motivation:"🔥",tips:"💡",documents:"📄",overview:"◧",schedule:"▦",calls:"☎",duties:"☑",team:"👷",inbox:"✉",equipment:"⌁",notes:"✍",music:"♫"};
+  const ICON={certs:"🏅",agents:"🤖",jobs:"✅",crewjobs:"🚚",outoftown:"🛣",progress:"📈",weekly:"🖨",jobtrack:"📡",custconf:"✅",alerts:"🔔",claims:"🧾",fuelcards:"⛽",vaults:"🔐",inspect:"🛡",devices:"📱",motivation:"🔥",tips:"💡",documents:"📄",overview:"◧",schedule:"▦",calls:"☎",duties:"☑",team:"👷",inbox:"✉",equipment:"⌁",notes:"✍",music:"♫"};
   const TILE={schedule:"p-events",calls:"p-reminders",duties:"p-duties",team:"p-crew",inbox:"p-inbox",equipment:"p-equip",notes:"p-notes",music:"p-music"};
   const GRP={crewjobs:"Dispatch",schedule:"Day planner",team:"People & mail",tips:"Crew corner"};
   if(nav) nav.innerHTML=PAGES.map(p=>`${GRP[p.id]?`<div class="ps-grp">${GRP[p.id]}</div>`:""}<button class="ps-item" data-pg="${p.id}"><span class="ic">${ICON[p.id]||"•"}</span>${E(p.id==="duties"?"Daily duties":p.id==="calls"?"Calls":p.title)}${TILE[p.id]?`<span class="ct" data-ct="${TILE[p.id]}"></span>`:""}</button>`).join("");
@@ -9824,6 +9825,8 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
       <h4>Claims, last 30 days (${p.cl30.length})</h4>${p.cl30.map(c=>`<div class="clm"><b>${E(c.customer)} · ${E(c.num)}${p.claimsLead.includes(c)?" · as lead":""}</b><small>${E([c.date?dl(c.date):c.received,c.ref?"Job #"+c.ref:"",c.status].filter(Boolean).join(" · "))}</small>${(c.items||[]).length?`<small>${E(c.items.join(" · "))}</small>`:""}<small>Crew: ${E((c.people||[]).join(", "))}${c.manual?" (set by you)":""}</small><button data-prfix="${E(c.key)}">Not right? Change who did it</button></div>`).join("")||`<div style="color:#11772c;font-weight:700">✓ No claims.</div>`}
       <h4>⭐ Customer reviews, last 30 days (${p.reviews.length}${p.reviews.length?" · "+p.five.length+" five-star · average "+p.avg+"★":""})</h4>${p.reviews.slice(0,40).map(r=>{ const lo=r.stars!=null&&r.stars<=3; return `<div class="clm" style="${lo?"border-color:#fecaca;border-left-color:#dc2626;background:#fef2f2":"border-color:#bbf7d0;border-left-color:#16a34a;background:#f6fbf7"}"><b>${"★".repeat(Math.round(r.stars==null?5:r.stars))} ${E(r.name)} · ${E(r.source)}</b><small>${E([dl(r.date),r.job?"Job #"+r.job:""].filter(Boolean).join(" · "))}</small>${r.text?`<small>“${E(r.text)}”</small>`:""}</div>`; }).join("")||`<div style="color:#55555f">None yet.</div>`}
       ${giftsHtml(p)}
+      <h4>🏅 Certificates (${((f.certs)||[]).length})</h4><button class="nb" data-prcert>🏅 Make a certificate for ${E(p.name.split(" ")[0])}</button>
+      ${(f.certs||[]).map(c=>`<div class="gift" style="border-left-color:#B8862B"><b>🏅 ${E(c.sub||c.title)}</b><small>${E([c.date,c.by?"given by "+c.by:""].filter(Boolean).join(" · "))}</small><button data-prcertp="${E(c.id)}" style="position:static;margin-top:6px;color:#16161a;box-shadow:0 0 0 1px #d4d4dc">🖨 Reprint</button></div>`).join("")}
       ${docsHtml(p)}
       <h4>🗂 Full file — everything on record</h4>
       <details class="ff"><summary>All claims (${p.claims.length})</summary>${p.claims.slice().sort((a,b)=>String(b.date||b.received).localeCompare(String(a.date||a.received))).map(c=>`<div class="clm"><b>${E(c.customer)} · ${E(c.num)}${p.claimsLead.includes(c)?" · as lead":""}</b><small>${E([c.date?dl(c.date):c.received,c.ref?"Job #"+c.ref:"",c.status].filter(Boolean).join(" · "))}</small>${(c.items||[]).length?`<small>${E(c.items.join(" · "))}</small>`:""}<small>Crew: ${E((c.people||[]).join(", "))}</small></div>`).join("")||`<div style="color:#11772c;font-weight:700">✓ No claims on record.</div>`}</details>
@@ -9872,10 +9875,10 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
   function folders(list){ return groups(list).map(([gt,ps])=>`<h3 class="pf-h">${gt} <small>(${ps.length})</small></h3><div class="pf-grid">${ps.map(p=>{ const g=((p.file&&p.file.gifts)||[]).length, d=((p.file&&p.file.docs)||[]).length;
       return `<button class="pf" data-pro="${E(p.key)}"><span class="pf-ic">📁</span><b>${E(p.name)}</b><small>${E(p.stage)}${p.llcCo?" · "+E(p.llcCo):""}</small>
         <span class="pf-m"><i>${p.days.length} jobs</i><i class="${p.c90?"bad":""}">${p.c90} claim${p.c90===1?"":"s"}</i><i>⭐ ${p.reviews.length} review${p.reviews.length===1?"":"s"}</i>${g?`<i>🎁 ${g}</i>`:""}${d?`<i>📄 ${d}</i>`:""}</span></button>`; }).join("")}</div>`).join("")||`<div class="pr-card">Nobody here.</div>`; }
-  const TABS=[["overview","Overview"],["claims","Claims"],["reviews","Reviews"],["gifts","Gift cards"],["docs","Documents"],["notes","Notes"],["file","Full file"]];
+  const TABS=[["overview","Overview"],["claims","Claims"],["reviews","Reviews"],["gifts","Gift cards & awards"],["docs","Documents"],["notes","Notes"],["file","Full file"]];
   function folderTabs(){ const box=document.getElementById("prBox"); if(!box) return; let bar=box.querySelector(".pft");
     if(!bar){ let cur="";
-      [...box.children].forEach(el=>{ if(el.tagName==="H4"){ const t=el.textContent.trim(); cur=/^Path|^Performance/.test(t)?"overview":/^Claims/.test(t)?"claims":/^⭐/.test(t)?"reviews":/^🎁/.test(t)?"gifts":/^📄/.test(t)?"docs":/^🗂/.test(t)?"file":/^Notes|^Stage/.test(t)?"notes":cur; } if(cur) el.dataset.pane=cur; });
+      [...box.children].forEach(el=>{ if(el.tagName==="H4"){ const t=el.textContent.trim(); cur=/^Path|^Performance/.test(t)?"overview":/^Claims/.test(t)?"claims":/^⭐/.test(t)?"reviews":/^🎁|^🏅/.test(t)?"gifts":/^📄/.test(t)?"docs":/^🗂/.test(t)?"file":/^Notes|^Stage/.test(t)?"notes":cur; } if(cur) el.dataset.pane=cur; });
       const first=box.querySelector("[data-pane]"); if(!first) return;
       first.insertAdjacentHTML("beforebegin",`<div class="pft">${TABS.map(([k,l])=>`<button data-prtab="${k}">${l}</button>`).join("")}</div>`); bar=box.querySelector(".pft"); }
     if(!TABS.some(([k])=>k===tab)) tab="overview";
@@ -9906,6 +9909,8 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
     if(e.target.closest("[data-prnote]")){ const t=document.getElementById("prNote").value.trim(); if(t) post({person:p.name,note:t,by:(state.settings&&state.settings.name)||"Dispatch"},"Note added"); return; }
     const d=e.target.closest("[data-prdel]"); if(d) return post({person:p.name,removeNote:d.dataset.prdel});
     const cob=e.target.closest("[data-prco]"); if(cob){ const k=cob.dataset.prco; post({person:p.name,company:k},k==="fh"?p.name+" moved to Firehouse Movers":k?p.name+" moved to "+k:p.name+": company set by CHIEF again"); return; }
+    if(e.target.closest("[data-prcert]")){ closeD(); if(window.chiefCertFor) window.chiefCertFor([p.name], (p.file&&p.file.gifts||[]).length?"reviews":"inspect"); return; }
+    const cpr=e.target.closest("[data-prcertp]"); if(cpr){ const c=(p.file.certs||[]).find(x=>x.id===cpr.dataset.prcertp); if(c&&window.chiefCertPrint) window.chiefCertPrint(c); return; }
     const tb=e.target.closest("[data-prtab]"); if(tb){ tab=tb.dataset.prtab; folderTabs(); return; }
     const dop=e.target.closest("[data-prdocopen]"); if(dop){ openDoc(dop.dataset.prdocopen,dop.dataset.name); return; }
     const ddl=e.target.closest("[data-prdocdel]"); if(ddl){ if(confirmBox(ddl)) post({person:p.name,removeDoc:ddl.dataset.prdocdel},"Document deleted"); return; }
@@ -9926,6 +9931,145 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
   sec.addEventListener("input",e=>{ if(e.target.id==="prQ"){ q=e.target.value; const pos=e.target.selectionStart; paint(); const i=document.getElementById("prQ"); if(i){ i.focus(); i.setSelectionRange(pos,pos); } } });
   sec.addEventListener("change",e=>{ if(e.target.id==="prSort"){ sort=e.target.value; paint(); } });
   let wasOn=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!wasOn){ paint(); load(); } wasOn=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
+})();
+</script>
+<style id="certCss">
+#pg-certs .ce-wrap{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:1000px){#pg-certs .ce-wrap{grid-template-columns:1fr}}
+#pg-certs .ce-card{background:#fff;border:1px solid #e3e3e8;border-radius:14px;padding:14px 16px;color:#16161a;box-shadow:0 3px 12px rgba(20,20,30,.05)}
+#pg-certs .ce-card h3{margin:0 0 8px;font:800 15px Arial,sans-serif!important;letter-spacing:0!important;text-transform:none!important;color:#16161a!important}
+#pg-certs label{display:block;font-size:11.5px;font-weight:800;color:#55555f;text-transform:uppercase;letter-spacing:.05em;margin:10px 0 4px}
+#pg-certs input,#pg-certs select,#pg-certs textarea{width:100%;box-sizing:border-box;border:1.5px solid #cfcfd6;border-radius:9px;padding:8px 10px;font:inherit;font-size:14px;color:#16161a;background:#fff;-webkit-text-fill-color:#16161a}
+#pg-certs textarea{min-height:92px;resize:vertical}
+#pg-certs .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#pg-certs .stats{display:grid;grid-template-columns:70px 1fr;gap:6px}
+#pg-certs .types{display:flex;flex-wrap:wrap;gap:6px}
+#pg-certs .types button{border:1.5px solid #d4d4dc;background:#fff;color:#16161a;border-radius:999px;padding:6px 11px;font-weight:700;font-size:12.5px;cursor:pointer}
+#pg-certs .types button.on{background:#e10600;border-color:#e10600;color:#fff}
+#pg-certs .who{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+#pg-certs .who span{background:#fff3f2;border:1px solid #fecaca;color:#b00400;border-radius:999px;padding:3px 6px 3px 10px;font-size:12.5px;font-weight:700}
+#pg-certs .who span button{border:0;background:none;color:#b00400;font-weight:800;cursor:pointer;padding:0 4px}
+#pg-certs .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+#pg-certs .acts button{border:0;border-radius:999px;padding:10px 16px;font-weight:800;cursor:pointer;background:#e10600;color:#fff}
+#pg-certs .acts button.lite{background:#f1f1f4;color:#16161a}
+#pg-certs .hint{font-size:12px;color:#55555f;margin-top:6px}
+#pg-certs .prev{overflow:hidden;border-radius:12px;border:1px solid #e3e3e8;background:#eceef2;padding:12px}
+#pg-certs .prev .sc{transform-origin:0 0}
+#pg-certs .pv-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+#pg-certs .pv-tabs button{border:1.5px solid #d4d4dc;background:#fff;color:#16161a;border-radius:999px;padding:4px 10px;font-weight:700;font-size:12px;cursor:pointer}
+#pg-certs .pv-tabs button.on{background:#16161a;color:#fff;border-color:#16161a}
+#pg-certs .hist div{display:flex;justify-content:space-between;gap:8px;border-top:1px solid #f0f0f3;padding:7px 0;font-size:13px;color:#16161a}
+#pg-certs .hist div:first-child{border-top:0}
+#pg-certs .hist button{border:1px solid #d4d4dc;background:#fff;border-radius:999px;padding:3px 10px;font-weight:700;font-size:12px;cursor:pointer;color:#16161a}
+</style>
+<script id="certJs">
+/* ===== CERTIFICATES: make a recognition certificate for any crew member or crew — inspections, 5-star reviews,
+   claim-free work, safety, or anything you type. Numbers fill in from CHIEF; every word can be changed. Print or save as PDF,
+   and each one is kept in the person's Crew Progress folder. ===== */
+(()=>{ const sec=document.getElementById("pg-certs"); if(!sec||typeof api!=="function") return;
+  const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const same=(a,b)=>window.samePerson?window.samePerson(a,b):String(a).toLowerCase()===String(b).toLowerCase();
+  const today=()=>new Date().toLocaleDateString([], {month:"long",day:"numeric",year:"numeric"});
+  const TYPES={
+    inspect:{label:"🔧 Inspections", sub:"Fleet Safety · Top Inspector", seal:"Top Inspector", text:n=>`In recognition of your hard work and commitment to keeping our trucks and trailers safe. ${n.together?"Working side by side, you":"You"} completed more Fleet App inspections than ${n.together?"any other crew":"anyone"} at Firehouse Movers and set the standard for every crew. Thank you for taking care of our equipment, our crews and our customers on every move.`},
+    reviews:{label:"⭐ 5-star reviews", sub:"Customer Service · 5-Star Reviews", seal:"5-Star Crew", text:n=>`In recognition of the outstanding care you give our customers. ${n.together?"Your crew has":"You have"} earned five-star reviews from the families and businesses you moved, and your professionalism is what Firehouse Movers is known for. Thank you for treating every home like your own.`},
+    noclaims:{label:"🛡 Claim-free", sub:"Quality · Claim-Free Moves", seal:"Claim Free", text:n=>`In recognition of careful, damage-free work. ${n.together?"Your crew has":"You have"} completed move after move without a single claim, protecting our customers' belongings and our reputation. Thank you for taking the time to do it right.`},
+    safety:{label:"🦺 Safety", sub:"Safety First · Recognition", seal:"Safety First", text:n=>`In recognition of ${n.together?"your crew's":"your"} commitment to working safely, every day, on every job. Thank you for looking out for your crew, our customers and our equipment.`},
+    lead:{label:"🚚 Crew lead", sub:"Leadership · Outstanding Crew Lead", seal:"Top Crew Lead", text:n=>`In recognition of outstanding leadership. You run a crew that shows up ready, works hard and takes care of every customer, and you set the example for everyone around you. Thank you for leading the way.`},
+    month:{label:"🏆 Employee of the month", sub:"Employee of the Month", seal:"Employee of the Month", text:n=>`In recognition of ${n.together?"your crew's":"your"} hard work, attitude and dedication this month. You make Firehouse Movers better every day. Thank you!`},
+    custom:{label:"✏️ Anything else", sub:"Recognition", seal:"Thank You", text:n=>`In recognition of your hard work and dedication to Firehouse Movers. Thank you!`}
+  };
+  let D=null, I={}, type="inspect", who=[], together=false, days=30, f=null, pv=0, saving=false;
+  const people=()=>{ try{ return D&&window.progressCompute?window.progressCompute(D):[]; }catch(e){ return []; } };
+  async function load(){ if(typeof PASS!=="undefined"&&!PASS){ setTimeout(load,3000); return; }
+    try{ const [P,X]=await Promise.all([api("/api/progress"),api("/api/insp?people=1&days="+days).catch(()=>({people:[]}))]); D=P; I=X; }catch(e){}
+    if(!f) fill(); paint(); }
+  // numbers from CHIEF for one person (or the crew together)
+  function statsFor(names){ const ps=people(), cut=new Date(Date.now()-days*864e5).toISOString().slice(0,10);
+    const pick=n=>ps.find(p=>same(p.name,n)||p.alias.some(a=>same(a,n)));
+    const insp=n=>(I.people||[]).find(x=>same(x.name,n)), list=names.map(n=>({n,p:pick(n),i:insp(n)}));
+    const sum=fn=>list.reduce((t,x)=>t+(fn(x)||0),0);
+    const rank=n=>{ const i=(I.people||[]).findIndex(x=>same(x.name,n)); return i<0?"":"#"+(i+1); };
+    const jobs=sum(x=>x.p&&x.p.days.filter(d=>d>=cut).length), five=sum(x=>x.p&&x.p.revAll.filter(r=>r.date>=cut&&(r.stars==null||r.stars>=5)).length), claims=sum(x=>x.p&&x.p.claims.filter(c=>(c.date||c.received||"")>=cut).length);
+    if(type==="inspect") return [[String(sum(x=>x.i&&x.i.count)),"Inspections completed"],[String(Math.max(0,...list.map(x=>x.i?x.i.days:0))),"Days with inspections"],[names.length===1?rank(names[0])||"—":String(sum(x=>x.i&&x.i.found)),names.length===1?"Inspector in the company":"Problems found"]];
+    if(type==="reviews") return [[String(five),"Five-star reviews"],[String(jobs),"Jobs worked"],[days+"","Days"]];
+    if(type==="noclaims") return [[String(jobs),"Jobs worked"],[String(claims),"Claims"],[days+"","Days"]];
+    return [[String(jobs),"Jobs worked"],[String(five),"Five-star reviews"],[String(claims),"Claims"]]; }
+  function fill(){ const T=TYPES[type], names=who.length?who:["Employee name"];
+    f={ title:"Certificate of Recognition", sub:T.sub, names:together||names.length===1?[names.join(" & ")]:names.slice(), text:T.text({together:together&&names.length>1}), seal:T.seal, year:String(new Date().getFullYear()), signer:(state.settings&&state.settings.name)||"Julian Hernandez", signerTitle:"Dispatch", date:today(), color:"#C8102E",
+      stats:who.length?(together?[statsFor(who)]:who.map(n=>statsFor([n]))):[statsFor([])] }; pv=0; }
+  function certHtml(i){ const name=f.names[i]||f.names[0], st=f.stats[i]||f.stats[0]||[], c=f.color;
+    return `<div class="cert" style="width:1056px;height:816px;box-sizing:border-box;padding:28px;background:#FBF8F2;font-family:Inter,Arial,sans-serif;color:#1A1A1E;page-break-after:always">
+      <div style="width:100%;height:100%;box-sizing:border-box;border:6px solid ${c};padding:8px"><div style="width:100%;height:100%;box-sizing:border-box;border:1.5px solid #B8862B;padding:36px 64px 32px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px">
+      <div style="display:flex;align-items:center;gap:14px"><div style="width:48px;height:2px;background:#B8862B"></div><div style="font-family:'Bebas Neue',Arial,sans-serif;font-size:30px;letter-spacing:6px;color:${c};line-height:1">FIREHOUSE MOVERS</div><div style="width:48px;height:2px;background:#B8862B"></div></div>
+      <div style="margin-top:6px;font-family:'Cormorant Garamond',Georgia,serif;font-weight:700;font-size:58px;line-height:1.05">${E(f.title)}</div>
+      <div style="font-size:13px;font-weight:800;letter-spacing:3.5px;text-transform:uppercase;color:#8A6214">${E(f.sub)}</div>
+      <div style="margin-top:14px;font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-weight:600;font-size:22px;color:#4A4A52">Proudly presented to</div>
+      <div style="font-family:'Cormorant Garamond',Georgia,serif;font-weight:700;font-size:${name.length>30?46:60}px;line-height:1.05;color:${c}">${E(name)}</div>
+      <div style="width:420px;height:1.5px;background:#B8862B;margin:4px 0 2px"></div>
+      <div style="margin-top:4px;max-width:760px;font-size:17px;line-height:1.55;color:#2A2A30">${E(f.text)}</div>
+      ${st.filter(s=>s[0]||s[1]).length?`<div style="display:flex;gap:14px;margin-top:10px">${st.filter(s=>s[0]||s[1]).map(s=>`<div style="width:170px;box-sizing:border-box;padding:10px 12px;border:1px solid #E7DCC6;border-radius:10px;background:#fff"><div style="font-family:'Bebas Neue',Arial,sans-serif;font-size:36px;line-height:1;color:${c}">${E(s[0])}</div><div style="font-size:12px;font-weight:600;color:#4A4A52;margin-top:3px">${E(s[1])}</div></div>`).join("")}</div>`:""}
+      <div style="display:flex;align-items:flex-end;justify-content:space-between;width:100%;margin-top:auto">
+        <div style="width:260px;text-align:center"><div style="height:24px"></div><div style="height:1.5px;background:#1A1A1E"></div><div style="font-size:13px;font-weight:800;margin-top:6px">${E(f.signer)}</div><div style="font-size:12px;color:#4A4A52">${E(f.signerTitle)}</div></div>
+        <div style="width:118px;height:118px;border-radius:50%;background:#B8862B;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 4px #FBF8F2,0 0 0 6px #B8862B"><div style="width:98px;height:98px;border-radius:50%;border:1.5px dashed #FBF3DF;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg>
+          <div style="font-family:'Bebas Neue',Arial,sans-serif;font-size:${f.seal.length>14?12:15}px;letter-spacing:1px;line-height:1.05;margin-top:3px;max-width:86px">${E(f.seal)}</div><div style="font-size:10px;font-weight:800;letter-spacing:1.5px">${E(f.year)}</div></div></div>
+        <div style="width:260px;text-align:center"><div style="height:24px"></div><div style="height:1.5px;background:#1A1A1E"></div><div style="font-size:13px;font-weight:800;margin-top:6px">${E(f.date)}</div><div style="font-size:12px;color:#4A4A52">Date</div></div>
+      </div></div></div></div>`; }
+  const FONTS=`<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">`;
+  function printAll(){ const w=window.open("","_blank"); if(!w){ toast("Allow pop-ups for CHIEF to print"); return; }
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Certificate${f.names.length>1?"s":""} — ${E(f.names.join(", "))}</title>${FONTS}<style>@page{size:11in 8.5in;margin:0}body{margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}.cert:last-child{page-break-after:auto!important}</style></head><body>${f.names.map((_,i)=>certHtml(i)).join("")}<script>document.fonts.ready.then(()=>setTimeout(()=>window.print(),300))<\/script></body></html>`); w.document.close(); }
+  async function saveToFolders(){ if(!who.length){ toast("Pick who it's for first"); return; } saving=true; paint(); let n=0;
+    const targets=together?who.map(nm=>({nm,i:0})):who.map((nm,i)=>({nm,i}));
+    for(const t of targets){ try{ await api("/api/progress",{method:"POST",body:{person:t.nm,by:(state.settings&&state.settings.name)||"Dispatch",cert:{type,title:f.title,sub:f.sub,name:f.names[t.i]||f.names[0],text:f.text,seal:f.seal,year:f.year,stats:f.stats[t.i]||f.stats[0],signer:f.signer,signerTitle:f.signerTitle,date:f.date,color:f.color}}}); n++; }catch(e){} }
+    saving=false; toast(n?`🏅 Saved to ${n} folder${n>1?"s":""} in Crew Progress`:"Couldn't save, try again"); await load(); }
+  window.chiefCertFor=(names,t)=>{ who=[].concat(names||[]); if(t&&TYPES[t]) type=t; together=false; fill(); if(window.proRoute) window.proRoute("certs"); else location.hash="certs"; paint(); };
+  window.chiefCertPrint=(c)=>{ const keep=f; f={...c,names:[c.name],stats:[c.stats||[]]}; printAll(); f=keep; };
+  function paint(){ let box=sec.querySelector(".ce-body"); if(!box){ sec.insertAdjacentHTML("beforeend",`<div class="ce-body"></div>`); box=sec.querySelector(".ce-body"); }
+    if(!f) fill(); const ps=people().filter(p=>!p.removed).map(p=>p.name).sort();
+    const hist=people().flatMap(p=>((p.file&&p.file.certs)||[]).map(c=>({p,c}))).sort((a,b)=>b.c.at-a.c.at).slice(0,12);
+    const st=f.stats[Math.min(pv,f.stats.length-1)]||[];
+    box.innerHTML=`<div class="ce-wrap"><div>
+      <div class="ce-card"><h3>1 · What it's for</h3><div class="types">${Object.entries(TYPES).map(([k,t])=>`<button data-cet="${k}" class="${type===k?"on":""}">${t.label}</button>`).join("")}</div>
+        <label>Numbers from the last</label><select id="ceDays">${[7,30,90,365].map(n=>`<option value="${n}" ${days===n?"selected":""}>${n===365?"year":n+" days"}</option>`).join("")}</select></div>
+      <div class="ce-card" style="margin-top:12px"><h3>2 · Who it's for</h3>
+        <input id="ceWho" list="cePeople" placeholder="Type a name and press Enter (add as many as you like)"><datalist id="cePeople">${ps.map(n=>`<option value="${E(n)}">`).join("")}</datalist>
+        <div class="who">${who.map((n,i)=>`<span>${E(n)}<button data-cerm="${i}" aria-label="Remove ${E(n)}">✕</button></span>`).join("")}</div>
+        ${who.length>1?`<label style="text-transform:none;letter-spacing:0;font-size:13px;color:#16161a;display:flex;gap:8px;align-items:center"><input type="checkbox" id="ceTog" ${together?"checked":""} style="width:auto"> One certificate for the crew together (otherwise one each)</label>`:""}</div>
+      <div class="ce-card" style="margin-top:12px"><h3>3 · The words</h3>
+        <label>Title</label><input data-cef="title" value="${E(f.title)}">
+        <label>Line under the title</label><input data-cef="sub" value="${E(f.sub)}">
+        ${f.names.map((n,i)=>`<label>Name${f.names.length>1?" "+(i+1):""}</label><input data-cen="${i}" value="${E(n)}">`).join("")}
+        <label>Message</label><textarea data-cef="text">${E(f.text)}</textarea>
+        <label>Numbers${f.stats.length>1?" — "+E(f.names[pv]||""):""} (leave blank to hide)</label><div class="stats">${[0,1,2].map(j=>`<input data-ces="${j}|0" value="${E((st[j]||[])[0]||"")}" placeholder="26"><input data-ces="${j}|1" value="${E((st[j]||[])[1]||"")}" placeholder="Inspections completed">`).join("")}</div>
+        <div class="row"><div><label>Seal</label><input data-cef="seal" value="${E(f.seal)}"></div><div><label>Year</label><input data-cef="year" value="${E(f.year)}"></div></div>
+        <div class="row"><div><label>Signed by</label><input data-cef="signer" value="${E(f.signer)}"></div><div><label>Their title</label><input data-cef="signerTitle" value="${E(f.signerTitle)}"></div></div>
+        <div class="row"><div><label>Date</label><input data-cef="date" value="${E(f.date)}"></div><div><label>Color</label><input type="color" data-cef="color" value="${E(f.color)}" style="height:38px;padding:3px"></div></div>
+        <div class="acts"><button data-ceprint>🖨 Print / save as PDF${f.names.length>1?" ("+f.names.length+")":""}</button><button class="lite" data-cesave>${saving?"Saving…":"🏅 Save to their folder"}</button><button class="lite" data-cereset>↺ Refill from CHIEF</button></div>
+        <div class="hint">Numbers fill in from CHIEF (inspections from the Fleet App, reviews and claims from Crew Progress). Change any word before printing.</div></div>
+      ${hist.length?`<div class="ce-card" style="margin-top:12px"><h3>Given lately</h3><div class="hist">${hist.map(({p,c})=>`<div><span><b>${E(c.name||p.name)}</b> · ${E(c.sub||c.title)} · ${E(c.date||"")}</span><button data-cereprint="${E(p.key)}|${E(c.id)}">🖨 Reprint</button></div>`).join("")}</div></div>`:""}
+    </div><div class="ce-card"><h3>Preview</h3>${f.names.length>1?`<div class="pv-tabs">${f.names.map((n,i)=>`<button data-cepv="${i}" class="${pv===i?"on":""}">${E(n)}</button>`).join("")}</div>`:""}<div class="prev"><div class="sc">${certHtml(pv)}</div></div></div></div>`;
+    scale(); }
+  function scale(){ const p=sec.querySelector(".prev"), s=sec.querySelector(".prev .sc"); if(!p||!s) return; const k=Math.min(1,(p.clientWidth-24)/1056); s.style.transform=`scale(${k})`; s.style.width="1056px"; s.style.height="816px"; p.style.height=(816*k+24)+"px"; }
+  addEventListener("resize",()=>{ if(sec.classList.contains("on")) scale(); });
+  if(!document.getElementById("ceFonts")) document.head.insertAdjacentHTML("beforeend",FONTS.replace("<link","<link id=\"ceFonts\""));
+  const addWho=()=>{ const i=document.getElementById("ceWho"); const v=(i&&i.value||"").trim(); if(!v) return; v.split(/\s*,\s*|\s+&\s+/).filter(Boolean).forEach(n=>{ if(!who.some(x=>same(x,n))) who.push(n); }); fill(); paint(); const j=document.getElementById("ceWho"); if(j) j.focus(); };
+  sec.addEventListener("click",e=>{ const t=e.target.closest("[data-cet]"); if(t){ type=t.dataset.cet; fill(); paint(); return; }
+    const r=e.target.closest("[data-cerm]"); if(r){ who.splice(+r.dataset.cerm,1); fill(); paint(); return; }
+    const v=e.target.closest("[data-cepv]"); if(v){ pv=+v.dataset.cepv; paint(); return; }
+    if(e.target.closest("[data-ceprint]")) return printAll();
+    if(e.target.closest("[data-cesave]")&&!saving) return saveToFolders();
+    if(e.target.closest("[data-cereset]")){ fill(); paint(); return; }
+    const rp=e.target.closest("[data-cereprint]"); if(rp){ const [k,id]=rp.dataset.cereprint.split("|"); const p=people().find(x=>x.key===k); const c=p&&((p.file&&p.file.certs)||[]).find(x=>x.id===id); if(c) window.chiefCertPrint(c); } });
+  sec.addEventListener("keydown",e=>{ if(e.target.id==="ceWho"&&e.key==="Enter"){ e.preventDefault(); addWho(); } });
+  sec.addEventListener("change",e=>{ if(e.target.id==="ceWho"){ addWho(); return; } if(e.target.id==="ceDays"){ days=+e.target.value; f=null; load(); return; } if(e.target.id==="ceTog"){ together=e.target.checked; fill(); paint(); return; } if(e.target.dataset.cef==="color"){ f.color=e.target.value; paint(); } });
+  sec.addEventListener("input",e=>{ const el=e.target; let changed=false;
+    if(el.dataset.cef&&el.dataset.cef!=="color"){ f[el.dataset.cef]=el.value; changed=true; }
+    if(el.dataset.cen){ f.names[+el.dataset.cen]=el.value; changed=true; }
+    if(el.dataset.ces){ const [j,k]=el.dataset.ces.split("|").map(Number), i=Math.min(pv,f.stats.length-1); f.stats[i]=f.stats[i]||[]; f.stats[i][j]=f.stats[i][j]||["",""]; f.stats[i][j][k]=el.value; changed=true; }
+    if(changed){ const s=sec.querySelector(".prev .sc"); if(s){ s.innerHTML=certHtml(pv); } } });
+  let wasOn=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!wasOn) load(); wasOn=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
+  if(sec.classList.contains("on")) load();
 })();
 </script>
 <style id="agCss">

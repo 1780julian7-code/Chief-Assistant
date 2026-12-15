@@ -51,6 +51,12 @@ export default async (req) => {
         if ((g.photos || []).length >= 8) return json({ error: "8 photos max per gift card" }, 400);
         const id = crypto.randomUUID().slice(0, 12); await st.setJSON("gift-photo:" + id, { data, at: Date.now() }); (g.photos = g.photos || []).push(id);
       }
+      // certificates of recognition given to this person (made on CHIEF's Certificates page)
+      if (b.cert && typeof b.cert === "object") { const c = b.cert; p.certs = p.certs || [];
+        p.certs.unshift({ id: crypto.randomUUID().slice(0, 12), at: Date.now(), by: s(b.by, 40), type: s(c.type, 20), title: s(c.title, 80), sub: s(c.sub, 120), name: s(c.name, 120), text: s(c.text, 1200), seal: s(c.seal, 40), year: s(c.year, 10),
+          stats: (Array.isArray(c.stats) ? c.stats : []).slice(0, 3).map((x) => [s((x || [])[0], 20), s((x || [])[1], 40)]), signer: s(c.signer, 60), signerTitle: s(c.signerTitle, 60), date: s(c.date, 40), color: /^#[0-9a-f]{6}$/i.test(c.color || "") ? c.color : "#C8102E" });
+        p.certs = p.certs.slice(0, 100); }
+      if (b.removeCert) p.certs = (p.certs || []).filter((x) => x.id !== b.removeCert);
       // documents in this person's folder (any file up to ~1 MB: photos, PDFs, write-ups, certificates)
       p.docs = p.docs || [];
       if (b.doc && typeof b.doc === "object") {
