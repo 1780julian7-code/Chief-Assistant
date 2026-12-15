@@ -138,7 +138,7 @@ export default async (req) => {
     try {
       const extra = q.get("date") ? { date: q.get("date") } : {};
       const data = await fetchFleet(q.get("what") || "status", extra, { maxAgeMs: q.get("fresh") ? 0 : 60000 });
-      return json({ ...data, events });
+      return json({ ...data, appEvents: data.events || [], events });
     } catch (e) { return json({ error: String(e.message || e), code: e.code || "error", events }, e.code === "not_configured" ? 503 : 502); }
   }
 
