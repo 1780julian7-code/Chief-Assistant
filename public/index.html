@@ -9468,6 +9468,25 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
 #ixHist .iss .act button{border:0;border-radius:999px;padding:8px 14px;font-weight:800;cursor:pointer;background:#16a34a;color:#fff;white-space:nowrap}
 #ixHist .iss .act button.undo{background:#f1f1f4;color:#3a3a42}
 #ixHist .iss input{border:1.5px solid #cfcfd6;border-radius:10px;padding:7px 10px;font:inherit;font-size:14px;width:240px;max-width:100%}
+#ixHist .scb-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 12px}
+#ixHist .scb-per{display:flex;background:#f1f1f4;border-radius:12px;padding:3px}
+#ixHist .scb-per button{border:0;background:none;padding:7px 12px;border-radius:9px;font-weight:700;color:#3f3f46;cursor:pointer}
+#ixHist .scb-per button.on{background:#fff;color:#16161a;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+#ixHist .scb-bar select{border:1.5px solid #d4d4dc;border-radius:10px;padding:7px 10px;background:#fff;color:#16161a;font:inherit}
+#ixHist .scb-btn{border:1.5px solid #d4d4dc;background:#fff;color:#16161a;border-radius:10px;padding:8px 14px;font-weight:800;cursor:pointer}
+#ixHist .scb-btn.red{background:#c8102e;border-color:#c8102e;color:#fff}
+#ixHist .scb-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:10px}
+#ixHist .scb-stats div{background:#fff;border:1px solid #e3e3e8;border-radius:12px;padding:10px 14px}
+#ixHist .scb-stats span{display:block;color:#3f3f46;font-weight:700;font-size:13px}#ixHist .scb-stats b{font-size:30px;font-weight:900;color:#16161a}
+#ixHist .scb-q{width:100%;box-sizing:border-box;border:1.5px solid #d4d4dc;border-radius:10px;padding:9px 12px;margin-bottom:10px;font:inherit;color:#16161a;background:#fff}
+#ixHist .scb-tw{overflow-x:auto}
+#ixHist table.scb td{vertical-align:top}#ixHist table.scb small{display:block;color:#55555f;font-size:12px}
+#ixHist table.scb td.big{font-size:22px;font-weight:900;color:#16161a}
+#ixHist .rk{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#f1f1f4;font-weight:800;color:#3f3f46}
+#ixHist .rk.g{background:#d4a017;color:#fff}#ixHist .rk.s{background:#9aa1ad;color:#fff}#ixHist .rk.b{background:#b8733a;color:#fff}
+#ixHist .bdg{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+#ixHist .bdg span{font-size:11.5px;font-weight:800;border-radius:999px;padding:2px 8px;border:1px solid}
+#ixHist .bdg .y{background:#fef3c7;border-color:#fcd34d;color:#8a5a00}#ixHist .bdg .gr{background:#ecfdf3;border-color:#86efac;color:#11772c}#ixHist .bdg .rd{background:#fef2f2;border-color:#fecaca;color:#b91c1c}
 #ixHist .cnotes{margin:6px 0 2px;display:grid;gap:5px}
 #ixHist .cnotes>div{background:#fffbeb;border-left:3px solid #f59e0b;border-radius:7px;padding:6px 9px;font-size:12.5px;color:#16161a}
 #ixHist .cnotes span{color:#55555f;font-size:11.5px}
@@ -9489,7 +9508,7 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
   const dk=(off=0)=>{ const d=new Date(); d.setDate(d.getDate()+off); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
   const dlab=d=>new Date(d+"T12:00").toLocaleDateString([],{weekday:"short",month:"short",day:"numeric"});
   const when=t=>t?new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
-  let tab="issues", date=dk(-1), flt="open", D={day:null,issues:[]}, loading=false, err="", editing="", noteFor="", noteEdit="", PP=null, ppDays=30;
+  let tab="issues", date=dk(-1), flt="open", D={day:null,issues:[]}, loading=false, err="", editing="", noteFor="", noteEdit="", PP=null, ppDays=30, ppSort="score", ppCo="all", ppQ="";
   async function load(){ if(typeof PASS!=="undefined"&&!PASS) return; loading=true; paint();
     try{ const r=await api("/api/insp?date="+date); D=r; err=r.error||""; }catch(e){ err=String(e.message||e.code||e); } loading=false; paint(); }
   const status=i=>i.done?"done":i.cleared?"cleared":"open";
@@ -9502,11 +9521,22 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
     const IC={new:"⚠️",note:"📝",status:"🔄",oos:"⛔",fixed:"✅",reopened:"↩️",severity:"🔸"};
     const feed=iss.flatMap(i=>(i.changes||[]).map(c=>({...c,i}))).filter(c=>c.at>Date.now()-14*864e5).sort((a,b)=>b.at-a.at);
     if(tab==="people"){
-      if(!PP||PP.days!==ppDays){ body=`<div class="empty">Counting inspections…</div>`; if(!PP||PP.days!==ppDays) api("/api/insp?people=1&days="+ppDays).then(r=>{ PP=r; paint(); }).catch(()=>{ PP={days:ppDays,people:[],total:0,err:1}; paint(); }); }
-      else { const top=PP.people[0]; body=`<div class="flt">${[7,30,90].map(n=>`<button data-ixpd="${n}" class="${ppDays===n?"on":""}">Last ${n} days</button>`).join("")}</div>
-        ${top?`<div class="iss" style="grid-template-columns:auto 1fr;border-left-color:#f5b400"><span style="font-size:30px">🏆</span><div><b style="font-size:16px">${E(top.name)}</b><div class="m">${top.count} inspection${top.count===1?"":"s"} on ${top.days} day${top.days===1?"":"s"} · ${top.trucks} truck, ${top.trailers} trailer · found ${top.found} problem${top.found===1?"":"s"}</div></div></div>`:""}
-        ${PP.people.length?`<table><thead><tr><th>#</th><th>Employee</th><th>Inspections</th><th>Days</th><th>Trucks</th><th>Trailers</th><th>Problems found</th><th>Last one</th></tr></thead><tbody>${PP.people.map((p,i)=>`<tr><td>${i+1}</td><td><b>${E(p.name)}</b></td><td><b>${p.count}</b></td><td>${p.days}</td><td>${p.trucks}</td><td>${p.trailers}</td><td>${p.found}</td><td>${E(when(p.last))}</td></tr>`).join("")}</tbody></table>`:`<div class="empty">No inspections on record yet for this period.</div>`}
-        <div class="sub" style="margin-top:8px">${PP.total} inspection${PP.total===1?"":"s"} on record${PP.since?" since "+E(when(PP.since)):""}. CHIEF keeps every inspection from the Fleet App with who did it, from now on.</div>`; }
+      if(!PP||PP.days!==ppDays){ body=`<div class="empty">Building the scorecards…</div>`; if(!PP||PP.days!==ppDays){ const want=ppDays; Promise.all([api("/api/insp?people=1&raw=1&days="+Math.min(365,want)),api("/api/progress").catch(()=>null)]).then(([r,P])=>{ PP={days:want,log:r.log||[],since:r.since,P}; paint(); }).catch(()=>{ PP={days:want,log:[],P:null,err:1}; paint(); }); } }
+      else { const rows=scoreRows(); window.__ixScore=rows; const tot=rows.reduce((t,r)=>t+r.insp,0), claims=rows.reduce((t,r)=>t+r.claims,0);
+        const cos=[...new Set(rows.map(r=>r.co))].sort((a,b)=>(a==="Firehouse Movers"?-1:b==="Firehouse Movers"?1:a.localeCompare(b)));
+        const list=rows.filter(r=>(ppCo==="all"||r.co===ppCo)&&(!ppQ||r.name.toLowerCase().includes(ppQ.toLowerCase()))).sort((a,b)=>ppSort==="name"?a.name.localeCompare(b.name):(b[ppSort]-a[ppSort])||(b.score-a.score));
+        body=`<div class="scb-bar"><div class="scb-per">${[[14,"2 weeks"],[30,"30 days"],[90,"90 days"],[365,"12 months"],[3650,"All time"]].map(([n,l])=>`<button data-ixpd="${n}" class="${ppDays===n?"on":""}">${l}</button>`).join("")}</div>
+          <select id="ppSort">${[["score","Sort: Score"],["completion","Sort: Completion"],["streak","Sort: Streak"],["insp","Sort: Inspections"],["probs","Sort: Problems reported"],["claims","Sort: Damage claims"],["name","Sort: Name"]].map(([k,l])=>`<option value="${k}" ${ppSort===k?"selected":""}>${l}</option>`).join("")}</select>
+          <select id="ppCo"><option value="all">All companies</option>${cos.map(c=>`<option ${ppCo===c?"selected":""}>${E(c)}</option>`).join("")}</select>
+          <span style="flex:1"></span><button class="scb-btn" data-ixprint>🖨 Print leaderboard</button><button class="scb-btn red" data-ixaddcrew>＋ Add crew member</button></div>
+          <div class="scb-stats"><div><span>👥 People with activity</span><b>${rows.length}</b></div><div><span>📋 Inspections</span><b>${tot}</b></div><div><span>🛡 Damage claims</span><b style="color:${claims?"#c40500":"#16161a"}">${claims}</b></div></div>
+          <input id="ppQ" class="scb-q" placeholder="🔍 Search crew" value="${E(ppQ)}">
+          ${list.length?`<div class="scb-tw"><table class="scb"><thead><tr><th>#</th><th>Name</th><th>Score</th><th>Completion</th><th>Streak</th><th>Inspections</th><th>Problems reported</th><th>Damage claims</th><th>Claim cost</th></tr></thead><tbody>${list.map((r,i)=>`<tr>
+            <td><span class="rk ${i===0?"g":i===1?"s":i===2?"b":""}">${i+1}</span></td>
+            <td><b>${E(r.name)}</b><small>${E(r.role)}${r.co!=="Firehouse Movers"?" · "+E(r.co):""}</small><div class="bdg">${r.badges.map(b=>`<span class="${b.c}">🎖 ${E(b.t)}</span>`).join("")}</div></td>
+            <td class="big">${r.score}</td><td><b style="color:${r.completion>=90?"#11772c":r.completion>=60?"#b45309":"#b91c1c"}">${r.completion}%</b><small>${r.inspDays} of ${r.days} day${r.days===1?"":"s"}</small></td>
+            <td><b>${r.streak} day${r.streak===1?"":"s"}</b></td><td>${r.insp||"—"}</td><td>${r.probs||"—"}</td><td><b style="color:${r.claims?"#b91c1c":"#11772c"}">${r.claims}</b></td><td>${r.cost?"$"+r.cost.toLocaleString():"—"}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">Nobody with activity in this period.</div>`}
+          <div class="sub" style="margin-top:8px">Score: completion (days they did an inspection out of days they worked, from the Fleet App crews) 60% · inspections done 20% · no damage claims 20%. Inspections on record ${PP.since?"since "+E(when(PP.since)):"so far"}; CHIEF keeps every one from now on.</div>`; }
     } else if(tab==="feed"){
       body=feed.length?feed.map(c=>`<div class="iss ${c.kind==="fixed"?"cleared":""}" style="grid-template-columns:auto 1fr auto"><span style="font-size:22px">${IC[c.kind]||"•"}</span><div><b>${E(c.i.unit)} · ${E(c.i.item)}</b><div class="m"><b>${E(c.text)}</b>${c.kind==="note"?`<br>${c.from?`<s style="color:#7a7a84">${E(c.from)}</s><br>`:""}“${E(c.to)}”`:c.kind==="status"?` · ${E(c.from)} → ${E(c.to)}`:c.kind==="new"&&c.to?` · ${E(c.to)}`:""}</div></div><div class="w" style="white-space:nowrap">${E(when(c.at))}</div></div>`).join(""):`<div class="empty">No changes from the Fleet App yet. Fixes, notes and status changes made there show up here within 5 minutes.</div>`;
     } else if(tab==="issues"){
@@ -9531,12 +9561,38 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
           <div class="sub" style="margin-top:8px">${crews.filter(c=>c.trailer&&!c.trailerInspected||c.truck&&!/llc/i.test(c.truck)&&!c.truckInspected).length} crew(s) missed an inspection on ${E(dlab(date))}.</div>`}`;
     }
     box.innerHTML=`<h3>📋 Inspection history &amp; repairs</h3><div class="sub">Look back at past days, and mark problems complete once they're fixed or adjusted.${err?` <b style="color:#b00400">${E(err)}</b>`:""}</div>
-      <div class="tabs"><button data-ixt="issues" class="${tab==="issues"?"on":""}">🔧 Problems &amp; repairs${cnt.open?` (${cnt.open} open)`:""}</button><button data-ixt="days" class="${tab==="days"?"on":""}">📅 Past inspections</button><button data-ixt="people" class="${tab==="people"?"on":""}">🏆 Who inspects</button><button data-ixt="feed" class="${tab==="feed"?"on":""}">🔔 Fleet App updates${feed.filter(c=>c.at>Date.now()-864e5).length?` (${feed.filter(c=>c.at>Date.now()-864e5).length} today)`:""}</button></div>${body}`;
+      <div class="tabs"><button data-ixt="issues" class="${tab==="issues"?"on":""}">🔧 Problems &amp; repairs${cnt.open?` (${cnt.open} open)`:""}</button><button data-ixt="days" class="${tab==="days"?"on":""}">📅 Past inspections</button><button data-ixt="people" class="${tab==="people"?"on":""}">🏆 Crew scorecards</button><button data-ixt="feed" class="${tab==="feed"?"on":""}">🔔 Fleet App updates${feed.filter(c=>c.at>Date.now()-864e5).length?` (${feed.filter(c=>c.at>Date.now()-864e5).length} today)`:""}</button></div>${body}`;
     if(editing){ const i=document.getElementById("ixNote"); if(i) i.focus(); } }
+  // ---- crew scorecards: each person's inspection record for the period ----
+  function scoreRows(){ if(!PP) return []; const cut=new Date(Date.now()-PP.days*864e5).toLocaleDateString("en-CA",{timeZone:"America/Chicago"}), loc=a=>new Date(a).toLocaleDateString("en-CA",{timeZone:"America/Chicago"});
+    const ppl=PP.P&&window.progressCompute?window.progressCompute(PP.P):[]; const sm=(a,b)=>window.samePerson?window.samePerson(a,b):String(a).toLowerCase()===String(b).toLowerCase();
+    const log=PP.log.filter(x=>loc(x.at)>=cut), names=[...new Set(log.map(x=>x.by))]; const out=[];
+    const find=n=>ppl.find(p=>sm(p.name,n)||(p.alias||[]).some(a=>sm(a,n)));
+    const rows=new Map();
+    for(const n of names){ const p=find(n); const key=p?p.key:n.toLowerCase(); if(!rows.has(key)) rows.set(key,{p,name:p?p.name:n,mine:[]}); rows.get(key).mine.push(...log.filter(x=>x.by===n)); }
+    ppl.forEach(p=>{ if(!rows.has(p.key)&&p.days.some(d=>d>=cut)) rows.set(p.key,{p,name:p.name,mine:[]}); });
+    for(const r of rows.values()){ const p=r.p, days=p?[...new Set(p.days.filter(d=>d>=cut))].sort():[], iDays=new Set(r.mine.map(x=>loc(x.at)));
+      const worked=[...new Set([...days,...iDays])].sort(), inspDays=worked.filter(d=>iDays.has(d)).length;
+      let streak=0; for(let k=worked.length-1;k>=0;k--){ if(iDays.has(worked[k])) streak++; else break; }
+      const cl=p?p.claims.filter(c=>(c.date||c.received||"")>=cut):[], cost=cl.reduce((t,c)=>t+(+String(c.amount||c.cost||c.total||"").replace(/[^\d.]/g,"")||0),0);
+      out.push({name:r.name,role:p?(/lead/i.test(p.stage)||p.si>=4?"Crew lead":p.role||"Crew member"):"Crew member",co:p&&p.llcCo?p.llcCo:"Firehouse Movers",days:worked.length,inspDays,completion:worked.length?Math.round(inspDays/worked.length*100):0,streak,insp:r.mine.length,probs:r.mine.reduce((t,x)=>t+(x.problems||0),0),claims:cl.length,cost:Math.round(cost)}); }
+    const maxI=Math.max(1,...out.map(r=>r.insp));
+    out.forEach(r=>{ r.score=Math.round(60*r.completion/100+20*Math.min(1,r.insp/maxI*1.25)+20*Math.max(0,1-r.claims/2)); r.badges=[]; });
+    out.sort((a,b)=>b.score-a.score); const top=[...out].sort((a,b)=>b.insp-a.insp)[0];
+    out.forEach(r=>{ if(r.streak>=5) r.badges.push({t:r.streak+"-day streak",c:"y"}); if(r.days>=3&&r.completion===100&&!r.claims) r.badges.push({t:"Perfect record",c:"gr"}); if(top&&r===top&&r.insp) r.badges.push({t:"Top inspector",c:"y"}); if(r.claims>=2) r.badges.push({t:"Claims to review",c:"rd"}); });
+    return out; }
+  function printBoard(){ const rows=(window.__ixScore||[]).filter(r=>ppCo==="all"||r.co===ppCo); const w=window.open("","_blank"); if(!w){ toast("Allow pop-ups for CHIEF to print"); return; }
+    const per={14:"Last 2 weeks",30:"Last 30 days",90:"Last 90 days",365:"Last 12 months",3650:"All time"}[ppDays]||"";
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Crew scorecards</title><style>@page{size:letter;margin:.5in}body{font-family:Arial,sans-serif;color:#16161a;margin:0}h1{margin:0;color:#c40500}table{width:100%;border-collapse:collapse;margin-top:12px;font-size:12px}th{text-align:left;border-bottom:2px solid #c40500;padding:6px 4px;font-size:11px;text-transform:uppercase;color:#55555f}td{border-bottom:1px solid #e3e3e8;padding:6px 4px;vertical-align:top}small{color:#55555f}tr{page-break-inside:avoid}</style></head><body>
+      <table style="margin:0"><tr><td style="border:0;width:80px"><img src="${location.origin}/fh-logo.png" style="width:70px"></td><td style="border:0"><h1>Crew scorecards</h1><div>${E(per)} · ${E(ppCo==="all"?"All companies":ppCo)} · printed ${E(new Date().toLocaleDateString([], {month:"long",day:"numeric",year:"numeric"}))}</div></td></tr></table>
+      <table><thead><tr><th>#</th><th>Name</th><th>Score</th><th>Completion</th><th>Streak</th><th>Inspections</th><th>Problems</th><th>Claims</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td><b>${i+1}</b></td><td><b>${E(r.name)}</b><br><small>${E(r.role)}${r.co!=="Firehouse Movers"?" · "+E(r.co):""}${r.badges.length?" · "+r.badges.map(b=>E(b.t)).join(", "):""}</small></td><td><b>${r.score}</b></td><td>${r.completion}% <small>(${r.inspDays}/${r.days})</small></td><td>${r.streak}</td><td>${r.insp}</td><td>${r.probs}</td><td>${r.claims}</td></tr>`).join("")}</tbody></table>
+      <script>setTimeout(()=>window.print(),400)<\/script></body></html>`); w.document.close(); }
   async function noteCall(key,body,msg){ try{ const who=(state.settings&&state.settings.name)||"Dispatch"; const r=await api("/api/insp",{method:"POST",body:{key,by:who,...body}}); const it=(D.issues||[]).find(x=>x.key===key); if(it&&r.item) it.chiefNotes=r.item.chiefNotes||[]; noteFor=""; noteEdit=""; paint(); toast(msg+(r.fleet&&r.fleet.sent?" · sent to the Fleet App":"")); }catch(e){ toast("Couldn't save, try again"); } }
   async function mark(key,done,note){ try{ const who=(state.settings&&state.settings.name)||"Dispatch"; const r=await api("/api/insp",{method:"POST",body:{key,done,note,by:who}}); const it=(D.issues||[]).find(x=>x.key===key); if(it&&r.item) Object.assign(it,r.item), r.item.done||delete it.done; editing=""; paint(); toast(done?"Marked complete":"Back to open"); }catch(e){ toast("Couldn't save, try again"); } }
   sec.addEventListener("click",e=>{ const t=e.target.closest("[data-ixt]"); if(t){ tab=t.dataset.ixt; paint(); if(tab==="days"&&!(D.day&&D.day.date===date)) load(); return; }
     const pd=e.target.closest("[data-ixpd]"); if(pd){ ppDays=+pd.dataset.ixpd; paint(); return; }
+    if(e.target.closest("[data-ixprint]")) return printBoard();
+    if(e.target.closest("[data-ixaddcrew]")){ if(window.proRoute) window.proRoute("team"); else location.hash="team"; toast("Add the crew member on the Team list"); return; }
     const d=e.target.closest("[data-ixd]"); if(d){ date=d.dataset.ixd; load(); return; }
     const f=e.target.closest("[data-ixf]"); if(f){ flt=f.dataset.ixf; paint(); return; }
     const nn=e.target.closest("[data-ixnote]"); if(nn){ noteFor=nn.dataset.ixnote; noteEdit=""; paint(); const t=document.getElementById("ixNoteNew"); if(t) t.focus(); return; }
@@ -9549,7 +9605,8 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
     const s=e.target.closest("[data-ixsave]"); if(s){ const n=document.getElementById("ixNote"); mark(s.dataset.ixsave,true,n?n.value.trim():""); return; }
     const u=e.target.closest("[data-ixundo]"); if(u) mark(u.dataset.ixundo,false,""); });
   sec.addEventListener("keydown",e=>{ if(e.target.id==="ixNote"&&e.key==="Enter"){ e.preventDefault(); mark(editing,true,e.target.value.trim()); } if(e.target.id==="ixNote"&&e.key==="Escape"){ editing=""; paint(); } });
-  sec.addEventListener("change",e=>{ if(e.target.id==="ixDate"&&e.target.value){ date=e.target.value; load(); } });
+  sec.addEventListener("change",e=>{ if(e.target.id==="ixDate"&&e.target.value){ date=e.target.value; load(); } if(e.target.id==="ppSort"){ ppSort=e.target.value; paint(); } if(e.target.id==="ppCo"){ ppCo=e.target.value; paint(); } });
+  sec.addEventListener("input",e=>{ if(e.target.id==="ppQ"){ ppQ=e.target.value; const pos=e.target.selectionStart; paint(); const i=document.getElementById("ppQ"); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(x){} } } });
   // keep the box in place when the Inspections page redraws itself
   new MutationObserver(()=>{ if(sec.classList.contains("on")&&!document.getElementById("ixHist")) paint(); }).observe(sec,{childList:true});
   let wasOn=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!wasOn) load(); wasOn=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
