@@ -46,7 +46,16 @@ export default async (req, context) => {
   }
   await saveFleetEvent(ev);
   // repair notes and fixes on a problem (problem.note, problem.resolved, repair.completed, issue.updated…)
-  if (/^(problem|repair|issue|defect)\./i.test(ev.event || "")) { try { await recordInspChange(ev.data || {}, ev.event); } catch (e) {} }
+  if (/^(problem|repair|issue|defect)\./i.test(ev.event || "")) {
+    let r = null; try { r = await recordInspChange(ev.data || {}, ev.event); } catch (e) {}
+    // one alert per note / per fix, with who wrote it and what they said
+    if (r) { const it = r.it, site = process.env.URL || "";
+      try { await notify({ once: `fleetprob:${r.kind}:${it.id || it.key}:${String(r.text).slice(0, 60)}`, kind: "fleet-change",
+        title: r.kind === "fixed" ? `✅ Fixed: ${it.unit} · ${it.item}` : `📝 Fleet note: ${it.unit} · ${it.item}`,
+        message: [r.by ? (r.kind === "fixed" ? "Fixed by " : "From ") + r.by : "", r.text ? "“" + r.text + "”" : "", r.kind === "fixed" && it.note ? "Was reported as: " + it.note : ""].filter(Boolean).join("\n"),
+        click: site + "/#inspect", clickLabel: "Open Inspections" }); } catch (e) {} }
+    if (/^problem\.(note|resolved)$/i.test(ev.event || "")) return json({ ok: true, saved: true });
+  }
   // phone alert for the ones that need someone now (every finished inspection is saved but not pushed)
   if (ALERT[ev.event]) {
     const d = ev.data || {};

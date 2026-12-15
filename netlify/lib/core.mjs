@@ -1120,38 +1120,64 @@ export function crewKindOfJob(state, j) {
    A change = a new problem, a note added or changed, a status / severity change, a unit going in or out of service,
    or the problem closed in the Fleet App (fixed). Returns the new changes so the 5-minute check can tell you once. */
 export async function syncInspIssues({ maxAgeMs = 60000 } = {}) {
-  const st = strongStore(), all = (await st.get("insp-issues", { type: "json" })) || {}, now = await fetchFleet("status", {}, { maxAgeMs });
+  // The Fleet App sends each problem with an id, its notes [{text, by, at}] (repair notes and work-done records), and once
+  // it's closed: resolvedAt, resolvedBy, resolution. Closed problems stay in the list for resolvedDays.
+  const st = strongStore(), all = (await st.get("insp-issues", { type: "json" })) || {}, now = await fetchFleet("status", { resolvedDays: 30 }, { maxAgeMs });
   const first = !Object.keys(all).length, changes = [], seen = new Set(), t = Date.now();
-  // the problem's note plus any repair notes / comments / fix note the Fleet App sends with it
-  const noteOf = (p) => [p.note, ...[].concat(p.notes || p.comments || p.updates || []).map((n) => typeof n === "string" ? n : [n.text || n.note || n.body || "", n.by || n.author ? "— " + (n.by || n.author) : ""].filter(Boolean).join(" ")), p.resolution || p.fixNote || p.repairNote || ""].filter(Boolean).join(" | ");
-  const log = (it, kind, text, from, to) => { const c = { at: t, kind, text, from: from || "", to: to || "" }; (it.changes = it.changes || []).push(c); it.changes = it.changes.slice(-20); if (!first) changes.push({ ...c, key: it.key, unit: it.unit, item: it.item }); };
+  const log = (it, kind, text, from, to, extra) => { const c = { at: t, kind, text, from: from || "", to: to || "", ...(extra || {}) }; (it.changes = it.changes || []).push(c); it.changes = it.changes.slice(-30); if (!first) changes.push({ ...c, key: it.key, unit: it.unit, item: it.item }); };
+  const days = (it, end) => Math.max(0, Math.round(((end || t) - (Date.parse(it.opened) || it.firstSeen || t)) / 864e5));
   for (const u of now.units || []) for (const p of u.problems || []) {
-    const k = `${u.id}|${p.item}|${p.opened || ""}`; seen.add(k);
+    const old = `${u.id}|${p.item}|${p.opened || ""}`, k = p.id ? "id:" + p.id : old;
+    if (p.id && !all[k] && all[old]) { all[k] = { ...all[old], key: k }; delete all[old]; } // same problem, now with its id
+    seen.add(k);
     let it = all[k];
-    if (!it) { it = all[k] = { key: k, unit: u.id, type: u.type, item: p.item, opened: p.opened || "", firstSeen: t }; log(it, "new", "New problem reported", "", noteOf(p)); }
+    const notes = (Array.isArray(p.notes) ? p.notes : []).filter((n) => n && (n.text || n.note)).map((n) => ({ text: String(n.text || n.note).slice(0, 600), by: String(n.by || n.author || ""), at: n.at || "" }));
+    const resolved = !!(p.resolvedAt || p.resolved_at);
+    if (!it) { it = all[k] = { key: k, id: p.id || "", unit: u.id, type: u.type, item: p.item, opened: p.opened || "", firstSeen: t, noteKeys: [] };
+      if (!resolved) log(it, "new", "New problem reported", "", p.note || "");
+      else { it.noteKeys = notes.map((n) => n.text + "|" + n.at); } } // already closed when CHIEF first sees it: keep quietly
     else {
-      if ((it.note || "") !== noteOf(p)) log(it, "note", "Note updated", it.note, noteOf(p));
-      if ((it.fleetStatus || "Open") !== (p.status || "Open")) log(it, "status", "Status changed", it.fleetStatus || "Open", p.status || "Open");
+      if (!it.noteKeys) it.noteKeys = notes.map((n) => n.text + "|" + n.at); // notes already there when CHIEF starts reading them: shown, not announced
+      if ((it.fleetStatus || "Open") !== (p.status || "Open") && !resolved) log(it, "status", "Status changed", it.fleetStatus || "Open", p.status || "Open");
       if ((it.severity || "") !== (p.severity || "") && it.severity !== undefined) log(it, "severity", "Severity changed", it.severity, p.severity || "");
       if (!!it.outOfService !== !!u.outOfService) log(it, "oos", u.outOfService ? "Unit put out of service" : "Unit back in service", "", "");
-      if (it.cleared) log(it, "reopened", "Reopened in the Fleet App", "", "");
+      if (it.cleared && !resolved) { log(it, "reopened", "Reopened in the Fleet App", "", ""); delete it.cleared; delete it.resolvedBy; delete it.resolution; }
     }
-    Object.assign(it, { note: noteOf(p), severity: p.severity || "", priority: p.priority || "", fleetStatus: p.status || "Open", lastSeen: t, outOfService: !!u.outOfService, inspectedBy: (u.lastInspection && u.lastInspection.by) || it.inspectedBy || "" });
-    delete it.cleared;
+    // each fleet / repair note once
+    for (const n of notes) { const nk = n.text + "|" + n.at; if (it.noteKeys.includes(nk)) continue; it.noteKeys.push(nk); log(it, "note", "Note" + (n.by ? " from " + n.by : ""), "", n.text, { by: n.by }); }
+    it.noteKeys = it.noteKeys.slice(-60);
+    if (resolved && !it.cleared) {
+      const at = Date.parse(p.resolvedAt || p.resolved_at) || t; it.cleared = at; it.resolvedBy = p.resolvedBy || p.resolved_by || ""; it.resolution = p.resolution || "";
+      const d = days(it, at); log(it, "fixed", `Fixed${it.resolvedBy ? " by " + it.resolvedBy : ""}${d ? ` after ${d} day${d > 1 ? "s" : ""}` : ""}`, "", it.resolution || (it.note ? "Was reported as: " + it.note : ""), { by: it.resolvedBy });
+    }
+    Object.assign(it, { id: p.id || it.id || "", note: p.note || "", notes, severity: p.severity || "", priority: p.priority || "", fleetStatus: p.status || (resolved ? "Resolved" : "Open"), lastSeen: t, outOfService: !!u.outOfService, inspectedBy: (u.lastInspection && u.lastInspection.by) || it.inspectedBy || "" });
+    if (resolved) Object.assign(it, { resolvedBy: p.resolvedBy || p.resolved_by || it.resolvedBy || "", resolution: p.resolution || it.resolution || "" });
   }
-  for (const it of Object.values(all)) if (!seen.has(it.key) && !it.cleared) { it.cleared = t; const days = Math.max(0, Math.round((t - (Date.parse(it.opened) || it.firstSeen || t)) / 864e5)); log(it, "fixed", `Fixed — cleared in the Fleet App${days ? ` after ${days} day${days > 1 ? "s" : ""}` : ""}`, "", it.note ? "Was reported as: " + it.note : ""); }
+  // gone from the list without a resolvedAt (deleted, or older than resolvedDays): treat as cleared
+  for (const it of Object.values(all)) if (!seen.has(it.key) && !it.cleared) { it.cleared = t; const d = days(it); log(it, "fixed", `Cleared in the Fleet App${d ? ` after ${d} day${d > 1 ? "s" : ""}` : ""}`, "", it.note ? "Was reported as: " + it.note : ""); }
   const cut = t - 120 * 864e5; for (const [k, it] of Object.entries(all)) if ((it.done ? it.done.at : it.cleared || it.lastSeen || 0) < cut) delete all[k];
   await st.setJSON("insp-issues", all);
   return { all, changes };
 }
-// a problem change the Fleet App pushes (note added, fixed, updated): saved on that problem so Inspections shows it
+// problem.note / problem.resolved pushed by the Fleet App: {id, unit, item, status, note, by, at, problem}.
+// Saved on that problem (matched by id) and marked as seen so the 5-minute check doesn't announce it a second time.
+// Returns {it, kind, text, by} for the phone alert, or null when it was already known.
 export async function recordInspChange(d, event) {
   const st = strongStore(), all = (await st.get("insp-issues", { type: "json" })) || {};
-  const unit = String(d.unit || "").toUpperCase(), item = String(d.item || d.problem || "").toLowerCase();
-  const it = Object.values(all).find((x) => x.unit === unit && (!item || String(x.item).toLowerCase() === item || String(d.title || "").toLowerCase().includes(String(x.item).toLowerCase()))) ;
-  if (!it) return false;
-  const fixed = /resolv|fix|clos|complet/i.test(event), text = String(d.note || d.body || d.text || d.message || "").slice(0, 400);
-  (it.changes = it.changes || []).push({ at: Date.now(), kind: fixed ? "fixed" : "note", text: fixed ? "Marked fixed in the Fleet App" + (d.by ? " by " + d.by : "") : "Note from the Fleet App" + (d.by ? " (" + d.by + ")" : ""), from: "", to: text });
-  it.changes = it.changes.slice(-20); if (fixed) it.cleared = it.cleared || Date.now();
-  await st.setJSON("insp-issues", all); return true;
+  const P = d.problem || {}, id = d.id || P.id || "", unit = String(d.unit || P.unit || "").toUpperCase(), item = String(d.item || P.item || d.problem_item || "").toLowerCase();
+  let it = id && all["id:" + id];
+  if (!it) it = Object.values(all).find((x) => (id && x.id === id) || (x.unit === unit && item && String(x.item).toLowerCase() === item && !x.cleared));
+  if (!it) { const k = id ? "id:" + id : `${unit}|${d.item || P.item || ""}|${P.opened || ""}`; it = all[k] = { key: k, id, unit, item: d.item || P.item || "", opened: P.opened || "", firstSeen: Date.now(), note: P.note || "", noteKeys: [] }; }
+  it.noteKeys = it.noteKeys || [];
+  const fixed = /resolv|fix|clos|complet/i.test(event), text = String(d.note || P.resolution || d.body || d.text || "").slice(0, 600), by = String(d.by || P.resolvedBy || ""), at = d.at || P.resolvedAt || "";
+  let out = null;
+  if (fixed) {
+    if (!it.cleared) { it.cleared = Date.parse(at) || Date.now(); it.resolvedBy = by; it.resolution = P.resolution || text; it.fleetStatus = d.status || "Resolved";
+      (it.changes = it.changes || []).push({ at: Date.now(), kind: "fixed", text: "Fixed" + (by ? " by " + by : ""), from: "", to: it.resolution, by }); out = { it, kind: "fixed", text: it.resolution, by }; }
+  } else {
+    const nk = text + "|" + at;
+    if (text && !it.noteKeys.includes(nk)) { it.noteKeys.push(nk); (it.notes = it.notes || []).push({ text, by, at }); (it.changes = it.changes || []).push({ at: Date.now(), kind: "note", text: "Note" + (by ? " from " + by : ""), from: "", to: text, by }); out = { it, kind: "note", text, by }; }
+  }
+  it.changes = (it.changes || []).slice(-30);
+  await st.setJSON("insp-issues", all); return out;
 }
