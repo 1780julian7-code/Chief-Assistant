@@ -713,11 +713,12 @@ export function isFleetReader(req) {
 }
 // "TRK 1 / TRL 19" → ["TRK 01","TRL 19"] (same names the Fleet App uses)
 export function unitCodes(s) {
+  // trailers, trucks and box trucks, in the order the schedule lists them; a box truck often has no number ("BOX TRK Frankie")
   const out = [];
-  String(s || "").replace(/\b(TRK|TRL|TRUCK|TRAILER)\s*#?\s*0*(\d{1,3})\b/gi, (_, t, n) => {
-    const c = (/^trk|^truck/i.test(t) ? "TRK " : "TRL ") + String(n).padStart(2, "0");
+  String(s || "").replace(/\bBOX\s*(?:TRK|TRUCK)\b(?:\s*#?\s*0*(\d{1,3})\b)?|\b(TRK|TRL|TRUCK|TRAILER)\s*#?\s*0*(\d{1,3})\b/gi, (m0, bn, t, n) => {
+    const c = t ? (/^trk|^truck/i.test(t) ? "TRK " : "TRL ") + String(n).padStart(2, "0") : "BOX TRK" + (bn ? " " + String(bn).padStart(2, "0") : "");
     if (!out.includes(c)) out.push(c);
-    return _;
+    return m0;
   });
   return out;
 }
@@ -727,7 +728,7 @@ export function fleetFeed(state, day) {
   const jobs = (state.jobs || []).filter((j) => j.date === day && (j.customer || j.smNum || j.lead || j.truck));
   const crews = [];
   const crewFor = (lead, units, rec) => {
-    const trailer = units.find((u) => u.startsWith("TRL")) || "", truck = units.find((u) => u.startsWith("TRK")) || "";
+    const trailer = units.find((u) => u.startsWith("TRL")) || "", truck = units.find((u) => u.startsWith("TRK") || u.startsWith("BOX")) || "";
     let c = crews.find((x) => (lead && x.lead === lead) || (!lead && trailer && x.trailer === trailer));
     if (!c) { c = { lead: lead || "", members: [], truck: truck || null, trailer: trailer || null, crewTime: rec.crewTime || "", jobs: [] }; crews.push(c); }
     if (!c.truck && truck) c.truck = truck; if (!c.trailer && trailer) c.trailer = trailer; if (!c.crewTime && rec.crewTime) c.crewTime = rec.crewTime;
@@ -747,7 +748,7 @@ export function fleetFeed(state, day) {
       if (!j.customer && !j.smNum) return;
       if (c.jobs.some((x) => x.id === j.id || (j.smNum && x.smNum === j.smNum))) return;
       const done = j.stage === "Done";
-      const all = pairs.filter((q) => q.lead || q.units.length).map((q, k) => ({ trailer: q.units.find((u) => u.startsWith("TRL")) || null, truck: q.units.find((u) => u.startsWith("TRK")) || null, lead: q.lead || "", part: k + 1 }));
+      const all = pairs.filter((q) => q.lead || q.units.length).map((q, k) => ({ trailer: q.units.find((u) => u.startsWith("TRL")) || null, truck: q.units.find((u) => u.startsWith("TRK") || u.startsWith("BOX")) || null, lead: q.lead || "", part: k + 1 }));
       c.jobs.push({
         id: j.id, smNum: j.smNum || "", customer: j.customer || "", arrive: j.arrive || j.time || "",
         trucks: Math.max(all.length, +j.trucks || 1), multiTruck: Math.max(all.length, +j.trucks || 1) > 1, part: i + 1, truckList: all,
