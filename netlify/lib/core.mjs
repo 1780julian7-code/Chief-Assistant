@@ -1146,13 +1146,14 @@ export async function syncInspIssues({ maxAgeMs = 60000 } = {}) {
       if (it.cleared && !resolved) { log(it, "reopened", "Reopened in the Fleet App", "", ""); delete it.cleared; delete it.resolvedBy; delete it.resolution; }
     }
     // each fleet / repair note once
-    for (const n of notes) { const nk = n.text + "|" + n.at; if (it.noteKeys.includes(nk)) continue; it.noteKeys.push(nk); log(it, "note", "Note" + (n.by ? " from " + n.by : ""), "", n.text, { by: n.by }); }
+    const mine = (txt) => (it.chiefNotes || []).some((c) => c.text === txt) || (it.done && it.done.note && it.done.note === txt);
+    for (const n of notes) { const nk = n.text + "|" + n.at; if (it.noteKeys.includes(nk)) continue; it.noteKeys.push(nk); if (mine(n.text)) continue; log(it, "note", "Note" + (n.by ? " from " + n.by : ""), "", n.text, { by: n.by }); }
     it.noteKeys = it.noteKeys.slice(-60);
     if (resolved && !it.cleared) {
       const at = Date.parse(p.resolvedAt || p.resolved_at) || t; it.cleared = at; it.resolvedBy = personName(p.resolvedBy || p.resolved_by || ""); it.resolution = p.resolution || "";
-      const d = days(it, at); log(it, "fixed", `Fixed${it.resolvedBy ? " by " + it.resolvedBy : ""}${d ? ` after ${d} day${d > 1 ? "s" : ""}` : ""}`, "", it.resolution || (it.note ? "Was reported as: " + it.note : ""), { by: it.resolvedBy });
+      const d = days(it, at); if (!(it.done && Date.now() - it.done.at < 6 * 3600e3)) log(it, "fixed", `Fixed${it.resolvedBy ? " by " + it.resolvedBy : ""}${d ? ` after ${d} day${d > 1 ? "s" : ""}` : ""}`, "", it.resolution || (it.note ? "Was reported as: " + it.note : ""), { by: it.resolvedBy });
     }
-    Object.assign(it, { id: p.id || it.id || "", note: p.note || "", notes, severity: p.severity || "", priority: p.priority || "", fleetStatus: p.status || (resolved ? "Resolved" : "Open"), lastSeen: t, outOfService: !!u.outOfService, inspectedBy: (u.lastInspection && u.lastInspection.by) || it.inspectedBy || "" });
+    Object.assign(it, { id: p.id || it.id || "", reportedBy: personName(p.reportedBy || ""), assignedTo: personName(p.assignedTo || ""), due: p.due || "", note: p.note || "", notes, severity: p.severity || "", priority: p.priority || "", fleetStatus: p.status || (resolved ? "Resolved" : "Open"), lastSeen: t, outOfService: !!u.outOfService, inspectedBy: (u.lastInspection && u.lastInspection.by) || it.inspectedBy || "" });
     if (resolved) Object.assign(it, { resolvedBy: personName(p.resolvedBy || p.resolved_by || it.resolvedBy || ""), resolution: p.resolution || it.resolution || "" });
   }
   // gone from the list without a resolvedAt (deleted, or older than resolvedDays): treat as cleared
@@ -1175,10 +1176,12 @@ export async function recordInspChange(d, event) {
   let out = null;
   if (fixed) {
     if (!it.cleared) { it.cleared = Date.parse(at) || Date.now(); it.resolvedBy = by; it.resolution = P.resolution || text; it.fleetStatus = d.status || "Resolved";
-      (it.changes = it.changes || []).push({ at: Date.now(), kind: "fixed", text: "Fixed" + (by ? " by " + by : ""), from: "", to: it.resolution, by }); out = { it, kind: "fixed", text: it.resolution, by }; }
+      (it.changes = it.changes || []).push({ at: Date.now(), kind: "fixed", text: "Fixed" + (by ? " by " + by : ""), from: "", to: it.resolution, by });
+      if (!(it.done && Date.now() - it.done.at < 6 * 3600e3)) out = { it, kind: "fixed", text: it.resolution, by }; } // you closed it from CHIEF: no alert back
   } else {
     const nk = text + "|" + at;
-    if (text && !it.noteKeys.includes(nk)) { it.noteKeys.push(nk); (it.notes = it.notes || []).push({ text, by, at }); (it.changes = it.changes || []).push({ at: Date.now(), kind: "note", text: "Note" + (by ? " from " + by : ""), from: "", to: text, by }); out = { it, kind: "note", text, by }; }
+    if (text && (it.chiefNotes || []).some((c) => c.text === text)) { if (!it.noteKeys.includes(nk)) it.noteKeys.push(nk); } // your own note coming back
+    else if (text && !it.noteKeys.includes(nk)) { it.noteKeys.push(nk); (it.notes = it.notes || []).push({ text, by, at }); (it.changes = it.changes || []).push({ at: Date.now(), kind: "note", text: "Note" + (by ? " from " + by : ""), from: "", to: text, by }); out = { it, kind: "note", text, by }; }
   }
   it.changes = (it.changes || []).slice(-30);
   await st.setJSON("insp-issues", all); return out;

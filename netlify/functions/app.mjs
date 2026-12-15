@@ -1,5 +1,5 @@
 // Endpoints used by the CHIEF web app itself (signed in with CHIEF_PASSWORD).
-import { json, isAppUser, loadState, updateState, mergeStates, dedupeCrew, CORS, fetchEquipment, fetchFleet, fleetEvents, jobChanges, announceJobChanges, rememberCrews, driveData, driveForJob, dateToLocal, OUT_OF_TOWN_MINS, updateDriveTimes, strongStore, syncInspIssues } from "../lib/core.mjs";
+import { json, isAppUser, loadState, updateState, mergeStates, dedupeCrew, CORS, fetchEquipment, fetchFleet, fleetEvents, jobChanges, announceJobChanges, rememberCrews, driveData, driveForJob, dateToLocal, OUT_OF_TOWN_MINS, updateDriveTimes, strongStore, syncInspIssues, fleetPush } from "../lib/core.mjs";
 
 export default async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
@@ -96,14 +96,32 @@ export default async (req) => {
   //   GET ?date=YYYY-MM-DD → that day's crews and whether each truck/trailer was inspected (from the Fleet App), plus every
   //     problem CHIEF has seen (kept here, so it stays after the Fleet App clears it), each Open / Completed / Cleared in Fleet App
   //   POST {key, done:true|false, note, by} → mark a problem complete (with what was done) or undo
+  //   POST {key, addNote:{text}} | {key, editNote:{id,text}} | {key, deleteNote:id} → your notes on a problem
+  //   each change is also pushed to the Fleet App (type "problem", action note | note.edit | note.delete | resolve | reopen, with the problem id)
   if (path === "/api/insp") {
     const store = strongStore(), KEY = "insp-issues";
     const load = async () => (await store.get(KEY, { type: "json" })) || {};
     if (req.method === "POST") {
       const b = await req.json().catch(() => null); if (!b || !b.key) return json({ error: "key required" }, 400);
       const all = await load(), it = all[b.key]; if (!it) return json({ error: "not found" }, 404);
-      if (b.done) it.done = { at: Date.now(), note: String(b.note || "").slice(0, 300), by: String(b.by || "").slice(0, 40) }; else delete it.done;
-      await store.setJSON(KEY, all); return json({ ok: true, item: it });
+      const by = String(b.by || "Dispatch").slice(0, 40), base = { id: it.id || undefined, unit: it.unit, item: it.item, by };
+      let push = null;
+      // your own notes on a problem: add, edit, delete (also sent to the Fleet App so Peter's side sees them)
+      if (b.addNote && String(b.addNote.text || "").trim()) {
+        const n = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), text: String(b.addNote.text).trim().slice(0, 600), by, at: Date.now() };
+        (it.chiefNotes = it.chiefNotes || []).push(n); push = { action: "note", noteId: n.id, text: n.text, ...base };
+      } else if (b.editNote && b.editNote.id) {
+        const n = (it.chiefNotes || []).find((x) => x.id === b.editNote.id); if (!n) return json({ error: "note not found" }, 404);
+        n.text = String(b.editNote.text || "").trim().slice(0, 600) || n.text; n.edited = Date.now(); push = { action: "note.edit", noteId: n.id, text: n.text, ...base };
+      } else if (b.deleteNote) {
+        it.chiefNotes = (it.chiefNotes || []).filter((x) => x.id !== b.deleteNote); push = { action: "note.delete", noteId: b.deleteNote, ...base };
+      } else if ("done" in b) {
+        if (b.done) { it.done = { at: Date.now(), note: String(b.note || "").slice(0, 300), by }; push = { action: "resolve", resolution: it.done.note, ...base }; }
+        else { delete it.done; push = { action: "reopen", ...base }; }
+      } else return json({ error: "nothing to change" }, 400);
+      await store.setJSON(KEY, all);
+      let fleet = null; if (push && it.id) { try { fleet = await fleetPush("problem", push); } catch (e) { fleet = { status: 0, body: String(e.message || e) }; } }
+      return json({ ok: true, item: it, fleet: fleet ? { sent: fleet.status >= 200 && fleet.status < 300, status: fleet.status } : { sent: false, status: 0 } });
     }
     const q = new URL(req.url).searchParams, date = /^\d{4}-\d{2}-\d{2}$/.test(q.get("date") || "") ? q.get("date") : "";
     const all = await load(); let day = null, err = "";

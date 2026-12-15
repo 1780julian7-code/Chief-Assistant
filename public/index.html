@@ -8757,7 +8757,7 @@ html.lt #bellPop .bp-e{color:#55555f!important;-webkit-text-fill-color:#55555f!i
     try{ C=await api("/api/fuelcards"); err=""; }catch(e){ err=String(e.message||e); } if(sec.classList.contains("on")) paint(); }
   let saveT=null;
   function save(quiet){ clearTimeout(saveT); saveT=setTimeout(async()=>{ try{ await api("/api/fuelcards",{method:"PUT",body:{cards:C.cards}}); if(!quiet) say("Fuel cards saved"); }catch(e){ say("Couldn't save: "+(e.message||e)); } },quiet?400:0); }
-  let editing="", wasOut=null, tab="";
+  let editing="", wasOut=null, tab="", noteFor="", noteEdit="";
   // a fuel card drawn as a card: blue = fuel only, dark = regular; in the red box each card sits at its own slight angle
   const tilt=c=>{ let h=0; for(const ch of String(c.label)) h=(h*31+ch.charCodeAt(0))%997; return ((h%9)-4)*0.9; };
   const fcard=(c,cls,extra,tip)=>`<div data-fci="${c.i}" class="fcard ${/fuel only/i.test(c.restrictions)?"fuel":""} ${cls||""}" style="--r:${cls&&/out|flat/.test(cls)?0:tilt(c)}deg" title="${E([c.label,String(c.vehicle||"").replace(/^Firehouse Movers\s*·?\s*/,""),/fuel only/i.test(c.restrictions)?"Fuel only":"",c.check?"Double-check: "+c.check:"",tip||""].filter(Boolean).join(" · "))}">
@@ -9462,6 +9462,15 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
 #ixHist .iss .act button{border:0;border-radius:999px;padding:8px 14px;font-weight:800;cursor:pointer;background:#16a34a;color:#fff;white-space:nowrap}
 #ixHist .iss .act button.undo{background:#f1f1f4;color:#3a3a42}
 #ixHist .iss input{border:1.5px solid #cfcfd6;border-radius:10px;padding:7px 10px;font:inherit;font-size:14px;width:240px;max-width:100%}
+#ixHist .cnotes{margin:6px 0 2px;display:grid;gap:5px}
+#ixHist .cnotes>div{background:#fffbeb;border-left:3px solid #f59e0b;border-radius:7px;padding:6px 9px;font-size:12.5px;color:#16161a}
+#ixHist .cnotes span{color:#55555f;font-size:11.5px}
+#ixHist .cnotes .nb{border:1px solid #d4d4dc;background:#fff;color:#16161a;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;margin-left:6px;cursor:pointer}
+#ixHist .cnotes .nb.del{color:#b91c1c;border-color:#fecaca}
+#ixHist .cnotes .ced{display:flex;gap:6px;align-items:flex-start;flex-wrap:wrap;background:#fff!important;border:1.5px solid #f59e0b!important}
+#ixHist .cnotes textarea{flex:1;min-width:200px;min-height:54px;border:1px solid #d4d4dc;border-radius:8px;padding:6px 8px;font:inherit;font-size:13px;color:#16161a;background:#fff}
+#ixHist .cnotes .ced button{border:0;border-radius:999px;padding:7px 12px;font-weight:800;cursor:pointer;background:#16a34a;color:#fff}
+#ixHist .cnotes .ced button.undo{background:#f1f1f4;color:#3a3a42}
 #ixHist .sev{font-size:11.5px;font-weight:800;border-radius:999px;padding:2px 8px;margin-left:6px;background:#fff1d6;color:#7a4d00}
 #ixHist .sev.oos{background:#fde2e1;color:#b00400}
 #ixHist .empty{color:#55555f;padding:16px 4px}
@@ -9492,12 +9501,14 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
       const list=iss.filter(i=>flt==="all"||(flt==="open"?status(i)==="open":flt==="done"?status(i)==="done":status(i)==="cleared"));
       body=`<div class="flt"><button data-ixf="open" class="${flt==="open"?"on":""}">Open (${cnt.open})</button><button data-ixf="cleared" class="${flt==="cleared"?"on":""}">Cleared in Fleet App (${cnt.cleared})</button><button data-ixf="done" class="${flt==="done"?"on":""}">Completed (${cnt.done})</button><button data-ixf="all" class="${flt==="all"?"on":""}">All (${iss.length})</button></div>
         ${list.map(i=>{ const st=status(i); return `<div class="iss ${st}"><div><b>${E(i.unit)} · ${E(i.item)}</b>${i.outOfService?`<span class="sev oos">Out of service</span>`:i.severity?`<span class="sev">${E(i.severity)}</span>`:""}
-          ${i.note?`<div class="m">${E(i.note)}</div>`:""}<div class="w">Reported ${E(when(i.opened)||when(i.firstSeen))}${i.inspectedBy?" · last inspected by "+E(i.inspectedBy):""}${i.cleared&&!i.done&&!i.resolvedBy?" · cleared in the Fleet App "+E(when(i.cleared)):""}</div>
+          ${i.note?`<div class="m">${E(i.note)}</div>`:""}<div class="w">Reported ${E(when(i.opened)||when(i.firstSeen))}${i.reportedBy?" by "+E(i.reportedBy):""}${i.assignedTo?" · assigned to "+E(i.assignedTo):""}${i.due?" · due "+E(when(i.due)):""}${i.inspectedBy?" · last inspected by "+E(i.inspectedBy):""}${i.cleared&&!i.done&&!i.resolvedBy?" · cleared in the Fleet App "+E(when(i.cleared)):""}</div>
           ${(i.notes||[]).length?`<div class="fnotes">${i.notes.map(n=>`<div>📝 <b>${E(n.by||"Fleet")}</b>${n.at?` <span>${E(when(Date.parse(n.at)||n.at))}</span>`:""}<br>${E(n.text)}</div>`).join("")}</div>`:""}
+          ${(i.chiefNotes||[]).length||noteFor===i.key?`<div class="cnotes">${(i.chiefNotes||[]).map(n=>noteEdit===n.id?`<div class="ced"><textarea id="ixNoteEdit" maxlength="600">${E(n.text)}</textarea><button data-ixnsave="${E(i.key)}|${E(n.id)}">Save</button><button class="undo" data-ixncancel>Cancel</button></div>`:`<div>📌 <b>${E(n.by||"You")}</b> <span>${E(when(n.at))}${n.edited?" · edited":""}</span><button class="nb" data-ixnedit="${E(n.id)}" title="Edit">✎ Edit</button><button class="nb del" data-ixndel="${E(i.key)}|${E(n.id)}" title="Delete">✕</button><br>${E(n.text)}</div>`).join("")}
+            ${noteFor===i.key?`<div class="ced"><textarea id="ixNoteNew" maxlength="600" placeholder="Add a note (what you saw, who's on it, parts ordered…)"></textarea><button data-ixnadd="${E(i.key)}">Save note</button><button class="undo" data-ixncancel>Cancel</button></div>`:""}</div>`:""}
           ${i.cleared&&(i.resolvedBy||i.resolution)?`<div class="ok" style="color:#11772c">✅ Fixed in the Fleet App ${E(when(i.cleared))}${i.resolvedBy?" by "+E(i.resolvedBy):""}${i.resolution?` — “${E(i.resolution)}”`:""}</div>`:""}
           ${(i.changes||[]).filter(c=>c.kind!=="new"&&c.kind!=="note"&&!(c.kind==="fixed"&&i.resolvedBy)).slice(-1).map(c=>`<div class="w" style="color:#1d4ed8">${IC[c.kind]||"•"} Fleet App: ${E(c.text)}${c.kind==="note"?" — “"+E(String(c.to).slice(0,120))+"”":c.kind==="status"?" ("+E(c.from)+" → "+E(c.to)+")":""} · ${E(when(c.at))}</div>`).join("")}
           ${i.done?`<div class="ok">✓ Completed ${E(when(i.done.at))}${i.done.by?" by "+E(i.done.by):""}${i.done.note?" · "+E(i.done.note):""}</div>`:""}</div>
-          <div class="act">${i.done?`<button class="undo" data-ixundo="${E(i.key)}">Undo</button>`:editing===i.key?`<input id="ixNote" placeholder="What was fixed or adjusted?" maxlength="300"><button data-ixsave="${E(i.key)}">✓ Save as complete</button>`:`<button data-ixdone="${E(i.key)}">✓ Mark complete</button>`}</div></div>`; }).join("")||`<div class="empty">${loading?"Loading…":flt==="open"?"No open problems. 👍":"Nothing here yet."}</div>`}`;
+          <div class="act"><button class="undo" data-ixnote="${E(i.key)}">📝 Add note</button>${i.done?`<button class="undo" data-ixundo="${E(i.key)}">Undo complete</button>`:editing===i.key?`<input id="ixNote" placeholder="What was fixed or adjusted?" maxlength="300"><button data-ixsave="${E(i.key)}">✓ Save as complete</button>`:`<button data-ixdone="${E(i.key)}">✓ Mark complete</button>`}</div></div>`; }).join("")||`<div class="empty">${loading?"Loading…":flt==="open"?"No open problems. 👍":"Nothing here yet."}</div>`}`;
     } else {
       const crews=(D.day&&D.day.crews)||[]; const chips=[-1,-2,-3,-4,-5,-6,-7].map(o=>dk(o));
       body=`<div class="days">${chips.map(d=>`<button data-ixd="${d}" class="${d===date?"on":""}">${E(dlab(d))}</button>`).join("")}<input type="date" id="ixDate" value="${E(date)}" max="${dk(0)}"></div>
@@ -9510,10 +9521,17 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
     box.innerHTML=`<h3>📋 Inspection history &amp; repairs</h3><div class="sub">Look back at past days, and mark problems complete once they're fixed or adjusted.${err?` <b style="color:#b00400">${E(err)}</b>`:""}</div>
       <div class="tabs"><button data-ixt="issues" class="${tab==="issues"?"on":""}">🔧 Problems &amp; repairs${cnt.open?` (${cnt.open} open)`:""}</button><button data-ixt="days" class="${tab==="days"?"on":""}">📅 Past inspections</button><button data-ixt="feed" class="${tab==="feed"?"on":""}">🔔 Fleet App updates${feed.filter(c=>c.at>Date.now()-864e5).length?` (${feed.filter(c=>c.at>Date.now()-864e5).length} today)`:""}</button></div>${body}`;
     if(editing){ const i=document.getElementById("ixNote"); if(i) i.focus(); } }
+  async function noteCall(key,body,msg){ try{ const who=(state.settings&&state.settings.name)||"Dispatch"; const r=await api("/api/insp",{method:"POST",body:{key,by:who,...body}}); const it=(D.issues||[]).find(x=>x.key===key); if(it&&r.item) it.chiefNotes=r.item.chiefNotes||[]; noteFor=""; noteEdit=""; paint(); toast(msg+(r.fleet&&r.fleet.sent?" · sent to the Fleet App":"")); }catch(e){ toast("Couldn't save, try again"); } }
   async function mark(key,done,note){ try{ const who=(state.settings&&state.settings.name)||"Dispatch"; const r=await api("/api/insp",{method:"POST",body:{key,done,note,by:who}}); const it=(D.issues||[]).find(x=>x.key===key); if(it&&r.item) Object.assign(it,r.item), r.item.done||delete it.done; editing=""; paint(); toast(done?"Marked complete":"Back to open"); }catch(e){ toast("Couldn't save, try again"); } }
   sec.addEventListener("click",e=>{ const t=e.target.closest("[data-ixt]"); if(t){ tab=t.dataset.ixt; paint(); if(tab==="days"&&!(D.day&&D.day.date===date)) load(); return; }
     const d=e.target.closest("[data-ixd]"); if(d){ date=d.dataset.ixd; load(); return; }
     const f=e.target.closest("[data-ixf]"); if(f){ flt=f.dataset.ixf; paint(); return; }
+    const nn=e.target.closest("[data-ixnote]"); if(nn){ noteFor=nn.dataset.ixnote; noteEdit=""; paint(); const t=document.getElementById("ixNoteNew"); if(t) t.focus(); return; }
+    const na=e.target.closest("[data-ixnadd]"); if(na){ const t=document.getElementById("ixNoteNew"); if(t&&t.value.trim()) noteCall(na.dataset.ixnadd,{addNote:{text:t.value.trim()}},"Note saved"); return; }
+    const ne=e.target.closest("[data-ixnedit]"); if(ne){ noteEdit=ne.dataset.ixnedit; noteFor=""; paint(); const t=document.getElementById("ixNoteEdit"); if(t) t.focus(); return; }
+    const ns=e.target.closest("[data-ixnsave]"); if(ns){ const [k,id]=ns.dataset.ixnsave.split("|"), t=document.getElementById("ixNoteEdit"); if(t) noteCall(k,{editNote:{id,text:t.value.trim()}},"Note updated"); return; }
+    const nd=e.target.closest("[data-ixndel]"); if(nd){ if(nd.dataset.armed&&Date.now()-nd.dataset.armed<4000){ const [k,id]=nd.dataset.ixndel.split("|"); noteCall(k,{deleteNote:id},"Note deleted"); } else { nd.dataset.armed=Date.now(); nd.textContent="Tap again to delete"; setTimeout(()=>{ if(nd.isConnected){ nd.textContent="✕"; delete nd.dataset.armed; } },4000); } return; }
+    if(e.target.closest("[data-ixncancel]")){ noteFor=""; noteEdit=""; paint(); return; }
     const m=e.target.closest("[data-ixdone]"); if(m){ editing=m.dataset.ixdone; paint(); return; }
     const s=e.target.closest("[data-ixsave]"); if(s){ const n=document.getElementById("ixNote"); mark(s.dataset.ixsave,true,n?n.value.trim():""); return; }
     const u=e.target.closest("[data-ixundo]"); if(u) mark(u.dataset.ixundo,false,""); });
