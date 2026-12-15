@@ -2,7 +2,7 @@
 // Peter pastes https://<this site>/api/fleet-webhook into the fleet app under Settings → Connections → Webhooks
 // and the secret it shows goes into Netlify as FLEET_WEBHOOK_SECRET.
 import crypto from "node:crypto";
-import { json, saveFleetEvent, notify, fuelCardMoves, fcClean, equipAppMove, fuelEquipId, FC_TO, recordInspChange } from "../lib/core.mjs";
+import { json, saveFleetEvent, notify, fuelCardMoves, fcClean, equipAppMove, fuelEquipId, FC_TO, recordInspChange, recordInspections } from "../lib/core.mjs";
 
 const ALERT = { unsafe: "🔴 Out of service", issues: "⚠ Inspection problems", missed: "⚠ Missed inspections", equipment: "📦 Equipment overdue", request: "🧰 Crew request", claim: "🛑 Damage reported", "claim.created": "🛑 Damage reported", test: "✅ Fleet app test", "problem.note": "📝 Fleet App note", "problem.updated": "🔄 Fleet App update", "problem.resolved": "✅ Fixed in the Fleet App", "problem.closed": "✅ Fixed in the Fleet App", "repair.completed": "✅ Repair done", "repair.note": "📝 Repair note", "issue.updated": "🔄 Fleet App update", "issue.resolved": "✅ Fixed in the Fleet App" };
 
@@ -45,6 +45,7 @@ export default async (req, context) => {
     return json({ ok: true, fuelcard: r0 || null });
   }
   await saveFleetEvent(ev);
+  if (ev.event === "inspection") { try { await recordInspections([ev.data || {}]); } catch (e) {} }
   // repair notes and fixes on a problem (problem.note, problem.resolved, repair.completed, issue.updated…)
   if (/^(problem|repair|issue|defect)\./i.test(ev.event || "")) {
     let r = null; try { r = await recordInspChange(ev.data || {}, ev.event); } catch (e) {}

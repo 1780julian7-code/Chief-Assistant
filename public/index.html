@@ -9483,7 +9483,7 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
   const dk=(off=0)=>{ const d=new Date(); d.setDate(d.getDate()+off); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
   const dlab=d=>new Date(d+"T12:00").toLocaleDateString([],{weekday:"short",month:"short",day:"numeric"});
   const when=t=>t?new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
-  let tab="issues", date=dk(-1), flt="open", D={day:null,issues:[]}, loading=false, err="", editing="", noteFor="", noteEdit="";
+  let tab="issues", date=dk(-1), flt="open", D={day:null,issues:[]}, loading=false, err="", editing="", noteFor="", noteEdit="", PP=null, ppDays=30;
   async function load(){ if(typeof PASS!=="undefined"&&!PASS) return; loading=true; paint();
     try{ const r=await api("/api/insp?date="+date); D=r; err=r.error||""; }catch(e){ err=String(e.message||e.code||e); } loading=false; paint(); }
   const status=i=>i.done?"done":i.cleared?"cleared":"open";
@@ -9495,7 +9495,13 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
     let body="";
     const IC={new:"⚠️",note:"📝",status:"🔄",oos:"⛔",fixed:"✅",reopened:"↩️",severity:"🔸"};
     const feed=iss.flatMap(i=>(i.changes||[]).map(c=>({...c,i}))).filter(c=>c.at>Date.now()-14*864e5).sort((a,b)=>b.at-a.at);
-    if(tab==="feed"){
+    if(tab==="people"){
+      if(!PP||PP.days!==ppDays){ body=`<div class="empty">Counting inspections…</div>`; if(!PP||PP.days!==ppDays) api("/api/insp?people=1&days="+ppDays).then(r=>{ PP=r; paint(); }).catch(()=>{ PP={days:ppDays,people:[],total:0,err:1}; paint(); }); }
+      else { const top=PP.people[0]; body=`<div class="flt">${[7,30,90].map(n=>`<button data-ixpd="${n}" class="${ppDays===n?"on":""}">Last ${n} days</button>`).join("")}</div>
+        ${top?`<div class="iss" style="grid-template-columns:auto 1fr;border-left-color:#f5b400"><span style="font-size:30px">🏆</span><div><b style="font-size:16px">${E(top.name)}</b><div class="m">${top.count} inspection${top.count===1?"":"s"} on ${top.days} day${top.days===1?"":"s"} · ${top.trucks} truck, ${top.trailers} trailer · found ${top.found} problem${top.found===1?"":"s"}</div></div></div>`:""}
+        ${PP.people.length?`<table><thead><tr><th>#</th><th>Employee</th><th>Inspections</th><th>Days</th><th>Trucks</th><th>Trailers</th><th>Problems found</th><th>Last one</th></tr></thead><tbody>${PP.people.map((p,i)=>`<tr><td>${i+1}</td><td><b>${E(p.name)}</b></td><td><b>${p.count}</b></td><td>${p.days}</td><td>${p.trucks}</td><td>${p.trailers}</td><td>${p.found}</td><td>${E(when(p.last))}</td></tr>`).join("")}</tbody></table>`:`<div class="empty">No inspections on record yet for this period.</div>`}
+        <div class="sub" style="margin-top:8px">${PP.total} inspection${PP.total===1?"":"s"} on record${PP.since?" since "+E(when(PP.since)):""}. CHIEF keeps every inspection from the Fleet App with who did it, from now on.</div>`; }
+    } else if(tab==="feed"){
       body=feed.length?feed.map(c=>`<div class="iss ${c.kind==="fixed"?"cleared":""}" style="grid-template-columns:auto 1fr auto"><span style="font-size:22px">${IC[c.kind]||"•"}</span><div><b>${E(c.i.unit)} · ${E(c.i.item)}</b><div class="m"><b>${E(c.text)}</b>${c.kind==="note"?`<br>${c.from?`<s style="color:#7a7a84">${E(c.from)}</s><br>`:""}“${E(c.to)}”`:c.kind==="status"?` · ${E(c.from)} → ${E(c.to)}`:c.kind==="new"&&c.to?` · ${E(c.to)}`:""}</div></div><div class="w" style="white-space:nowrap">${E(when(c.at))}</div></div>`).join(""):`<div class="empty">No changes from the Fleet App yet. Fixes, notes and status changes made there show up here within 5 minutes.</div>`;
     } else if(tab==="issues"){
       const list=iss.filter(i=>flt==="all"||(flt==="open"?status(i)==="open":flt==="done"?status(i)==="done":status(i)==="cleared"));
@@ -9519,11 +9525,12 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
           <div class="sub" style="margin-top:8px">${crews.filter(c=>c.trailer&&!c.trailerInspected||c.truck&&!/llc/i.test(c.truck)&&!c.truckInspected).length} crew(s) missed an inspection on ${E(dlab(date))}.</div>`}`;
     }
     box.innerHTML=`<h3>📋 Inspection history &amp; repairs</h3><div class="sub">Look back at past days, and mark problems complete once they're fixed or adjusted.${err?` <b style="color:#b00400">${E(err)}</b>`:""}</div>
-      <div class="tabs"><button data-ixt="issues" class="${tab==="issues"?"on":""}">🔧 Problems &amp; repairs${cnt.open?` (${cnt.open} open)`:""}</button><button data-ixt="days" class="${tab==="days"?"on":""}">📅 Past inspections</button><button data-ixt="feed" class="${tab==="feed"?"on":""}">🔔 Fleet App updates${feed.filter(c=>c.at>Date.now()-864e5).length?` (${feed.filter(c=>c.at>Date.now()-864e5).length} today)`:""}</button></div>${body}`;
+      <div class="tabs"><button data-ixt="issues" class="${tab==="issues"?"on":""}">🔧 Problems &amp; repairs${cnt.open?` (${cnt.open} open)`:""}</button><button data-ixt="days" class="${tab==="days"?"on":""}">📅 Past inspections</button><button data-ixt="people" class="${tab==="people"?"on":""}">🏆 Who inspects</button><button data-ixt="feed" class="${tab==="feed"?"on":""}">🔔 Fleet App updates${feed.filter(c=>c.at>Date.now()-864e5).length?` (${feed.filter(c=>c.at>Date.now()-864e5).length} today)`:""}</button></div>${body}`;
     if(editing){ const i=document.getElementById("ixNote"); if(i) i.focus(); } }
   async function noteCall(key,body,msg){ try{ const who=(state.settings&&state.settings.name)||"Dispatch"; const r=await api("/api/insp",{method:"POST",body:{key,by:who,...body}}); const it=(D.issues||[]).find(x=>x.key===key); if(it&&r.item) it.chiefNotes=r.item.chiefNotes||[]; noteFor=""; noteEdit=""; paint(); toast(msg+(r.fleet&&r.fleet.sent?" · sent to the Fleet App":"")); }catch(e){ toast("Couldn't save, try again"); } }
   async function mark(key,done,note){ try{ const who=(state.settings&&state.settings.name)||"Dispatch"; const r=await api("/api/insp",{method:"POST",body:{key,done,note,by:who}}); const it=(D.issues||[]).find(x=>x.key===key); if(it&&r.item) Object.assign(it,r.item), r.item.done||delete it.done; editing=""; paint(); toast(done?"Marked complete":"Back to open"); }catch(e){ toast("Couldn't save, try again"); } }
   sec.addEventListener("click",e=>{ const t=e.target.closest("[data-ixt]"); if(t){ tab=t.dataset.ixt; paint(); if(tab==="days"&&!(D.day&&D.day.date===date)) load(); return; }
+    const pd=e.target.closest("[data-ixpd]"); if(pd){ ppDays=+pd.dataset.ixpd; paint(); return; }
     const d=e.target.closest("[data-ixd]"); if(d){ date=d.dataset.ixd; load(); return; }
     const f=e.target.closest("[data-ixf]"); if(f){ flt=f.dataset.ixf; paint(); return; }
     const nn=e.target.closest("[data-ixnote]"); if(nn){ noteFor=nn.dataset.ixnote; noteEdit=""; paint(); const t=document.getElementById("ixNoteNew"); if(t) t.focus(); return; }

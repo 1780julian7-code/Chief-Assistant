@@ -1119,12 +1119,24 @@ export function crewKindOfJob(state, j) {
 /* ---------- Inspection problems from the Fleet App: kept by CHIEF, every change recorded ----------
    A change = a new problem, a note added or changed, a status / severity change, a unit going in or out of service,
    or the problem closed in the Fleet App (fixed). Returns the new changes so the 5-minute check can tell you once. */
+// ---------- every inspection and who did it (kept a year): for "who does the most inspections" ----------
+// fed by the Fleet App's "inspection" webhook and by each unit's lastInspection on every 5-minute check
+export async function recordInspections(list) {
+  const st = strongStore(), log = (await st.get("insp-log", { type: "json" })) || {}; let n = 0;
+  for (const x of list || []) { if (!x || !x.by || !x.at || !x.unit) continue;
+    const t = Date.parse(x.at); if (!t) continue; const k = String(x.unit).toUpperCase() + "|" + Math.floor(t / 1000);
+    if (log[k]) continue; log[k] = { at: new Date(t).toISOString(), by: personName(x.by), unit: String(x.unit).toUpperCase(), type: x.type || "", result: String(x.result || "").slice(0, 60), problems: +x.problems || 0, oos: !!x.outOfService }; n++; }
+  if (!n) return 0;
+  const cut = Date.now() - 365 * 864e5; for (const [k, v] of Object.entries(log)) if (Date.parse(v.at) < cut) delete log[k];
+  await st.setJSON("insp-log", log); return n;
+}
 // "doug@firehousemovers.com" → "Doug"
 export const personName = (v) => { const t = String(v || "").trim(); if (!t.includes("@")) return t; return t.split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()); };
 export async function syncInspIssues({ maxAgeMs = 60000 } = {}) {
   // The Fleet App sends each problem with an id, its notes [{text, by, at}] (repair notes and work-done records), and once
   // it's closed: resolvedAt, resolvedBy, resolution. Closed problems stay in the list for resolvedDays.
   const st = strongStore(), all = (await st.get("insp-issues", { type: "json" })) || {}, now = await fetchFleet("status", { resolvedDays: 30 }, { maxAgeMs });
+  try { await recordInspections((now.units || []).map((u) => u.lastInspection && { ...u.lastInspection, unit: u.id, type: u.type })); } catch (e) {}
   const first = !Object.keys(all).length, changes = [], seen = new Set(), t = Date.now();
   const log = (it, kind, text, from, to, extra) => { const c = { at: t, kind, text, from: from || "", to: to || "", ...(extra || {}) }; (it.changes = it.changes || []).push(c); it.changes = it.changes.slice(-30); if (!first) changes.push({ ...c, key: it.key, unit: it.unit, item: it.item }); };
   const days = (it, end) => Math.max(0, Math.round(((end || t) - (Date.parse(it.opened) || it.firstSeen || t)) / 864e5));

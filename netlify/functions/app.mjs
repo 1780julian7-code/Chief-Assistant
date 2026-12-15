@@ -1,5 +1,5 @@
 // Endpoints used by the CHIEF web app itself (signed in with CHIEF_PASSWORD).
-import { json, isAppUser, loadState, updateState, mergeStates, dedupeCrew, CORS, fetchEquipment, fetchFleet, fleetEvents, jobChanges, announceJobChanges, rememberCrews, driveData, driveForJob, dateToLocal, OUT_OF_TOWN_MINS, updateDriveTimes, strongStore, syncInspIssues, fleetPush } from "../lib/core.mjs";
+import { json, isAppUser, loadState, updateState, mergeStates, dedupeCrew, CORS, fetchEquipment, fetchFleet, fleetEvents, jobChanges, announceJobChanges, rememberCrews, driveData, driveForJob, dateToLocal, OUT_OF_TOWN_MINS, updateDriveTimes, strongStore, syncInspIssues, fleetPush, recordInspections } from "../lib/core.mjs";
 
 export default async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
@@ -122,6 +122,18 @@ export default async (req) => {
       await store.setJSON(KEY, all);
       let fleet = null; if (push && it.id) { try { fleet = await fleetPush("problem", push); } catch (e) { fleet = { status: 0, body: String(e.message || e) }; } }
       return json({ ok: true, item: it, fleet: fleet ? { sent: fleet.status >= 200 && fleet.status < 300, status: fleet.status } : { sent: false, status: 0 } });
+    }
+    if (new URL(req.url).searchParams.get("people")) {
+      // who did the inspections: every inspection CHIEF has on record (plus the Fleet App events it has kept) in the last N days
+      const daysN = Math.min(365, Math.max(1, +new URL(req.url).searchParams.get("days") || 30)), cut = Date.now() - daysN * 864e5;
+      try { await recordInspections((await fleetEvents()).filter((e) => e.event === "inspection").map((e) => e.data || {})); } catch (e) {}
+      const log = Object.values((await store.get("insp-log", { type: "json" })) || {}).filter((x) => Date.parse(x.at) >= cut);
+      const by = {};
+      for (const x of log) { const p = by[x.by] = by[x.by] || { name: x.by, count: 0, trucks: 0, trailers: 0, found: 0, days: new Set(), last: "" };
+        p.count++; if (/truck/i.test(x.type) || /^TRK/.test(x.unit)) p.trucks++; else p.trailers++; p.found += x.problems || 0; p.days.add(dateToLocal(new Date(x.at)).slice(0, 10)); if (x.at > p.last) p.last = x.at; }
+      const people = Object.values(by).map((p) => ({ ...p, days: p.days.size })).sort((a, b) => b.count - a.count || b.found - a.found);
+      const first = log.map((x) => x.at).sort()[0] || "";
+      return json({ days: daysN, since: first, total: log.length, people });
     }
     const q = new URL(req.url).searchParams, date = /^\d{4}-\d{2}-\d{2}$/.test(q.get("date") || "") ? q.get("date") : "";
     const all = await load(); let day = null, err = "";
