@@ -6855,7 +6855,10 @@ ${text.slice(0,40000)}`;
     const rows=[], byNum={};
     rd.rows.forEach(n=>{ if(!n.smNum){ rows.push(n); return; } const o=byNum[n.smNum]; if(!o){ byNum[n.smNum]=Object.assign({},n,{movers:(n.movers||[]).slice(),mv1:(n.movers||[]).slice()}); rows.push(byNum[n.smNum]); return; }
       const have=truckCodes([o.truck,o.truck2].join(" "));
+      const haveAll=truckCodes([o.truck,o.truck2,...(o.more||[]).map(m=>m.truck)].join(" "));
       if(truckCodes(n.truck).some(c=>!have.includes(c)) && !o.truck2){ o.truck2=n.truck; o.lead2=n.lead||""; o.mv2=(n.movers||[]).slice(); o.split=true; o.trucks=Math.max(+o.trucks||0,2); }
+      // a 3rd (4th…) truck on the same job: keep it as an extra truck instead of dropping it
+      else if(truckCodes(n.truck).some(c=>!haveAll.includes(c))){ (o.more=o.more||[]).push({truck:n.truck,lead:n.lead||""}); o.split=true; o.trucks=Math.max(+o.trucks||0,2+o.more.length); }
       o.movers=[...new Set([...(o.movers||[]),...(n.movers||[])])];
       if(n.sm && smMin0(n.sm)>smMin0(o.sm)) o.sm=n.sm; });
     rows.forEach(n=>{
@@ -6874,6 +6877,7 @@ ${text.slice(0,40000)}`;
         if(!crewSync(j)){
           if(!j.truck && n.truck){ j.trucks=n.trucks||j.trucks; j.truck=n.truck; j.truck2=n.truck2||""; if((n.more||[]).length) j.more=n.more.map(x=>({truck:x.truck,lead:x.lead||""})); }
           if(!j.lead && n.lead){ j.lead=n.lead; if(n.lead2) j.lead2=n.lead2; }
+          if((n.more||[]).length && !(j.more||[]).length){ j.more=n.more.map(x=>({truck:x.truck,lead:x.lead||""})); j.trucks=Math.max(+j.trucks||0,2+n.more.length); }
           if(!(j.movers||[]).length && (m1.length||m2.length)) j.movers=cleanMovers(j.lead,j.lead2,[...new Set([...m1,...m2])]);
         } else if(smSig && !crewLocked(j)){ j.trucks=n.trucks||j.trucks; j.truck=n.truck; j.truck2=n.truck2||""; if((n.more||[]).length) j.more=n.more.map(x=>({truck:x.truck,lead:x.lead||""})); else delete j.more; }
         if(!crewSync(j) || crewLocked(j)){ /* your crew: leave it */ } else if(smCrew){ const truckSame=!wasTruck||!smSig||smSig===wasTruck, fromPage=!!j.crewPageAt&&truckSame;
