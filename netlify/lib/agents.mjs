@@ -53,7 +53,7 @@ async function claimsAgent({ today, site }) {
   const wk = rv.filter((r) => r.date >= ago(7)), low = wk.filter((r) => r.stars <= 3), m30 = rv.filter((r) => r.date >= ago(30));
   const findings = low.map((r) => ({ key: "rv:low:" + r.key, level: "info", title: `⚠️ ${r.stars}-star review: ${r.name}`, text: `${r.source}${r.job ? " · job #" + r.job : ""}${r.crew && r.crew.length ? "\nCrew: " + r.crew.join(", ") : ""}${r.text ? "\n“" + r.text.slice(0, 200) + "”" : ""}`, link: site + "/#progress" }));
   // gift-card suggestions: the top 5 with 15+ five-star reviews in 30 days and no gift card in the last 30 days
-  const tally = {}; for (const r of m30) if (r.stars >= 5) for (const n of r.crew || []) { const k = String(n).replace(/^(A&H|AMG|JNM|STJ)\s+/i, "").trim(); if (k) tally[k] = (tally[k] || 0) + 1; }
+  const tally = {}; for (const r of m30) if (r.stars >= 5) for (const n of r.crew || []) { const k = String(n).replace(/^[\s*]+/, "").replace(/^(A&H|AMG|JNM|STJ)\s+/i, "").trim(); if (k) tally[k] = (tally[k] || 0) + 1; }
   const gifted = (name) => Object.values(P.people || {}).some((p) => String(p.name || "").toLowerCase().includes(name.toLowerCase().split(" ")[0]) && (p.gifts || []).some((g) => (g.date || "") >= ago(30)));
   const removed = Object.values(P.removed || {}).map((r) => String(r.name).toLowerCase());
   const top = Object.entries(tally).filter(([n, c]) => c >= 15 && !gifted(n) && !removed.includes(n.toLowerCase())).sort((a, b) => b[1] - a[1]).slice(0, 5);

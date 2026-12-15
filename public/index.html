@@ -9854,6 +9854,10 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
 #pg-agents .ag-chief{background:#16161a;color:#fff;border-radius:14px;padding:14px 16px;margin-bottom:12px;display:flex;gap:12px;align-items:center}
 #pg-agents .ag-chief b{font-size:16px}#pg-agents .ag-chief small{display:block;color:#d4d4dc;font-size:12.5px;margin-top:2px}
 #pg-agents .ag-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+#pg-agents .ag-grid>.ag{display:block!important;flex-direction:column!important;text-align:left!important;min-height:0!important}
+#pg-agents .ag-grid>.ag>*{display:block;width:auto!important;max-width:none!important}
+#pg-agents .ag-grid>.ag>h3{display:flex!important;font-family:Arial,sans-serif!important;letter-spacing:0!important;text-transform:none!important;color:#16161a!important}
+#pg-agents .ag-grid>.ag>.mt{display:flex!important}
 #pg-agents .ag{background:#fff;border:1px solid #e3e3e8;border-top:5px solid #e10600;border-radius:12px;padding:12px 14px;color:#16161a;cursor:pointer}
 #pg-agents .ag.off{border-top-color:#9a9aa5}
 #pg-agents .ag.sel{box-shadow:0 0 0 2px #e10600}
@@ -9865,7 +9869,7 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
 #pg-agents .ag .mt{display:flex;flex-wrap:wrap;gap:5px}
 #pg-agents .ag .mt i{font-style:normal;font-size:11px;font-weight:700;background:#f2f2f5;border-radius:999px;padding:2px 8px;color:#33333a}
 #pg-agents .ag small.when{display:block;margin-top:8px;color:#8a8a96;font-size:11px}
-#pg-agents h2.ag-h{font:800 16px Arial,sans-serif;margin:20px 0 8px;color:#16161a;border-left:5px solid #e10600;padding-left:9px}
+#pg-agents h2.ag-h{font:800 16px Arial,sans-serif!important;letter-spacing:0!important;margin:20px 0 8px;color:#16161a;border-left:5px solid #e10600;padding-left:9px}
 #pg-agents .ag-feed{background:#fff;border:1px solid #e3e3e8;border-radius:12px;overflow:hidden}
 #pg-agents .ag-r{display:flex;gap:10px;padding:10px 14px;border-top:1px solid #f0f0f3;color:#16161a}
 #pg-agents .ag-r:first-child{border-top:0}
