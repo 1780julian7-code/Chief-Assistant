@@ -2,6 +2,8 @@
 // to your phone (ntfy and/or Twilio SMS), even when the CHIEF page is closed.
 import { syncInspIssues, loadState, getJSON, setJSON, notify, localToDate, dateToLocal, fmtTime, fetchEquipment, equipSnap, equipChanges, fuelCardsDoc, fuelCardMoves, fcNorm, updateDriveTimes, driveForJob, fmtDrive, OUT_OF_TOWN_MINS, crewKindOfJob, strongStore } from "../lib/core.mjs";
 
+import { runAgents } from "../lib/agents.mjs";
+
 const isWholeCrew = (n) => /^(the\s+)?(crew|whole crew|all|everyone|team|all crew)$/i.test(String(n || "").trim());
 
 export async function runAlerts(now = new Date()) {
@@ -235,10 +237,12 @@ export async function runAlerts(now = new Date()) {
     try { results.push({ key: j.key, sent: await notify(j) }); log[j.key] = nowMs; }
     catch (e) { results.push({ key: j.key, error: String(e.message || e) }); }
   }
+  // CHIEF's sub-agents (every 15 min) and the briefings CHIEF sends you from their reports
+  let agentRun = null; try { agentRun = await runAgents(state, now); } catch (e) { agentRun = { error: String(e.message || e) }; }
   // Keep the log small: forget entries older than 3 days.
   for (const [k, t] of Object.entries(log)) if (nowMs - t > 3 * 864e5) delete log[k];
   if (JSON.stringify(log) !== logBefore) await setJSON("pushlog", log);
-  return { checked: true, sent: results.length, results, addressedTo: addr };
+  return { checked: true, sent: results.length, results, agents: agentRun, addressedTo: addr };
 }
 
 export default async () => {

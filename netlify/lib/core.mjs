@@ -416,6 +416,27 @@ async function claimAlert(title, message, once) {
   return { send: true };
 }
 
+// ---------- Agent Desk: every sub-agent (and every alert CHIEF sends) files a report here; CHIEF briefs you from it ----------
+export const AGENTS = {
+  dispatch: { name: "Dispatch agent", short: "Dispatch", icon: "🚚", does: "SmartMoving jobs, crews done, cancels and reschedules, out-of-town moves" },
+  fleet: { name: "Fleet agent", short: "Fleet", icon: "🔧", does: "Truck and trailer problems, fixes, out of service, inspections, fuel cards, equipment" },
+  claims: { name: "Claims & Reviews agent", short: "Claims & Reviews", icon: "⭐", does: "Claims and who did the job, customer reviews, gift-card picks" },
+  crew: { name: "Crew agent", short: "Crew", icon: "👷", does: "Check-in texts sent, opened and answered; crews that need help" },
+};
+export function agentOf(kind, title) {
+  const k = String(kind || ""), t = String(title || "");
+  if (/^agent-(\w+)/.test(k) && AGENTS[k.slice(6)]) return k.slice(6);
+  if (/^fleet|equipment|fuel|insp|vault|pod/i.test(k) || /inspect|out of service|fuel card|equipment|trailer|truck .*fixed|fleet app/i.test(t)) return "fleet";
+  if (/claim|review/i.test(k) || /claim|damage|review/i.test(t)) return "claims";
+  if (/check-in|checkin/i.test(k + " " + t) || /needs help|another truck/i.test(t)) return "crew";
+  if (/job|crew|status|added|removed|moved|link/i.test(k) || /job|crew|smartmoving|out-of-town|cancel|reschedul|done|hooray/i.test(t)) return "dispatch";
+  return "chief";
+}
+export async function deskLoad() { return (await strongStore().get("agent-desk", { type: "json" })) || { reports: [], status: {}, briefs: [] }; }
+export async function deskSave(d) { const cut = Date.now() - 7 * 864e5; d.reports = (d.reports || []).filter((r) => r.at > cut).slice(0, 400); await strongStore().setJSON("agent-desk", d); }
+export function fileReport(desk, agent, r) {
+  (desk.reports = desk.reports || []).unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), agent, level: r.level || "info", title: String(r.title || "").slice(0, 160), text: String(r.text || "").slice(0, 1200), link: r.link || "" });
+}
 export async function notify({ title, message, callName, callPhone, click, clickLabel, kind, once }) {
   const sent = [];
   try {
@@ -445,6 +466,8 @@ export async function notify({ title, message, callName, callPhone, click, click
   // keep a copy of every alert so CHIEF's Alerts page (🔔) can list them
   const at = Date.now(); let entry = null;
   try { entry = await logAlert({ title, message, click: click || "", at, kind: kind || "", ok: sent.some((x) => /:2\d\d$/.test(x)) }); } catch (e) {}
+  // every alert is also filed on the Agent Desk under the agent that covers it (briefs and agent findings file themselves)
+  if (!/^(brief|agent-)/.test(String(kind || ""))) { try { const d = await deskLoad(); fileReport(d, agentOf(kind, title), { level: "sent", title, text: message, link: click || "" }); await deskSave(d); } catch (e) {} }
   // job changes already reach the Fleet App as jobs.changed, so their phone alert isn't pushed again as an alert
   // alerts that came from the Fleet App are not sent back to it (that echo was a second alert on your phone)
   if (forFleet(title) && kind !== "job" && kind !== "claim" && !String(kind || "").startsWith("fleet")) { try { await fleetPush("alert", { alert: { id: entry ? entry.id : at.toString(36), at: new Date(at).toISOString(), title, message, link: click || "" } }); } catch (e) {} }
