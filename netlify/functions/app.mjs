@@ -133,7 +133,7 @@ export default async (req) => {
         p.count++; if (/truck/i.test(x.type) || /^TRK/.test(x.unit)) p.trucks++; else p.trailers++; p.found += x.problems || 0; p.days.add(dateToLocal(new Date(x.at)).slice(0, 10)); if (x.at > p.last) p.last = x.at; }
       const people = Object.values(by).map((p) => ({ ...p, days: p.days.size })).sort((a, b) => b.count - a.count || b.found - a.found);
       const first = log.map((x) => x.at).sort()[0] || "";
-      return json({ days: daysN, since: first, total: log.length, people });
+      return json({ days: daysN, since: first, total: log.length, people, ...(new URL(req.url).searchParams.get("raw") ? { log } : {}) });
     }
     const q = new URL(req.url).searchParams, date = /^\d{4}-\d{2}-\d{2}$/.test(q.get("date") || "") ? q.get("date") : "";
     const all = await load(); let day = null, err = "";
