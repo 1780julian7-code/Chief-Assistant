@@ -10000,11 +10000,11 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
       stats:who.length?(together?[statsFor(who)]:who.map(n=>statsFor([n]))):[statsFor([])] }; pv=0; }
   function certHtml(i){ const name=f.names[i]||f.names[0], st=f.stats[i]||f.stats[0]||[], c=f.color;
     return `<div class="cert" style="width:1056px;height:816px;box-sizing:border-box;padding:28px;background:#FBF8F2;font-family:Inter,Arial,sans-serif;color:#1A1A1E;page-break-after:always">
-      <div style="width:100%;height:100%;box-sizing:border-box;border:6px solid ${c};padding:8px"><div style="width:100%;height:100%;box-sizing:border-box;border:1.5px solid #B8862B;padding:36px 64px 32px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px">
-      <div style="display:flex;align-items:center;gap:14px"><div style="width:48px;height:2px;background:#B8862B"></div><div style="font-family:'Bebas Neue',Arial,sans-serif;font-size:30px;letter-spacing:6px;color:${c};line-height:1">FIREHOUSE MOVERS</div><div style="width:48px;height:2px;background:#B8862B"></div></div>
-      <div style="margin-top:6px;font-family:'Cormorant Garamond',Georgia,serif;font-weight:700;font-size:58px;line-height:1.05">${E(f.title)}</div>
+      <div style="width:100%;height:100%;box-sizing:border-box;border:6px solid ${c};padding:8px"><div style="width:100%;height:100%;box-sizing:border-box;border:1.5px solid #B8862B;padding:26px 64px 28px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px">
+      <div style="display:flex;align-items:center;gap:18px"><div style="width:90px;height:2px;background:#B8862B"></div><img src="${LOGO}" alt="Firehouse Movers" style="width:84px;height:84px;display:block"><div style="width:90px;height:2px;background:#B8862B"></div></div>
+      <div style="margin-top:2px;font-family:'Cormorant Garamond',Georgia,serif;font-weight:700;font-size:54px;line-height:1.05">${E(f.title)}</div>
       <div style="font-size:13px;font-weight:800;letter-spacing:3.5px;text-transform:uppercase;color:#8A6214">${E(f.sub)}</div>
-      <div style="margin-top:14px;font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-weight:600;font-size:22px;color:#4A4A52">Proudly presented to</div>
+      <div style="margin-top:6px;font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-weight:600;font-size:22px;color:#4A4A52">Proudly presented to</div>
       <div style="font-family:'Cormorant Garamond',Georgia,serif;font-weight:700;font-size:${name.length>30?46:60}px;line-height:1.05;color:${c}">${E(name)}</div>
       <div style="width:420px;height:1.5px;background:#B8862B;margin:4px 0 2px"></div>
       <div style="margin-top:4px;max-width:760px;font-size:17px;line-height:1.55;color:#2A2A30">${E(f.text)}</div>
@@ -10016,6 +10016,7 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
           <div style="font-family:'Bebas Neue',Arial,sans-serif;font-size:${f.seal.length>14?12:15}px;letter-spacing:1px;line-height:1.05;margin-top:3px;max-width:86px">${E(f.seal)}</div><div style="font-size:10px;font-weight:800;letter-spacing:1.5px">${E(f.year)}</div></div></div>
         <div style="width:260px;text-align:center"><div style="height:24px"></div><div style="height:1.5px;background:#1A1A1E"></div><div style="font-size:13px;font-weight:800;margin-top:6px">${E(f.date)}</div><div style="font-size:12px;color:#4A4A52">Date</div></div>
       </div></div></div></div>`; }
+  const LOGO=location.origin+"/fh-logo.png"; // the Firehouse Movers logo
   const FONTS=`<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">`;
   function printAll(){ const w=window.open("","_blank"); if(!w){ toast("Allow pop-ups for CHIEF to print"); return; }
     w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Certificate${f.names.length>1?"s":""} — ${E(f.names.join(", "))}</title>${FONTS}<style>@page{size:11in 8.5in;margin:0}body{margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}.cert:last-child{page-break-after:auto!important}</style></head><body>${f.names.map((_,i)=>certHtml(i)).join("")}<script>document.fonts.ready.then(()=>setTimeout(()=>window.print(),300))<\/script></body></html>`); w.document.close(); }
