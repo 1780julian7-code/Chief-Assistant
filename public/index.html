@@ -10048,8 +10048,10 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
         <div class="acts"><button data-ceprint>🖨 Print / save as PDF${f.names.length>1?" ("+f.names.length+")":""}</button><button class="lite" data-cesave>${saving?"Saving…":"🏅 Save to their folder"}</button><button class="lite" data-cereset>↺ Refill from CHIEF</button></div>
         <div class="hint">Numbers fill in from CHIEF (inspections from the Fleet App, reviews and claims from Crew Progress). Change any word before printing.</div></div>
       ${hist.length?`<div class="ce-card" style="margin-top:12px"><h3>Given lately</h3><div class="hist">${hist.map(({p,c})=>`<div><span><b>${E(c.name||p.name)}</b> · ${E(c.sub||c.title)} · ${E(c.date||"")}</span><button data-cereprint="${E(p.key)}|${E(c.id)}">🖨 Reprint</button></div>`).join("")}</div></div>`:""}
-    </div><div class="ce-card"><h3>Preview</h3>${f.names.length>1?`<div class="pv-tabs">${f.names.map((n,i)=>`<button data-cepv="${i}" class="${pv===i?"on":""}">${E(n)}</button>`).join("")}</div>`:""}<div class="prev"><div class="sc">${certHtml(pv)}</div></div></div></div>`;
-    scale(); }
+    </div><div class="ce-card"><h3>Preview</h3>${f.names.length>1?`<div class="pv-tabs">${f.names.map((n,i)=>`<button data-cepv="${i}" class="${pv===i?"on":""}">${E(n)}</button>`).join("")}</div>`:""}<div class="prev"><div class="sc"><iframe class="pvf" title="Certificate preview" style="width:1056px;height:816px;border:0;display:block;background:#FBF8F2"></iframe></div></div></div></div>`;
+    scale(); showPreview(); }
+  // the preview sits in its own frame so CHIEF's page styles can't change its fonts or colors
+  function showPreview(){ const fr=sec.querySelector(".pvf"); if(fr) fr.srcdoc=`<!DOCTYPE html><html><head><meta charset="utf-8">${FONTS}<style>body{margin:0;overflow:hidden}</style></head><body>${certHtml(pv)}</body></html>`; }
   function scale(){ const p=sec.querySelector(".prev"), s=sec.querySelector(".prev .sc"); if(!p||!s) return; const k=Math.min(1,(p.clientWidth-24)/1056); s.style.transform=`scale(${k})`; s.style.width="1056px"; s.style.height="816px"; p.style.height=(816*k+24)+"px"; }
   addEventListener("resize",()=>{ if(sec.classList.contains("on")) scale(); });
   if(!document.getElementById("ceFonts")) document.head.insertAdjacentHTML("beforeend",FONTS.replace("<link","<link id=\"ceFonts\""));
@@ -10067,7 +10069,7 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
     if(el.dataset.cef&&el.dataset.cef!=="color"){ f[el.dataset.cef]=el.value; changed=true; }
     if(el.dataset.cen){ f.names[+el.dataset.cen]=el.value; changed=true; }
     if(el.dataset.ces){ const [j,k]=el.dataset.ces.split("|").map(Number), i=Math.min(pv,f.stats.length-1); f.stats[i]=f.stats[i]||[]; f.stats[i][j]=f.stats[i][j]||["",""]; f.stats[i][j][k]=el.value; changed=true; }
-    if(changed){ const s=sec.querySelector(".prev .sc"); if(s){ s.innerHTML=certHtml(pv); } } });
+    if(changed) showPreview(); });
   let wasOn=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!wasOn) load(); wasOn=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
   if(sec.classList.contains("on")) load();
 })();
