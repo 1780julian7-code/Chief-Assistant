@@ -4220,6 +4220,7 @@ body.pro .mnav button.on,body.pro .mnav button.on span{color:#ff6b70!important}
     {id:"calls", title:"Calls & reminders", sub:"Who you need to call and when. Overdue calls are highlighted.", panel:"p-reminders"},
     {id:"duties", title:"Daily duties", sub:"Today's SmartMoving jobs and your daily checklist.", panel:"p-duties"},
     {id:"team", title:"Team", sub:"Your crew list and who is doing what this week.", panel:"p-crew"},
+    {id:"forms", title:"Forms", sub:"Firehouse-branded documents: memos to crews, customer acknowledgments, incident reports, write-ups and sign-off sheets. Print, save as PDF, or keep as a template."},
     {id:"certs", title:"Certificates", sub:"Recognize a crew member or a whole crew: inspections, 5-star reviews, claim-free work, safety or anything else. Print it or save it as a PDF."},
     {id:"agents", title:"Agent Desk", sub:"CHIEF's sub-agents — Dispatch, Fleet, Claims & Reviews and Crew — report everything here, and CHIEF briefs you from it."},
     {id:"weekly", title:"Weekly Report", sub:"One printable page per week: customer reviews, claims and who did the job, inspections and repairs, and crew progression."},
@@ -4248,7 +4249,7 @@ body.pro .mnav button.on,body.pro .mnav button.on span{color:#ff6b70!important}
   PAGES.forEach(p=>{ if(p.panel){ const w=document.createElement("div"); w.className="pg-wide"; w.appendChild($(p.panel)); sec[p.id].appendChild(w); } });
   // sidebar: one entry per page
   const nav=document.querySelector("#proSide .ps-nav");
-  const ICON={certs:"🏅",agents:"🤖",jobs:"✅",crewjobs:"🚚",outoftown:"🛣",progress:"📈",weekly:"🖨",jobtrack:"📡",custconf:"✅",alerts:"🔔",claims:"🧾",fuelcards:"⛽",vaults:"🔐",inspect:"🛡",devices:"📱",motivation:"🔥",tips:"💡",documents:"📄",overview:"◧",schedule:"▦",calls:"☎",duties:"☑",team:"👷",inbox:"✉",equipment:"⌁",notes:"✍",music:"♫"};
+  const ICON={forms:"📝",certs:"🏅",agents:"🤖",jobs:"✅",crewjobs:"🚚",outoftown:"🛣",progress:"📈",weekly:"🖨",jobtrack:"📡",custconf:"✅",alerts:"🔔",claims:"🧾",fuelcards:"⛽",vaults:"🔐",inspect:"🛡",devices:"📱",motivation:"🔥",tips:"💡",documents:"📄",overview:"◧",schedule:"▦",calls:"☎",duties:"☑",team:"👷",inbox:"✉",equipment:"⌁",notes:"✍",music:"♫"};
   const TILE={schedule:"p-events",calls:"p-reminders",duties:"p-duties",team:"p-crew",inbox:"p-inbox",equipment:"p-equip",notes:"p-notes",music:"p-music"};
   const GRP={crewjobs:"Dispatch",schedule:"Day planner",team:"People & mail",tips:"Crew corner"};
   if(nav) nav.innerHTML=PAGES.map(p=>`${GRP[p.id]?`<div class="ps-grp">${GRP[p.id]}</div>`:""}<button class="ps-item" data-pg="${p.id}"><span class="ic">${ICON[p.id]||"•"}</span>${E(p.id==="duties"?"Daily duties":p.id==="calls"?"Calls":p.title)}${TILE[p.id]?`<span class="ct" data-ct="${TILE[p.id]}"></span>`:""}</button>`).join("");
@@ -9934,7 +9935,7 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
         <small>${p.m?`${p.m.insp} inspections · ${p.m.claims} claims · ${p.m.att} attendance issue${p.m.att===1?"":"s"} · ${p.m.rv} reviews${p.m.pr?` · your rating ${p.m.prAvg.toFixed(1)}★`:""} · ${p.m.tr} trainings · ${p.m.wu} write-ups`:""}</small></div>
       ${R.map(([key,title,kind])=>`<div class="rec"><div class="rec-h"><b>${title} (${(f[key]||[]).length})</b><button class="nb" data-prlog="${kind}">＋ Add</button></div>
         ${(f[key]||[]).slice(0,30).map(x=>`<div class="rec-i"><span><b>${E(x.type||"")}${x.title?" · "+E(x.title):""}</b>${x.rating?" "+"★".repeat(x.rating):""}<small>${E(x.date)}${x.by?" · by "+E(x.by):""}${x.note?" — "+E(x.note):""}</small></span><button data-prlogdel="${kind}|${E(x.id)}" aria-label="Delete">✕</button></div>`).join("")||`<div class="rec-e">None on file.</div>`}</div>`).join("")}`; }
-  async function load(){ if(typeof PASS!=="undefined"&&!PASS){ setTimeout(load,3000); return; } try{ const [d,ix]=await Promise.all([api("/api/progress"),api("/api/insp?people=1&days=400&raw=1").catch(()=>null)]); D=d; if(ix&&ix.log) INSP=ix.log; err=""; }catch(e){ err=String(e.message||e.code||e); } paint(); if(open) detail(open); if(!ATT) attLoad(); }
+  async function load(){ if(typeof PASS!=="undefined"&&!PASS){ setTimeout(load,3000); return; } try{ const [d,ix]=await Promise.all([api("/api/progress"),api("/api/insp?people=1&days=400&raw=1").catch(()=>null)]); D=d; window.__prData=d; if(ix&&ix.log) INSP=ix.log; err=""; }catch(e){ err=String(e.message||e.code||e); } paint(); if(open) detail(open); if(!ATT) attLoad(); }
   // everyone: the roster, plus anyone who shows up on a Fleet App crew or a claim
   function people(){ if(!D) return []; const out=[]; const find=n=>out.find(p=>same(p.name,n)||p.alias.some(a=>same(a,n)));
     const add=(n,extra={})=>{ n=clean(n); if(!n||/^extra mover/i.test(n)) return null; let p=find(n); if(!p){ p={name:n,alias:[],role:"",company:"",days:[],led:[],claims:[],claimsLead:[],reviews:[]}; out.push(p); } else if(pWords(n).length>pWords(p.name).length){ p.alias.push(p.name); p.name=n; } else if(!p.alias.includes(n)&&n!==p.name) p.alias.push(n); Object.assign(p,Object.fromEntries(Object.entries(extra).filter(([k,v])=>v&&!p[k]))); return p; };
@@ -10146,6 +10147,134 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
   sec.addEventListener("input",e=>{ if(e.target.id==="prQ"){ q=e.target.value; const pos=e.target.selectionStart; paint(); const i=document.getElementById("prQ"); if(i){ i.focus(); i.setSelectionRange(pos,pos); } } });
   sec.addEventListener("change",e=>{ if(e.target.id==="prSort"){ sort=e.target.value; paint(); } });
   let wasOn=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!wasOn){ paint(); load(); } wasOn=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
+})();
+</script>
+<style id="fmCss">
+#pg-forms .fm-tabs{display:inline-flex;flex-wrap:wrap;background:#f1f1f4;border-radius:14px;padding:4px;gap:2px;margin-bottom:12px}
+#pg-forms .fm-tabs button{border:0;background:none;padding:9px 14px;border-radius:10px;font-weight:800;color:#3f3f46;cursor:pointer;font-size:14px}
+#pg-forms .fm-tabs button.on{background:#fff;color:#16161a;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+#pg-forms .fm-wrap{display:grid;grid-template-columns:minmax(320px,420px) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:1000px){#pg-forms .fm-wrap{grid-template-columns:1fr}}
+#pg-forms .fm-start{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+#pg-forms .fm-start>span{color:#55555f;font-size:15px}
+#pg-forms .fm-start button{border:1.5px solid #d4d4dc;background:#fff;color:#16161a;border-radius:12px;padding:9px 14px;font-weight:700;cursor:pointer;font-size:14px}
+#pg-forms .fm-start button.on{border-color:#c8102e;box-shadow:0 0 0 1.5px #c8102e}
+#pg-forms .fm-card{background:#fff;border:1px solid #e3e3e8;border-radius:14px;padding:14px 16px;color:#16161a;margin-bottom:12px}
+#pg-forms .fm-card h3{display:flex;gap:10px;align-items:center;margin:0 0 6px;font:800 16px Arial,sans-serif!important;letter-spacing:0!important;text-transform:none!important;color:#16161a!important}
+#pg-forms .fm-card h3 i{font-style:normal;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#c8102e;color:#fff;font-size:13px}
+#pg-forms .fm-sub{color:#55555f;font-size:13px;margin:0 0 8px}
+#pg-forms .fm-look{display:grid;gap:6px}
+#pg-forms .fm-look label{display:flex;gap:10px;align-items:center;border:1.5px solid #e3e3e8;border-radius:10px;padding:8px 10px;cursor:pointer;font-weight:700;font-size:14px;color:#16161a}
+#pg-forms .fm-look label.on{border-color:#c8102e;background:#fff5f5}
+#pg-forms .fm-look small{display:block;color:#55555f;font-weight:500;font-size:12px}
+#pg-forms .fm-look input{width:18px;height:18px}
+#pg-forms label.fl{display:block;font-size:11.5px;font-weight:800;color:#55555f;text-transform:uppercase;letter-spacing:.05em;margin:10px 0 4px}
+#pg-forms .fm-card input:not([type=checkbox]),#pg-forms .fm-card textarea,#pg-forms .fm-card select{width:100%;box-sizing:border-box;border:1.5px solid #cfcfd6;border-radius:9px;padding:8px 10px;font:inherit;font-size:14px;color:#16161a;background:#fff;-webkit-text-fill-color:#16161a}
+#pg-forms .fm-card textarea{min-height:120px;resize:vertical}
+#pg-forms .fm-f{display:grid;grid-template-columns:130px 1fr 28px;gap:6px;margin-bottom:6px}
+#pg-forms .fm-f button,#pg-forms .fm-it button{border:1px solid #fecaca;background:#fff;color:#b91c1c;border-radius:8px;cursor:pointer}
+#pg-forms .fm-it{display:grid;grid-template-columns:1fr 28px;gap:6px;margin-bottom:6px}
+#pg-forms .fm-add{border:1.5px dashed #cfcfd6;background:#fff;color:#3f3f46;border-radius:9px;padding:6px 10px;font-weight:700;cursor:pointer;font-size:13px}
+#pg-forms .fm-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#pg-forms .fm-acts button{border:0;border-radius:999px;padding:10px 16px;font-weight:800;cursor:pointer;background:#c8102e;color:#fff}
+#pg-forms .fm-acts .lite{background:#f1f1f4;color:#16161a}
+#pg-forms .fm-prev{background:#eceef2;border-radius:14px;padding:12px;overflow:hidden}
+#pg-forms .fm-prev .sc{transform-origin:0 0}
+#pg-forms .fm-ph{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}#pg-forms .fm-ph b{font-size:18px;color:#16161a}#pg-forms .fm-ph span{color:#55555f}
+#pg-forms .fm-list .it{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid #f0f0f3;padding:9px 0;color:#16161a}
+#pg-forms .fm-list .it:first-child{border-top:0}
+#pg-forms .fm-list .it small{display:block;color:#55555f}
+#pg-forms .fm-list .it button{border:1.5px solid #d4d4dc;background:#fff;color:#16161a;border-radius:999px;padding:5px 11px;font-weight:700;cursor:pointer;margin-left:4px}
+#pg-forms .fm-list .it button.del{color:#b91c1c;border-color:#fecaca}
+</style>
+<script id="fmJs">
+/* ===== FORMS: Firehouse-branded documents — memos to crews, customer acknowledgments, incident reports, employee write-ups,
+   checklists / sign-off sheets, or a blank page. Live preview, print or save as PDF, keep as saved forms or your own templates. ===== */
+(()=>{ const sec=document.getElementById("pg-forms"); if(!sec||typeof api!=="function") return;
+  const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const CO={name:"FIREHOUSE MOVERS",line1:"(972) 412-6033 · firehousemovers.com",line2:"2535-B TX-121, Lewisville, TX 75056 · TxDMV 000570404B · USDOT: 1939062"};
+  const LOGO=location.origin+"/fh-logo.png";
+  const today=()=>new Date().toLocaleDateString([], {month:"long",day:"numeric",year:"numeric"});
+  const LOOK={logo:true,header:true,rule:true,date:true,sigs:true,footer:true};
+  const T={
+    blank:{label:"Blank document",title:"Your title",fields:[],body:"",items:[],sigs:["Customer","Firehouse Movers representative"],rows:0},
+    memo:{label:"Memo / notice to crews",title:"Notice to All Crews",fields:[["To","All crews"],["From","Dispatch"],["Re",""]],body:"",items:[],sigs:[],rows:12},
+    ack:{label:"Customer acknowledgment",title:"Customer Acknowledgment",fields:[["Customer name",""],["Job #",""],["Move date",""],["Address",""]],body:"I acknowledge and understand the following:",items:[],sigs:["Customer","Firehouse Movers representative"],rows:0},
+    incident:{label:"Incident report",title:"Incident Report",fields:[["Date & time",""],["Location",""],["Job #",""],["Crew lead & truck",""],["People involved",""],["Witnesses",""],["Injuries or damage",""]],body:"What happened (in order, as clearly as possible):\n\n\nActions taken:\n",items:[],sigs:["Employee","Supervisor"],rows:0},
+    writeup:{label:"Employee write-up",title:"Employee Write-Up",fields:[["Employee",""],["Position",""],["Supervisor",""],["Type","Written warning"],["Previous warnings",""]],body:"Description of the issue:\n\n\nCorrective action expected:\n\n\nIf this happens again:\n",items:[],sigs:["Employee","Supervisor"],rows:0},
+    check:{label:"Checklist / sign-off sheet",title:"Sign-Off Sheet",fields:[["Crew / truck",""],["Job #",""]],body:"",items:["Truck and trailer inspected in the Fleet App","Pads, dollies and straps loaded","Customer walk-through done","Floors and doorways protected","Final walk-through and customer signature"],sigs:["Crew lead"],rows:6}
+  };
+  let tab="quick", tpl="blank", doc=null, editId="", D={forms:[],templates:[]}, pv=null;
+  const fresh=k=>{ const t=T[k]; return {template:k,title:t.title,date:today(),fields:t.fields.map(([label,value])=>({label,value})),body:t.body,items:t.items.slice(),sigs:t.sigs.slice(),rows:t.rows,look:{...LOOK},footer:"GOD BLESS!",person:""}; };
+  doc=fresh("blank");
+  async function load(){ if(typeof PASS!=="undefined"&&!PASS){ setTimeout(load,3000); return; } try{ D=await api("/api/forms"); }catch(e){} if(!window.__prData) api("/api/progress").then(d=>{ window.__prData=d; }).catch(()=>{}); paint(); }
+  function page(){ const d=doc, L=d.look;
+    const sig=l=>`<div style="flex:1;min-width:0"><div style="font:800 12.5px Arial,sans-serif;letter-spacing:.04em;text-transform:uppercase;margin-bottom:28px">${E(l)}</div><div style="display:flex;gap:16px"><div style="flex:2;border-top:1.2px solid #444;padding-top:4px;font-size:11px;color:#555">Signature</div><div style="flex:1;border-top:1.2px solid #444;padding-top:4px;font-size:11px;color:#555">Date</div></div><div style="border-top:1.2px solid #444;padding-top:4px;font-size:11px;color:#555;margin-top:28px">Printed name</div></div>`;
+    return `<div class="pg" style="width:816px;min-height:1056px;box-sizing:border-box;padding:56px 64px;background:#fff;font-family:Arial,Helvetica,sans-serif;color:#16161a;font-size:14px;line-height:1.5">
+      ${L.logo||L.header?`<div style="display:flex;align-items:center;gap:16px">${L.logo?`<img src="${LOGO}" style="width:96px;height:96px">`:""}${L.header?`<div><div style="font:800 26px Arial,sans-serif;letter-spacing:.02em">${CO.name}</div><div style="font-size:12.5px;color:#444">${CO.line1}</div><div style="font-size:12.5px;color:#444">${CO.line2}</div></div>`:""}</div>`:""}
+      ${L.rule?`<div style="height:3px;background:#c8102e;margin:14px 0 0"></div>`:""}
+      <div style="text-align:center;font:800 28px Arial,sans-serif;margin:34px 0 4px">${E(d.title)}</div>
+      ${L.date?`<div style="text-align:right;font-size:13px;color:#333">${E(d.date)}</div>`:""}
+      ${d.fields.length?`<table style="width:100%;border-collapse:collapse;margin:12px 0">${d.fields.map(f=>`<tr><td style="width:170px;padding:6px 8px 6px 0;font-weight:800;font-size:12.5px;text-transform:uppercase;letter-spacing:.03em;vertical-align:bottom">${E(f.label)}</td><td style="border-bottom:1px solid #999;padding:6px 4px;white-space:pre-wrap">${E(f.value)}</td></tr>`).join("")}</table>`:""}
+      ${d.body?`<div style="white-space:pre-wrap;margin:14px 0">${E(d.body)}</div>`:`<div style="margin:14px 0;color:#9a9aa5;font-style:italic">Your paragraph…</div>`}
+      ${d.items.length?`<div style="margin:10px 0">${d.items.map(x=>`<div style="display:flex;gap:10px;align-items:flex-start;padding:5px 0"><span style="width:16px;height:16px;border:1.5px solid #333;border-radius:3px;flex:none;margin-top:2px"></span><span>${E(x)}</span></div>`).join("")}</div>`:""}
+      ${d.rows?`<table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:12.5px"><tr>${["Name","Signature","Date"].map(h=>`<th style="text-align:left;border-bottom:2px solid #333;padding:6px 4px;text-transform:uppercase;font-size:11.5px">${h}</th>`).join("")}</tr>${Array.from({length:d.rows}).map(()=>`<tr><td style="border-bottom:1px solid #bbb;height:30px"></td><td style="border-bottom:1px solid #bbb"></td><td style="border-bottom:1px solid #bbb;width:120px"></td></tr>`).join("")}</table>`:""}
+      ${L.sigs&&d.sigs.length?`<div style="display:flex;gap:40px;margin-top:34px">${d.sigs.map(sig).join("")}</div>`:""}
+      ${L.footer&&d.footer?`<div style="text-align:center;font:800 15px Arial,sans-serif;color:#c8102e;margin-top:40px">${E(d.footer)}</div>`:""}
+    </div>`; }
+  function show(){ const fr=sec.querySelector(".fmf"); if(!fr) return; fr.srcdoc=`<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0}</style></head><body>${page()}</body></html>`;
+    fr.onload=()=>{ try{ const h=fr.contentDocument.body.scrollHeight; fr.style.height=h+"px"; scale(); }catch(e){} }; }
+  function scale(){ const p=sec.querySelector(".fm-prev"), s=sec.querySelector(".fm-prev .sc"), fr=sec.querySelector(".fmf"); if(!p||!s||!fr) return; const k=Math.min(1,(p.clientWidth-24)/816); s.style.transform=`scale(${k})`; s.style.width="816px"; p.style.height=((parseFloat(fr.style.height)||1056)*k+24)+"px"; }
+  addEventListener("resize",()=>{ if(sec.classList.contains("on")) scale(); });
+  function printDoc(){ const w=window.open("","_blank"); if(!w){ toast("Allow pop-ups for CHIEF to print"); return; } w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${E(doc.title)}</title><style>@page{size:letter;margin:0}body{margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}.pg{min-height:auto!important}</style></head><body>${page()}<script>setTimeout(()=>window.print(),400)<\/script></body></html>`); w.document.close(); }
+  async function saveAs(kind){ try{ const r=await api("/api/forms",{method:"POST",body:{save:{id:kind==="form"?editId:"",kind,doc},by:(state.settings&&state.settings.name)||"Dispatch"}}); if(kind==="form") editId=r.item.id;
+      if(kind==="form"&&doc.template==="writeup"&&doc.person){ try{ const f=Object.fromEntries(doc.fields.map(x=>[x.label,x.value])); await api("/api/progress",{method:"POST",body:{person:doc.person,by:(state.settings&&state.settings.name)||"Dispatch",log:{kind:"writeup",type:f["Type"]||"Written warning",title:doc.title,note:doc.body.slice(0,700)}}}); toast("Saved, and added to "+doc.person+"'s Crew Progress file"); }catch(x){ toast("Saved"); } }
+      else toast(kind==="form"?"Saved to Saved forms":"Saved as a template"); await load(); }catch(e){ toast("Couldn't save, try again"); } }
+  function editor(){ const d=doc, L=d.look, ppl=(window.progressCompute&&window.__prData?window.progressCompute(window.__prData).map(p=>p.name):[]);
+    return `<div class="fm-start"><span>Start from:</span>${Object.entries(T).map(([k,t])=>`<button data-fmt="${k}" class="${d.template===k&&!editId?"on":""}">${E(t.label)}</button>`).join("")}</div>
+      <div class="fm-card"><h3><i>1</i>Look</h3><p class="fm-sub">Firehouse branding. Turn off anything you don't want on the page.</p><div class="fm-look">
+        ${[["logo","Firehouse logo","Top left"],["header","Company header","Name, phone, website, address, TxDMV and USDOT"],["rule","Red line","Under the header"],["date","Date","Top right"],["sigs","Signature lines","At the bottom"],["footer","Footer","GOD BLESS! (you can change it)"]].map(([k,t,s])=>`<label class="${L[k]?"on":""}"><input type="checkbox" data-fml="${k}" ${L[k]?"checked":""}><span>${t}<small>${s}</small></span></label>`).join("")}</div></div>
+      <div class="fm-card"><h3><i>2</i>Words</h3>
+        <label class="fl">Title</label><input data-fmk="title" value="${E(d.title)}">
+        <label class="fl">Date</label><input data-fmk="date" value="${E(d.date)}">
+        ${d.template==="writeup"?`<label class="fl">Crew member (adds it to their Crew Progress file when you save)</label><input data-fmk="person" list="fmPpl" value="${E(d.person)}" placeholder="Pick a crew member"><datalist id="fmPpl">${ppl.map(n=>`<option value="${E(n)}">`).join("")}</datalist>`:""}
+        <label class="fl">Fields</label>${d.fields.map((f,i)=>`<div class="fm-f"><input data-fmfl="${i}" value="${E(f.label)}" placeholder="Label"><input data-fmfv="${i}" value="${E(f.value)}" placeholder="Fill in or leave blank to write by hand"><button data-fmfd="${i}" aria-label="Remove field">✕</button></div>`).join("")}<button class="fm-add" data-fmfa>＋ Add a field</button>
+        <label class="fl">Paragraph</label><textarea data-fmk="body" placeholder="Your paragraph…">${E(d.body)}</textarea>
+        <label class="fl">Checklist items</label>${d.items.map((x,i)=>`<div class="fm-it"><input data-fmi="${i}" value="${E(x)}"><button data-fmid="${i}" aria-label="Remove item">✕</button></div>`).join("")}<button class="fm-add" data-fmia>＋ Add a checklist item</button>
+        <label class="fl">Sign-in rows (name / signature / date)</label><input type="number" min="0" max="40" data-fmk="rows" value="${d.rows}">
+        <label class="fl">Signature blocks (one per line)</label><textarea data-fmk="sigs" style="min-height:60px">${E(d.sigs.join("\n"))}</textarea>
+        <label class="fl">Footer</label><input data-fmk="footer" value="${E(d.footer)}">
+        <div class="fm-acts"><button data-fmprint>🖨 Print / save as PDF</button><button class="lite" data-fmsave>💾 ${editId?"Save changes":"Save form"}</button><button class="lite" data-fmtpl>⭐ Save as template</button>${editId?`<button class="lite" data-fmnew>＋ New</button>`:""}</div></div>`; }
+  function list(items,kind){ return items.length?`<div class="fm-card fm-list">${items.map(x=>`<div class="it"><span><b>${E(x.doc.title||"Untitled")}</b><small>${E((T[x.doc.template]||{}).label||"Document")} · ${E(new Date(x.updatedAt||x.at).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}))}${x.doc.person?" · "+E(x.doc.person):""}</small></span><span><button data-fmopen="${x.id}">${kind==="template"?"Use":"Open"}</button><button data-fmpr="${x.id}">🖨</button><button class="del" data-fmdel="${x.id}">✕</button></span></div>`).join("")}</div>`:`<div class="fm-card"><p class="fm-sub" style="margin:0">${kind==="template"?"No templates of your own yet. Make a document and tap ⭐ Save as template.":"No saved forms yet. Make one and tap 💾 Save form."}</p></div>`; }
+  function paint(){ let box=sec.querySelector(".fm-body"); if(!box){ sec.insertAdjacentHTML("beforeend",`<div class="fm-body"></div>`); box=sec.querySelector(".fm-body"); }
+    const tabs=`<div class="fm-tabs">${[["quick","＋ Quick document"],["tpl","From a template"],["saved",`Saved forms ${D.forms.length}`],["mine",`Templates ${D.templates.length}`]].map(([k,l])=>`<button data-fmtab="${k}" class="${tab===k?"on":""}">${l}</button>`).join("")}</div>`;
+    if(tab==="saved"||tab==="mine"){ box.innerHTML=tabs+list(tab==="saved"?D.forms:D.templates,tab==="saved"?"form":"template"); return; }
+    if(tab==="tpl"){ box.innerHTML=tabs+`<div class="fm-card fm-list">${Object.entries(T).map(([k,t])=>`<div class="it"><span><b>${E(t.label)}</b><small>${E(t.title)}${t.fields.length?" · "+t.fields.map(f=>f[0]).slice(0,4).join(", "):""}</small></span><span><button data-fmt="${k}">Use</button></span></div>`).join("")}${D.templates.map(x=>`<div class="it"><span><b>⭐ ${E(x.doc.title)}</b><small>Your template</small></span><span><button data-fmopen="${x.id}">Use</button></span></div>`).join("")}</div>`; return; }
+    box.innerHTML=tabs+`<div class="fm-wrap"><div>${editor()}</div><div><div class="fm-ph"><b>Preview</b><span>Updates as you type</span></div><div class="fm-prev"><div class="sc"><iframe class="fmf" title="Document preview" style="width:816px;height:1056px;border:0;display:block;background:#fff"></iframe></div></div></div></div>`;
+    show(); }
+  const findIt=id=>D.forms.concat(D.templates).find(x=>x.id===id);
+  sec.addEventListener("click",async e=>{ const t=e.target.closest("[data-fmtab]"); if(t){ tab=t.dataset.fmtab; paint(); return; }
+    const st=e.target.closest("[data-fmt]"); if(st){ doc=fresh(st.dataset.fmt); editId=""; tab="quick"; paint(); return; }
+    const op=e.target.closest("[data-fmopen]"); if(op){ const x=findIt(op.dataset.fmopen); if(x){ doc=JSON.parse(JSON.stringify(x.doc)); doc.look={...LOOK,...doc.look}; editId=x.kind==="form"?x.id:""; if(x.kind==="template") doc.date=today(); tab="quick"; paint(); } return; }
+    const pr=e.target.closest("[data-fmpr]"); if(pr){ const x=findIt(pr.dataset.fmpr); if(x){ const keep=doc; doc={...x.doc,look:{...LOOK,...x.doc.look}}; printDoc(); doc=keep; } return; }
+    const dl=e.target.closest("[data-fmdel]"); if(dl){ if(dl.dataset.armed&&Date.now()-dl.dataset.armed<4000){ try{ await api("/api/forms",{method:"POST",body:{remove:dl.dataset.fmdel}}); toast("Deleted"); if(editId===dl.dataset.fmdel) editId=""; await load(); }catch(x){} } else { dl.dataset.armed=Date.now(); dl.textContent="Tap again"; setTimeout(()=>{ if(dl.isConnected){ dl.textContent="✕"; delete dl.dataset.armed; } },4000); } return; }
+    if(e.target.closest("[data-fmfa]")){ doc.fields.push({label:"",value:""}); paint(); return; }
+    const fd=e.target.closest("[data-fmfd]"); if(fd){ doc.fields.splice(+fd.dataset.fmfd,1); paint(); return; }
+    if(e.target.closest("[data-fmia]")){ doc.items.push(""); paint(); return; }
+    const idl=e.target.closest("[data-fmid]"); if(idl){ doc.items.splice(+idl.dataset.fmid,1); paint(); return; }
+    if(e.target.closest("[data-fmprint]")) return printDoc();
+    if(e.target.closest("[data-fmsave]")) return saveAs("form");
+    if(e.target.closest("[data-fmtpl]")) return saveAs("template");
+    if(e.target.closest("[data-fmnew]")){ doc=fresh(doc.template||"blank"); editId=""; paint(); return; } });
+  let tmr=null; const later=()=>{ clearTimeout(tmr); tmr=setTimeout(show,250); };
+  sec.addEventListener("input",e=>{ const el=e.target;
+    if(el.dataset.fmk){ const k=el.dataset.fmk; doc[k]=k==="sigs"?el.value.split("\n").map(x=>x.trim()).filter(Boolean):k==="rows"?Math.max(0,Math.min(40,+el.value||0)):el.value; later(); }
+    else if(el.dataset.fmfl!=null){ doc.fields[+el.dataset.fmfl].label=el.value; later(); }
+    else if(el.dataset.fmfv!=null){ doc.fields[+el.dataset.fmfv].value=el.value; later(); }
+    else if(el.dataset.fmi!=null){ doc.items[+el.dataset.fmi]=el.value; later(); } });
+  sec.addEventListener("change",e=>{ const l=e.target.closest("[data-fml]"); if(l){ doc.look[l.dataset.fml]=l.checked; l.closest("label").classList.toggle("on",l.checked); show(); } });
+  let wasOn=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!wasOn) load(); wasOn=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
+  if(sec.classList.contains("on")) load();
 })();
 </script>
 <style id="certCss">
