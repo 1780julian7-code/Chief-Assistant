@@ -9543,6 +9543,44 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
   setInterval(()=>{ if(sec.classList.contains("on")&&!document.hidden&&!editing) load(); },5*60000);
 })();
 </script>
+<style id="ixAppCss">
+#ixApp{background:#fff;border:1px solid #e3e3e8;border-top:4px solid #16161a;border-radius:16px;padding:14px 16px;margin:0 0 16px;box-shadow:0 3px 12px rgba(20,20,30,.06);color:#16161a}
+#ixApp .h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+#ixApp h3{margin:0;font:800 17px Arial,sans-serif!important;letter-spacing:0!important;color:#16161a!important;text-transform:none!important}
+#ixApp .sub{color:#55555f;font-size:12.5px;margin-top:3px}
+#ixApp .btns{display:flex;gap:8px;flex-wrap:wrap}
+#ixApp .btns button,#ixApp .btns a{border:2px solid #16161a;background:#16161a;color:#fff!important;-webkit-text-fill-color:#fff;border-radius:999px;padding:8px 14px;font-weight:800;font-size:13px;cursor:pointer;text-decoration:none}
+#ixApp .btns .lite{background:#fff;color:#16161a!important;-webkit-text-fill-color:#16161a}
+#ixApp iframe{width:100%;height:min(78vh,820px);border:1px solid #e3e3e8;border-radius:12px;margin-top:12px;background:#f6f6f8}
+#ixApp .set{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+#ixApp .set input{flex:1;min-width:240px;border:1.5px solid #cfcfd6;border-radius:10px;padding:8px 10px;font:inherit;font-size:14px;color:#16161a;background:#fff}
+#ixApp .set button{border:0;border-radius:999px;padding:8px 14px;font-weight:800;background:#e10600;color:#fff;cursor:pointer}
+#ixApp .tip{font-size:12px;color:#55555f;margin-top:6px}
+</style>
+<script id="ixAppJs">
+/* Inspections → the Firehouse Fleet Inspection App itself, right inside CHIEF (or opened in its own tab). */
+(()=>{ const sec=document.getElementById("pg-inspect"); if(!sec) return;
+  const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  let show=false, setting=false;
+  const url=()=>((typeof state!=="undefined"&&state.settings&&state.settings.fleetAppUrl)||"").trim();
+  function paint(){ if(!sec.classList.contains("on")) return; let box=document.getElementById("ixApp");
+    if(!box){ box=document.createElement("div"); box.id="ixApp"; const head=sec.querySelector(".pg-head"); if(head) head.after(box); else sec.prepend(box); }
+    const u=url();
+    box.innerHTML=`<div class="h"><div><h3>🚛 Fleet Inspection App</h3><div class="sub">Peter's app, right here: inspections, problems, repairs and notes, the way Fleet sees them.</div></div>
+      <div class="btns">${u?`<button data-fa="toggle">${show?"Hide the app":"Show it here"}</button><a href="${E(u)}" target="_blank" rel="noopener">Open in its own tab ↗</a><button class="lite" data-fa="set">✎ Address</button>`:`<button data-fa="set">＋ Add the Fleet App's address</button>`}</div></div>
+      ${setting||!u?`<div class="set"><input id="faUrl" placeholder="The Fleet App's web address, e.g. https://…" value="${E(u)}"><button data-fa="save">Save</button></div><div class="tip">Paste the address you open the Fleet App with (the one in your browser's address bar). Log in to it once; CHIEF then shows it here.</div>`:""}
+      ${u&&show?`<iframe src="${E(u)}" title="Fleet Inspection App" allow="camera; geolocation; clipboard-write" referrerpolicy="no-referrer-when-downgrade"></iframe><div class="tip">Blank or refusing to load? Peter's app may block being shown inside other sites. Use “Open in its own tab”, or ask Peter to allow ${E(location.origin)} to show it.</div>`:""}`; }
+  sec.addEventListener("click",e=>{ const b=e.target.closest("[data-fa]"); if(!b||!b.closest("#ixApp")) return; const a=b.dataset.fa;
+    if(a==="toggle"){ show=!show; paint(); return; }
+    if(a==="set"){ setting=!setting; paint(); const i=document.getElementById("faUrl"); if(i) i.focus(); return; }
+    if(a==="save"){ let v=(document.getElementById("faUrl")||{}).value||""; v=v.trim(); if(v&&!/^https?:\/\//i.test(v)) v="https://"+v;
+      if(v&&!/^https:\/\/[^\s"<>]+$/i.test(v)){ toast("That doesn't look like a web address"); return; }
+      state.settings=state.settings||{}; state.settings.fleetAppUrl=v; state.settings.updatedAt=Date.now(); try{ save(); }catch(x){} setting=false; show=!!v; paint(); toast(v?"Fleet App added to Inspections":"Address removed"); } });
+  new MutationObserver(()=>{ if(sec.classList.contains("on")&&!document.getElementById("ixApp")) paint(); }).observe(sec,{childList:true});
+  new MutationObserver(()=>paint()).observe(sec,{attributes:true,attributeFilter:["class"]});
+  paint();
+})();
+</script>
 <style id="ixCombosCss">
 #pg-inspect .ix-combos{background:#fff;border:1px solid #e3e3e8;border-top:4px solid #e10600;border-radius:16px;padding:14px 16px;margin:0 0 16px;box-shadow:0 3px 12px rgba(20,20,30,.06);overflow-x:auto}
 #pg-inspect .ix-combos-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:8px}
