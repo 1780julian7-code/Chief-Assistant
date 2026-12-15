@@ -9682,7 +9682,16 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
 #pg-progress .att-bar.warn{display:block;border-color:#fde68a;background:#fffbeb}
 #pg-progress .att-bar button{border:1.5px solid #d4d4dc;background:#fff;color:#16161a;border-radius:999px;padding:5px 11px;font-weight:700;font-size:12.5px;cursor:pointer;margin:2px}
 #pg-progress .att-bar .okb{border-color:#bbf7d0;color:#11772c}
-#pg-progress .att-row{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;border-top:1px solid #fde68a;padding:6px 0;margin-top:6px}
+#pg-progress .att-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+#pg-progress .att-h small{color:#6b6b74}
+#pg-progress .att-hb{display:flex;gap:6px}
+#pg-progress .att-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:10px;margin-top:10px}
+#pg-progress .att-job{background:#fff;border:1px solid #f3e3b3;border-radius:10px;padding:8px 10px}
+#pg-progress .att-jh{font-weight:800;font-size:13px;color:#16161a;margin-bottom:4px}#pg-progress .att-jh small{color:#6b6b74;font-weight:600}
+#pg-progress .att-row{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;border-top:1px solid #f4f4f6;padding:5px 0}
+#pg-progress .att-row:first-of-type{border-top:0}
+#pg-progress .att-row b{font-size:13.5px}
+#pg-progress .att-row button{padding:3px 8px!important;font-size:11.5px!important;margin:1px!important}
 #pg-progress .tiers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 12px}
 @media(max-width:700px){#pg-progress .tiers{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #pg-progress .tier{all:unset;box-sizing:border-box;cursor:pointer;background:#fff;border:1px solid #e3e3e8;border-radius:14px;padding:12px 16px;color:#16161a}
@@ -9849,7 +9858,7 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
   const clean=x=>String(x||"").replace(/^[\s*]+/,"").replace(/\s*\(.*?\)\s*/g," ").trim();
   let D=null, err="", q="", flt="all", sort="score", open="", tab="overview", view=(()=>{ try{ return localStorage.getItem("prView")||"folders"; }catch(e){ return "folders"; } })();
   // ---- SCORING: every crew member gets a score from inspections, claims, attendance, reviews, training and write-ups ----
-  let INSP=[], ATT=null, attBusy=false;
+  let INSP=[], ATT=null, attBusy=false, attOpen=false;
   const dayK=n=>new Date(Date.now()-n*864e5).toLocaleDateString("en-CA",{timeZone:"America/Chicago"});
   const SCN=()=>Object.assign({days:90,weights:{inspections:20,claims:20,attendance:20,reviews:20,training:10,writeups:10},tiers:{gold:85,silver:70,bronze:55}},(D&&D.scoring)||{});
   const ATTW={"No-show":2,"Late":1,"Called out":1,"Left early":1};
@@ -9879,9 +9888,10 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
   function attHtml(){ if(!ATT) return `<div class="att-bar"><span>Checking attendance…</span></div>`;
     const dl2=d=>new Date(d+"T12:00").toLocaleDateString([], {weekday:"long",month:"short",day:"numeric"});
     if(!ATT.missing.length) return `<div class="att-bar ok"><span>✓ ${ATT.fleetOk===false?`No Fleet App crews yet for ${dl2(ATT.date)}, so there's nothing to compare.`:`No attendance to check for ${dl2(ATT.date)}.`} CHIEF compares each day's schedule with who actually worked (Fleet App crews + inspections) at midday, and again early the next morning.</span><button data-attrun>${attBusy?"Checking…":"Run it now"}</button></div>`;
-    return `<div class="att-bar warn"><div><b>🕒 ${ATT.missing.length} ${ATT.missing.length===1?"person":"people"} on the schedule for ${dl2(ATT.date)} didn't show as working.</b> Confirm each one:</div>
-      ${ATT.missing.map(m=>`<div class="att-row"><span><b>${E(m.name)}</b>${m.job?` · ${E(m.job)}`:""}${m.truck?` · ${E(m.truck)}`:""}</span><span>${["No-show","Late","Called out","Left early"].map(t=>`<button data-attset="${E(m.name)}|${t}">${t}</button>`).join("")}<button class="okb" data-attok="${E(m.name)}">They worked</button></span></div>`).join("")}
-      <button data-attrun style="margin-top:6px">${attBusy?"Checking…":"Run it again"}</button></div>`; }
+    const groups=[]; ATT.missing.forEach(m=>{ let g=groups.find(x=>x.job===m.job); if(!g){ g={job:m.job,truck:m.truck,ppl:[]}; groups.push(g); } g.ppl.push(m); });
+    return `<div class="att-bar warn"><div class="att-h"><span>🕒 <b>${ATT.missing.length} ${ATT.missing.length===1?"person":"people"} to confirm</b> for ${dl2(ATT.date)} <small>· on the schedule but not on a Fleet App crew or inspection</small></span>
+      <span class="att-hb"><button data-atttog>${attOpen?"Hide":"Review"}</button><button class="okb" data-attall>✓ Everyone worked</button><button data-attrun>${attBusy?"Checking…":"↻"}</button></span></div>
+      ${attOpen?`<div class="att-g">${groups.map(g=>`<div class="att-job"><div class="att-jh">${E(g.job||"No job")}${g.truck?` <small>${E(g.truck)}</small>`:""}</div>${g.ppl.map(m=>`<div class="att-row"><b>${E(m.name)}</b><span><button class="okb" data-attok="${E(m.name)}">Worked</button>${["No-show","Late","Called out","Left early"].map(t=>`<button data-attset="${E(m.name)}|${t}">${t}</button>`).join("")}</span></div>`).join("")}</div>`).join("")}</div>`:""}</div>`; }
   async function postLog(person,kind,body,msg){ try{ await api("/api/progress",{method:"POST",body:{person,by:(state.settings&&state.settings.name)||"Dispatch",log:{kind,...body}}}); toast(msg); await load(); }catch(e){ toast("Couldn't save, try again"); } }
   // dialogs: write-up, review, training, attendance, import trainings, scoring
   const KINDS={writeup:{t:"⚠ Write-up",types:["Verbal warning","Written warning","Final warning","Suspension"],title:"Reason (e.g. late to the yard, damage not reported)"},
@@ -10134,6 +10144,8 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
     const tr=e.target.closest("[data-prtier]"); if(tr){ flt=flt==="t:"+tr.dataset.prtier?"all":"t:"+tr.dataset.prtier; paint(); return; }
     const so=e.target.closest("[data-prsort]"); if(so){ const k=so.dataset.prsort; if(sort===k) sortDir=-sortDir; else { sort=k; sortDir=1; } paint(); return; }
     if(e.target.closest("[data-attrun]")){ ATT=null; paint(); return attLoad(true); }
+    if(e.target.closest("[data-atttog]")){ attOpen=!attOpen; paint(); return; }
+    if(e.target.closest("[data-attall]")){ const all=(ATT&&ATT.missing||[]).map(m=>m.name); for(const n of all){ try{ await api("/api/progress",{method:"POST",body:{attOk:{date:ATT.date,name:n}}}); }catch(x){} } toast("Marked "+all.length+" as worked"); attLoad(); return; }
     const as=e.target.closest("[data-attset]"); if(as){ const [n,t]=as.dataset.attset.split("|"); await postLog(n,"attendance",{date:ATT.date,type:t,title:"",note:"From the attendance check"},`${t} saved for ${n}`); attLoad(); return; }
     const ao=e.target.closest("[data-attok]"); if(ao){ try{ await api("/api/progress",{method:"POST",body:{attOk:{date:ATT.date,name:ao.dataset.attok}}}); toast("Got it: "+ao.dataset.attok+" worked"); }catch(x){} attLoad(); return; }
   });

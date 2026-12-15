@@ -5,7 +5,7 @@
 //   POST /api/progress {person, gift:{date,amount,card,reason,reviews}} | {person, removeGift} | {person, giftPhoto:{gift,data}} | {person, removePhoto:{gift,photo}}
 //   GET  /api/progress/photo?id=  → { data } (a gift-card photo)
 //   POST /api/progress {claim, people:[names], lead}                    → tie a claim to who did it (or fix it)
-import { json, CORS, isAppUser, loadState, strongStore, fetchFleet, claimsData, claimJobs, crewHistory, dateToLocal } from "../lib/core.mjs";
+import { json, CORS, isAppUser, loadState, strongStore, fetchFleet, claimsData, claimJobs, crewHistory, dateToLocal, unitCodes } from "../lib/core.mjs";
 const s = (v, n = 120) => String(v == null ? "" : v).replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
 const STAGES = ["Mover", "Experienced mover", "Driver", "Lead in training", "Crew lead"];
 
@@ -30,17 +30,26 @@ const nk = (x) => { const w = String(x || "").replace(/^[\s*]+/, "").replace(/^(
 // Who was on the schedule (CHIEF's SmartMoving crews) but doesn't show as working (Fleet App crews + inspections) that day.
 export async function attendanceCheck(date) {
   const st = strongStore(); let state = { jobs: [] }; try { ({ state } = await loadState()); } catch (e) {}
-  const sched = new Map();
+  const words = (x) => String(x || "").replace(/^[\s*]+/, "").replace(/^(A&H|AMG|JNM|STJ)\s+/i, "").replace(/\(.*?\)/g, " ").replace(/\./g, "").trim().toLowerCase().split(/\s+/).filter(Boolean);
+  // "Noe" = "Jose Noe Martinez", "Joseph H" = "Joseph Hawkins": the first word is one of theirs, and a last initial matches a later word
+  const sameP = (a, b) => { const A = words(a), B = words(b); if (!A.length || !B.length) return false; const [s1, ...rest] = A.length <= B.length ? [A[0], ...A.slice(1)] : [B[0], ...B.slice(1)], other = A.length <= B.length ? B : A;
+    if (!other.includes(s1)) return false; return rest.every((w) => w.length === 1 ? other.some((o) => o !== s1 && o[0] === w) : other.includes(w)); };
+  const sched = [];
   for (const j of state.jobs || []) { if (j.date !== date || j.gone || j.smCancelled) continue;
+    const units = unitCodes([j.truck, j.truck2, ...(Array.isArray(j.more) ? j.more.map((m) => m && m.truck) : [])].join(" "));
     const ppl = [j.lead, j.lead2, ...(j.movers || []), ...(Array.isArray(j.more) ? j.more.flatMap((m) => [m && m.lead, ...((m && m.movers) || [])]) : [])].filter(Boolean);
-    for (const n of ppl) { const name = String(n).replace(/^[\s*]+/, "").trim(); if (!name || /extra mover|tbd|helper/i.test(name)) continue; const k = nk(name); if (k && !sched.has(k)) sched.set(k, { name, job: (j.customer || "") + (j.smNum ? " #" + j.smNum : ""), truck: j.truck || "" }); } }
-  const worked = new Set(); let fleetOk = false;
-  try { const f = await fetchFleet("status", { date }, { maxAgeMs: 10 * 60e3 }); fleetOk = (f.crews || []).length > 0; for (const c of f.crews || []) for (const n of [c.lead, ...(c.members || [])]) if (n) worked.add(nk(n)); } catch (e) {}
-  try { const log = (await st.get("insp-log", { type: "json" })) || {}; for (const x of Object.values(log)) if (dateToLocal(new Date(x.at)).slice(0, 10) === date) worked.add(nk(x.by)); } catch (e) {}
-  const P = (await st.get("progress", { type: "json" })) || {}; const ok = new Set(((P.attOk || {})[date] || []).map(nk));
-  const logged = new Set(Object.values(P.people || {}).filter((p) => (p.attendance || []).some((a) => a.date === date)).map((p) => nk(p.name)));
-  const missing = fleetOk ? [...sched.entries()].filter(([k]) => !worked.has(k) && !ok.has(k) && !logged.has(k)).map(([, v]) => v) : [];
-  return { date, scheduled: sched.size, worked: worked.size, fleetOk, missing };
+    for (const n of ppl) { const name = String(n).replace(/^[\s*]+/, "").trim(); if (!name || /extra mover|tbd|helper|^\d+\s*-/i.test(name)) continue;
+      const had = sched.find((x) => sameP(x.name, name)); if (had) { units.forEach((u) => had.units.includes(u) || had.units.push(u)); continue; }
+      sched.push({ name, job: (j.customer || "") + (j.smNum ? " #" + j.smNum : ""), truck: [j.truck, j.truck2].filter(Boolean).join(" & "), units: units.slice() }); } }
+  const workedNames = [], workedUnits = new Set(); let fleetOk = false;
+  try { const f = await fetchFleet("status", { date }, { maxAgeMs: 10 * 60e3 }); fleetOk = (f.crews || []).length > 0;
+    for (const c of f.crews || []) { for (const n of [c.lead, ...(c.members || [])]) if (n) workedNames.push(n); for (const u of unitCodes([c.trailer, c.truck].join(" "))) workedUnits.add(u); } } catch (e) {}
+  try { const log = (await st.get("insp-log", { type: "json" })) || {}; for (const x of Object.values(log)) if (dateToLocal(new Date(x.at)).slice(0, 10) === date) { workedNames.push(x.by); workedUnits.add(String(x.unit).toUpperCase()); } } catch (e) {}
+  const P = (await st.get("progress", { type: "json" })) || {}; const okNames = (P.attOk || {})[date] || [];
+  const logged = Object.values(P.people || {}).filter((p) => (p.attendance || []).some((a) => a.date === date)).map((p) => p.name);
+  // worked = their name shows on a Fleet App crew or inspection, or the truck/trailer they were on went out that day
+  const missing = fleetOk ? sched.filter((x) => !workedNames.some((n) => sameP(n, x.name)) && !x.units.some((u) => workedUnits.has(u)) && !okNames.some((n) => sameP(n, x.name)) && !logged.some((n) => sameP(n, x.name))).map(({ name, job, truck }) => ({ name, job, truck })) : [];
+  return { date, scheduled: sched.length, worked: workedNames.length, fleetOk, missing };
 }
 
 export default async (req) => {
