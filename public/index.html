@@ -6808,8 +6808,9 @@ ${text.slice(0,40000)}`;
       if(mode!=="un" && mode!=="cancel" && HDR.test(l)){
         const notes=[]; l.replace(/\*+([^*]+?)\*+/g,(m0,a)=>{ notes.push(a.trim()); return ""; });
         const label=l.replace(/\*+[^*]*\*+/g," ").replace(/\*+/g," ").replace(/\s*-\s*warehouse use\b.*$/i,"").replace(/\s*-\s*do not book\b.*$/i,"").replace(/\s+/g," ").trim();
-        const trls=[], leads=[]; let m; const re=/TRL\s*(\d+)\s+([A-Za-z][A-Za-z.']*(?:\s[A-Z]\b)?)(?:\s*-\s*(\d{1,2})\b)?/g;
-        while((m=re.exec(label))){ trls.push("TRL "+pad2(+m[1])); leads.push(m[2].trim()); }
+        // every truck on the line, in order: "TRL 22 Mark - TRL 19 Joseph & BOX TRK Frankie", "TRK 07 Noe", "BOX TRUCK 2 Luis"
+        const trls=[], leads=[]; let m; const re=/(?:TRL\s*(\d+)|TRK\s*(\d+)|BOX\s*(?:TRK|TRUCK)\b\s*(\d+)?)\s+(?!TRL\b|TRK\b|BOX\b)([A-Za-z][A-Za-z.']*(?:\s[A-Z]\b)?)(?:\s*-\s*(\d{1,2})\b)?/gi;
+        while((m=re.exec(label))){ trls.push(m[1]?"TRL "+pad2(+m[1]):m[2]?"TRK "+pad2(+m[2]):"BOX TRK"+(m[3]?" "+m[3]:"")); leads.push(m[4].trim()); }
         if(!trls.length) truckCodes(label).forEach(c=>trls.push(c));
         let start=""; notes.forEach(n=>{ const st=n.match(/(\d{1,2}(?::\d{2})?\s*[ap]\.?m\.?)\s*start/i); if(st) start=t12(st[1]); });
         crew={label,note:notes.filter(n=>!/^\d{1,2}(:\d{2})?\s*[ap]\.?m\.?\s*start$/i.test(n)).join(" · "),start,trls,leads,members:[],jobs:[],skip:/do not book|warehouse use|\bTRL\s*0+\b/i.test(l)};
