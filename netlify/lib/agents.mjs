@@ -7,6 +7,7 @@
 // The agents are rule-based (no AI cost). When ANTHROPIC_API_KEY is set they can be given AI write-ups later.
 import { strongStore, dateToLocal, fetchFleet, notify, AGENTS, deskLoad, deskSave, fileReport, inspRace } from "./core.mjs";
 import { attendanceCheck } from "../functions/progress.mjs";
+import { whatStandsOut } from "./insights.mjs";
 
 const day = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 // ---------- actions the agents get ready for your OK (texts go out from your own phone when you approve them) ----------
@@ -157,9 +158,16 @@ export async function runAgents(state, now = new Date()) {
     try { await notify({ kind: "brief", title, message: body.slice(0, 3500), click: site + "/#agents", clickLabel: "Open Agent Desk", once: "brief:" + key }); } catch (e) {}
     out.briefs.push(key); };
   const list = (rs) => rs.slice(0, 12).map((r) => `• ${AGENTS[r.agent] ? AGENTS[r.agent].icon : "•"} ${r.title}`).join("\n") + (rs.length > 12 ? `\n+${rs.length - 12} more on the Agent Desk` : "");
+  // 🧠 What stands out: once a day (6:30 AM on), one AI call over the patterns CHIEF finds; it leads the morning brief
+  if (cfg.insight !== false && nowHM >= "06:30" && (!desk.insight || desk.insight.day !== today) && (!desk.insightBusy || Date.now() - desk.insightBusy > 10 * 60e3)) {
+    desk.insightBusy = Date.now(); await deskSave(desk);
+    try { const r = await whatStandsOut(now); desk.insight = { day: today, at: Date.now(), text: r.text, err: r.err, facts: r.facts };
+      if (r.text) fileReport(desk, "chief", { level: "info", title: "🧠 What stands out today", text: r.text.replace(/\*\*/g, ""), link: site + "/#agents" }); } catch (e) { desk.insight = { day: today, at: Date.now(), text: "", err: String(e.message || e) }; }
+    delete desk.insightBusy;
+  }
   if (cfg.am && nowHM >= cfg.amAt && nowHM < "11:00") {
-    const night = since(Date.now() - 14 * 3600e3);
-    await brief("am:" + today, "☀️ CHIEF morning brief", `${statusLines()}${night.length ? "\n\nOvernight:\n" + list(night) : ""}`);
+    const night = since(Date.now() - 14 * 3600e3), ins = desk.insight && desk.insight.day === today && desk.insight.text ? "🧠 What stands out:\n" + desk.insight.text.replace(/\*\*/g, "") + "\n\n" : "";
+    await brief("am:" + today, "☀️ CHIEF morning brief", `${ins}${statusLines()}${night.length ? "\n\nOvernight:\n" + list(night) : ""}`);
   }
   if (cfg.eod && nowHM >= cfg.eodAt && nowHM < "23:00") {
     const todayRs = (desk.reports || []).filter((r) => dateToLocal(new Date(r.at)).slice(0, 10) === today);

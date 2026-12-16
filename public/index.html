@@ -10599,7 +10599,7 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
   const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const ago=t=>{ const m=Math.round((Date.now()-t)/60000); return m<1?"just now":m<60?m+" min ago":m<1440?Math.floor(m/60)+" hr ago":new Date(t).toLocaleDateString([],{month:"short",day:"numeric"}); };
   const clock=t=>new Date(t).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"});
-  let D=null, err="", pick="all", busy=false;
+  let D=null, err="", pick="all", busy=false, insBusy=false;
   async function load(){ if(typeof PASS!=="undefined"&&!PASS){ setTimeout(load,3000); return; } try{ D=await api("/api/agents"); err=""; }catch(e){ err=String(e.message||e); } paint(); }
   function paint(){ let box=sec.querySelector(".ag-body"); if(!box){ sec.insertAdjacentHTML("beforeend",`<div class="ag-body"></div>`); box=sec.querySelector(".ag-body"); }
     if(!D){ box.innerHTML=`<div class="ag-feed" style="padding:14px">${err?"Couldn't load: "+E(err):"Loading the Agent Desk…"}</div>`; return; }
@@ -10612,6 +10612,8 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
         <h3><span>${a.icon}</span>${E(a.name)} <span class="dot" title="${s.ok===false?"Error: "+E(s.err||""):"Working"}"></span></h3><p>${E(a.does)}</p>
         <div class="sum">${E(s.summary||(s.ok===false?"Couldn't run: "+(s.err||""):"Waiting for its first run"))}</div>
         <div class="mt">${(s.metrics||[]).map(([l,v])=>`<i>${E(l)}: ${E(v)}</i>`).join("")}</div><small class="when">${s.at?"Reported "+ago(s.at):""}</small></div>`; }).join("")}</div>
+      ${(()=>{ const I=D.insight; const md=t=>E(t).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").split(/\n+/).filter(l=>l.trim()).map(l=>`<p>${l}</p>`).join("");
+        return `<h2 class="ag-h">🧠 What stands out <button class="ag-ins-run" data-insrun>${insBusy?"Thinking…":"↻ Run again"}</button></h2><div class="ag-ins">${I&&I.text?md(I.text)+`<small>${E(new Date(I.at).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"}))} · from claims, truck &amp; trailer problems, reviews, inspections and attendance · one AI call a day (about a penny or two)</small>`:I&&I.err?`<p>Couldn't write today's note: ${E(I.err)}</p>`:`<p>CHIEF writes this every morning at 6:30, before your morning brief: patterns worth your attention, like claims climbing for someone or a truck that keeps coming back with the same problem.</p>`}</div>`; })()}
       ${(()=>{ const R=(D.actions||[]).filter(a=>a.status==="ready"), done=(D.actions||[]).filter(a=>a.status==="sent"||a.status==="dismissed").filter(a=>new Date(a.doneAt||a.at).toDateString()===new Date().toDateString());
         return `<h2 class="ag-h">✋ Ready for your OK ${R.length?`<span class="ag-n">${R.length}</span>`:""}</h2>${R.length?R.map(a=>`<div class="ag-act" data-actid="${E(a.id)}"><div class="ag-ah"><span>${(A[a.agent]||{icon:"🎖"}).icon}</span><b>${E(a.title)}</b><small>${E(ago(a.at))}</small></div>
           <small class="why">${E(a.why||"")}</small><div class="to">To: ${(a.to||[]).map(t=>E(t.name)+" · "+E(t.phone)).join(", ")}</div>
@@ -10631,6 +10633,7 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
       </div>`; }
   async function save(patch){ try{ const r=await api("/api/agents",{method:"POST",body:{settings:patch}}); D.settings=r.settings; toast("Saved"); paint(); }catch(e){ toast("Couldn't save, try again"); } }
   sec.addEventListener("click",async e=>{ const p=e.target.closest("[data-agpick]"); if(p){ pick=pick===p.dataset.agpick?"all":p.dataset.agpick; paint(); return; }
+    if(e.target.closest("[data-insrun]")&&!insBusy){ insBusy=true; paint(); try{ const r=await api("/api/agents",{method:"POST",body:{insight:true}}); D.insight=r.insight; toast(r.ok?"Updated":"Couldn't write the note"); }catch(x){ toast("Couldn't reach CHIEF"); } insBusy=false; paint(); return; }
     if(e.target.closest("[data-agrun]")&&!busy){ busy=true; paint(); try{ await api("/api/agents",{method:"POST",body:{run:true}}); toast("Agents ran"); }catch(x){ toast("Couldn't run the agents"); } busy=false; load(); } });
   // approving an action: on a phone, Messages opens right here; on a computer, CHIEF sends it to your phone to tap and send
   sec.addEventListener("click",async e=>{ const card=e.target.closest("[data-actid]"); if(!card) return; const id=card.dataset.actid, a=(D.actions||[]).find(x=>x.id===id); if(!a) return;
@@ -10647,6 +10650,9 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
 })();
 </script>
 <style id="agActCss">
+#pg-agents .ag-ins{background:#fff;border:2px solid #16161a;border-radius:16px;padding:14px 18px;margin-bottom:14px;display:block!important;color:#16161a;font-size:14.5px;line-height:1.5}
+#pg-agents .ag-ins p{margin:0 0 8px}#pg-agents .ag-ins b{color:#c8102e}#pg-agents .ag-ins small{display:block;color:#6b6b76;font-size:12px;margin-top:6px}
+#pg-agents .ag-ins-run{font-size:12px;border:1.5px solid #d4d4dc;background:#fff;border-radius:999px;padding:4px 12px;cursor:pointer;margin-left:8px;vertical-align:3px;color:#16161a}
 #pg-agents .ag-n{display:inline-block;background:#c8102e;color:#fff;border-radius:999px;padding:1px 10px;font-size:14px;margin-left:6px;vertical-align:2px}
 #pg-agents .ag-act{background:#fff;border:2px solid #f5c2c9;border-radius:16px;padding:12px 14px;margin:0 0 10px;display:block!important}
 #pg-agents .ag-ah{display:flex;gap:8px;align-items:baseline}#pg-agents .ag-ah b{flex:1;color:#16161a;font-size:15px}#pg-agents .ag-ah small{color:#6b6b76}

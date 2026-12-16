@@ -5,6 +5,7 @@
 //   POST /api/agents {run:true}          → run every agent now (no briefing is sent early)
 import { json, CORS, isAppUser, loadState, updateState, AGENTS, deskLoad, deskSave } from "../lib/core.mjs";
 import { runAgents } from "../lib/agents.mjs";
+import { whatStandsOut } from "../lib/insights.mjs";
 const DEF = { am: true, hourly: true, eod: true, urgent: true, amAt: "07:00", eodAt: "18:00" };
 const hm = (v, d) => (/^\d{2}:\d{2}$/.test(String(v || "")) ? v : d);
 
@@ -27,6 +28,11 @@ export default async (req) => {
       if (["sent", "dismissed", "ready"].includes(b.act.status)) { a.status = b.act.status; a.doneAt = Date.now(); a.by = String(b.act.by || "").slice(0, 40); }
       await deskSave(d); return json({ ok: true, action: a });
     }
+    // 🧠 run "What stands out" again now (one AI call)
+    if (b.insight) {
+      const r = await whatStandsOut(new Date()); const d = await deskLoad(); const day = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
+      d.insight = { day, at: Date.now(), text: r.text, err: r.err, facts: r.facts }; await deskSave(d); return json({ ok: !r.err, insight: d.insight });
+    }
     if (b.run) {
       const d = await deskLoad(); d.ranAt = 0; await deskSave(d);
       const { state } = await loadState(); const r = await runAgents(state, new Date());
@@ -35,7 +41,7 @@ export default async (req) => {
     return json({ error: "nothing to do" }, 400);
   }
   const [d, { state }] = await Promise.all([deskLoad(), loadState()]);
-  return json({ agents: AGENTS, status: d.status || {}, reports: (d.reports || []).slice(0, 300), briefs: (d.briefs || []).slice(0, 40), actions: (d.actions || []).slice(0, 60), ranAt: d.ranAt || 0, settings: Object.assign({}, DEF, (state.settings || {}).agentBriefs || {}) });
+  return json({ agents: AGENTS, status: d.status || {}, reports: (d.reports || []).slice(0, 300), briefs: (d.briefs || []).slice(0, 40), actions: (d.actions || []).slice(0, 60), insight: d.insight || null, ranAt: d.ranAt || 0, settings: Object.assign({}, DEF, (state.settings || {}).agentBriefs || {}) });
 };
 
 export const config = { path: ["/api/agents"] };
