@@ -10240,14 +10240,14 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
     const lead=(D.store&&D.store.leadership)||DEF_LEAD, isLead=p=>lead.some(l=>window.samePerson?window.samePerson(l.name,p.name):l.name.toLowerCase()===p.name.toLowerCase());
     return ps.filter(p=>!isLead(p)).map(p=>{ const f=p.file||{}, qs=f.quals||{}, tr=(f.trainings||[]).map(t=>t.date).sort().pop()||"";
       const top=Q.slice(0,4).find(([k])=>qs[k]); const flagged=Object.entries(qs).filter(([,v])=>v&&v.expires&&v.expires<today()).map(([k])=>k);
-      return {...p,qs,top:top?top[0]:"none",lastTr:tr,flagged,title:f.title||p.role||"",photo:f.photo||""}; }); }
+      return {...p,qs,top:top?top[0]:"none",lastTr:tr,flagged,title:f.title||"",photo:f.photo||""}; }); }
   const weeks=d=>{ if(!d) return "No training on file"; const w=Math.floor((Date.now()-Date.parse(d+"T12:00"))/(7*864e5)); return w<1?"Trained this week":`Last trained ${w} week${w===1?"":"s"} ago`; };
   async function face(id){ if(FACE[id]) return FACE[id]; try{ const r=await api("/api/progress/face?id="+encodeURIComponent(id)); if(r&&r.data) FACE[id]=r.data; }catch(e){} return FACE[id]||""; }
   function avatar(p,big){ return `<span class="av ${big?"big":""}" data-efphoto="${E(p.name)}" title="Add or change photo">${p.photo?`<img data-face="${E(p.photo)}" alt="">`:E(ini(p.name))}</span>`; }
   function loadFaces(){ sec.querySelectorAll("img[data-face]:not([src])").forEach(async im=>{ const d=await face(im.dataset.face); if(d) im.src=d; }); }
   function card(p){ const t=p.top==="none"?"Not certified yet":Q.find(x=>x[0]===p.top)[1];
     return `<div class="ef-card ${sel.has(p.name)?"sel":""}" data-efopen="${E(p.key)}"><span class="tab">${E(t)}${p.qs.driver?" 🚗":""}</span>${pick?`<input type="checkbox" class="ef-pick" data-efsel="${E(p.name)}" ${sel.has(p.name)?"checked":""} aria-label="Pick ${E(p.name)}">`:""}
-      <div class="ef-top">${avatar(p,1)}<div><b>${E(p.name)}</b><small>${E(weeks(p.lastTr))}</small></div><div class="ef-sc"><b>${p.score==null?"–":p.score}</b><small>${E(p.title&&!/crew/i.test(p.title)?p.title:p.stage)}</small></div></div>
+      <div class="ef-top">${avatar(p,1)}<div><b>${E(p.name)}</b><small>${E(weeks(p.lastTr))}</small></div><div class="ef-sc"><b>${p.score==null?"–":p.score}</b><small>${E(p.title||p.stage)}</small></div></div>
       <div class="ef-med">${Q.filter(([k])=>p.qs[k]).map(([k,l,,ic])=>`<span title="${E(l)}${p.qs[k].at?" since "+E(p.qs[k].at):""}">${ic}</span>`).join("")}</div>
       <div class="ef-chips">${Q.filter(([k])=>p.qs[k]).map(([k,l])=>`<span class="${p.flagged.includes(k)?"flag":""}">${E(l)}${p.flagged.includes(k)?" · expired":""}</span>`).join("")||`<span style="border-style:dashed;color:#6b6b74">No certifications yet</span>`}${/llc/i.test(p.company)?`<span>${E(p.llcCo||"LLC")}</span>`:""}</div>
       <button class="ef-edit" data-efedit="${E(p.name)}">✎ Edit</button></div>`; }
