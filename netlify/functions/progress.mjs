@@ -73,6 +73,14 @@ export default async (req) => {
         for (const k of QUALS) if (k in b.quals) { const v = b.quals[k]; if (!v) delete p.quals[k]; else p.quals[k] = { at: /^\d{4}-\d{2}-\d{2}$/.test(v.at || "") ? v.at : (p.quals[k] && p.quals[k].at) || dateToLocal(new Date()).slice(0, 10), expires: /^\d{4}-\d{2}-\d{2}$/.test(v.expires || "") ? v.expires : "" }; } }
       if (b.title !== undefined) p.title = s(b.title, 60);
       if (b.phone !== undefined) p.phone = s(b.phone, 30);
+      // a profile photo from a public GroupMe picture (i.groupme.com only): CHIEF fetches it, using GroupMe's smaller "preview" size
+      if (b.photoUrl && !b.photo) { const u = String(b.photoUrl); if (!/^https:\/\/i\.groupme\.com\/[\w.\-]+$/.test(u)) return json({ error: "only i.groupme.com pictures" }, 400);
+        let r = await fetch(u + ".preview").catch(() => null); if (!r || !r.ok) r = await fetch(u).catch(() => null);
+        if (!r || !r.ok) return json({ error: "couldn't get that picture" }, 502);
+        const type = (r.headers.get("content-type") || "image/jpeg").split(";")[0]; const buf = new Uint8Array(await r.arrayBuffer());
+        if (!/^image\/(jpeg|png|webp)$/.test(type) || buf.length > 440000) return json({ error: "picture too big or not an image" }, 400);
+        let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+        b.photo = "data:" + type + ";base64," + btoa(bin); }
       if (b.photo) { const data = String(b.photo); if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(data) || data.length > 600000) return json({ error: "photo too big or not an image" }, 400);
         const id = crypto.randomUUID().slice(0, 12); if (p.photo) await st.delete("emp-face:" + p.photo).catch(() => {}); await st.setJSON("emp-face:" + id, { data }); p.photo = id; }
       if (b.removePhoto && p.photo) { await st.delete("emp-face:" + p.photo).catch(() => {}); delete p.photo; }
