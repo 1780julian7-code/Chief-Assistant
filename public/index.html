@@ -4220,6 +4220,7 @@ body.pro .mnav button.on,body.pro .mnav button.on span{color:#ff6b70!important}
     {id:"calls", title:"Calls & reminders", sub:"Who you need to call and when. Overdue calls are highlighted.", panel:"p-reminders"},
     {id:"duties", title:"Daily duties", sub:"Today's SmartMoving jobs and your daily checklist.", panel:"p-duties"},
     {id:"sales", title:"Sales", sub:"Real SmartMoving numbers: booked dollars, booking rate, the sales team, where leads come from and why we lose them."},
+    {id:"leader", title:"Leaderboard", sub:"Top crew on the Mover Score, inspections, reviews and training. Only the top 10 show. Print it as a poster for the warehouse."},
     {id:"files", title:"Employee files", sub:"Every crew member's file: photo, certifications, last training and score, grouped by their highest Firehouse certification."},
     {id:"forms", title:"Forms", sub:"Firehouse-branded documents: memos to crews, customer acknowledgments, incident reports, write-ups and sign-off sheets. Print, save as PDF, or keep as a template."},
     {id:"certs", title:"Certificates", sub:"Recognize a crew member or a whole crew: inspections, 5-star reviews, claim-free work, safety or anything else. Print it or save it as a PDF."},
@@ -4250,7 +4251,7 @@ body.pro .mnav button.on,body.pro .mnav button.on span{color:#ff6b70!important}
   PAGES.forEach(p=>{ if(p.panel){ const w=document.createElement("div"); w.className="pg-wide"; w.appendChild($(p.panel)); sec[p.id].appendChild(w); } });
   // sidebar: one entry per page
   const nav=document.querySelector("#proSide .ps-nav");
-  const ICON={sales:"💰",files:"🗂",forms:"📝",certs:"🏅",agents:"🤖",jobs:"✅",crewjobs:"🚚",outoftown:"🛣",progress:"📈",weekly:"🖨",jobtrack:"📡",custconf:"✅",alerts:"🔔",claims:"🧾",fuelcards:"⛽",vaults:"🔐",inspect:"🛡",devices:"📱",motivation:"🔥",tips:"💡",documents:"📄",overview:"◧",schedule:"▦",calls:"☎",duties:"☑",team:"👷",inbox:"✉",equipment:"⌁",notes:"✍",music:"♫"};
+  const ICON={leader:"🏆",sales:"💰",files:"🗂",forms:"📝",certs:"🏅",agents:"🤖",jobs:"✅",crewjobs:"🚚",outoftown:"🛣",progress:"📈",weekly:"🖨",jobtrack:"📡",custconf:"✅",alerts:"🔔",claims:"🧾",fuelcards:"⛽",vaults:"🔐",inspect:"🛡",devices:"📱",motivation:"🔥",tips:"💡",documents:"📄",overview:"◧",schedule:"▦",calls:"☎",duties:"☑",team:"👷",inbox:"✉",equipment:"⌁",notes:"✍",music:"♫"};
   const TILE={schedule:"p-events",calls:"p-reminders",duties:"p-duties",team:"p-crew",inbox:"p-inbox",equipment:"p-equip",notes:"p-notes",music:"p-music"};
   const GRP={crewjobs:"Dispatch",schedule:"Day planner",sales:"People & sales",tips:"Crew corner"};
   if(nav) nav.innerHTML=PAGES.map(p=>`${GRP[p.id]?`<div class="ps-grp">${GRP[p.id]}</div>`:""}<button class="ps-item" data-pg="${p.id}"><span class="ic">${ICON[p.id]||"•"}</span>${E(p.id==="duties"?"Daily duties":p.id==="calls"?"Calls":p.title)}${TILE[p.id]?`<span class="ct" data-ct="${TILE[p.id]}"></span>`:""}</button>`).join("");
@@ -11501,6 +11502,117 @@ html.lt:not(#_a1):not(#_a2):not(#_a3):not(#_a4):not(#_a5) body #pg-inspect .ix-r
   sec.addEventListener("click",e=>{ const t=e.target; const s=t.closest("[data-slsort]"); if(s){ const c=s.dataset.slsort; if(sort===c) dir=-dir; else { sort=c; dir=c==="name"?1:-1; } paint(); return; }
     const w=t.closest("[data-slwho]"); if(w){ who=w.dataset.slwho; paint(); } });
   window.addEventListener("message",e=>{ const d=e.data; if(d&&d.source==="firehouse-ext"&&d.type==="sm-sales"&&d.summary&&(e.origin===location.origin||e.origin==="https://claude.ai")){ api("/api/sales",{method:"PUT",body:{summary:d.summary}}).then(load).catch(()=>{}); } });
+  let wasOn=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!wasOn) load(); wasOn=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
+  if(sec.classList.contains("on")) load();
+})();
+</script>
+
+<style id="lbCss">
+#pg-leader .lb-bar{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;margin:4px 0 18px}
+#pg-leader .lb-seg{display:inline-flex;background:#ececf1;border-radius:999px;padding:5px;gap:2px}
+#pg-leader .lb-seg button{border:0;background:none;padding:10px 18px;border-radius:999px;font-weight:700;color:#55555f;cursor:pointer;font-size:15px}
+#pg-leader .lb-seg button.on{background:#fff;color:#16161a;box-shadow:0 0 0 2px #f5c2c9,0 2px 8px rgba(0,0,0,.08)}
+#pg-leader .lb-btn{border:0;background:#fff;border-radius:999px;padding:11px 18px;font-weight:800;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.08);font-size:15px;color:#16161a}
+#pg-leader .lb-pod{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;align-items:end;max-width:900px;margin:10px auto 0}
+#pg-leader .lb-p{display:flex;flex-direction:column;align-items:center;text-align:center;cursor:pointer}
+#pg-leader .lb-p .av{width:96px;height:96px;border-radius:50%;border:4px solid #c9c9d2;background:#f6f6f8;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:26px;color:#3f3f46;overflow:hidden;position:relative}
+#pg-leader .lb-p.r1 .av{width:124px;height:124px;border-color:#e0b43a;box-shadow:0 0 0 6px rgba(224,180,58,.18)}
+#pg-leader .lb-p.r3 .av{border-color:#c98a5b}
+#pg-leader .lb-p .av img{width:100%;height:100%;object-fit:cover}
+#pg-leader .lb-p .crown{font-size:30px;line-height:1;margin-bottom:-6px}
+#pg-leader .lb-p .nm{font-weight:800;font-size:17px;margin-top:10px;color:#16161a}
+#pg-leader .lb-p .co{font-size:12.5px;color:#6b6b76}
+#pg-leader .lb-p .sc{font-weight:900;font-size:40px;color:#16161a;line-height:1.1;margin:4px 0 8px;font-variant-numeric:tabular-nums}
+#pg-leader .lb-p .bx{width:100%;background:#fff;border:1.5px solid #e1e1e8;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:84px;font-weight:200;color:#c4c4cc}
+#pg-leader .lb-p.r1 .bx{height:220px;border-color:#c8102e;box-shadow:0 0 0 4px rgba(200,16,46,.08)} #pg-leader .lb-p.r2 .bx{height:160px} #pg-leader .lb-p.r3 .bx{height:120px}
+#pg-leader .lb-list{max-width:900px;margin:18px auto 0;background:#fff;border-radius:24px;padding:10px 26px;box-shadow:0 2px 14px rgba(0,0,0,.05)}
+#pg-leader .lb-r{display:grid;grid-template-columns:34px 52px minmax(140px,1.2fr) 2fr 60px;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid #f1f1f4;cursor:pointer}
+#pg-leader .lb-r:last-child{border-bottom:0}
+#pg-leader .lb-r .n{font-weight:800;color:#6b6b76;font-size:18px}
+#pg-leader .lb-r .av{width:48px;height:48px;border-radius:50%;border:2px solid #e1e1e8;background:#f6f6f8;display:flex;align-items:center;justify-content:center;font-weight:800;color:#3f3f46;overflow:hidden}
+#pg-leader .lb-r .av img{width:100%;height:100%;object-fit:cover}
+#pg-leader .lb-r b{display:block;font-size:17px;color:#16161a} #pg-leader .lb-r small{color:#6b6b76;font-size:13.5px}
+#pg-leader .lb-r .bar{height:8px;background:#ececf1;border-radius:6px;overflow:hidden} #pg-leader .lb-r .bar i{display:block;height:100%;background:#16161a;border-radius:6px}
+#pg-leader .lb-r .v{text-align:right;font-weight:800;color:#3f3f46;font-variant-numeric:tabular-nums}
+#pg-leader .lb-note{text-align:center;color:#6b6b76;font-size:14px;margin:18px 0}
+#pg-leader .lb-how{background:#fff;border-radius:24px;padding:22px 26px;box-shadow:0 2px 14px rgba(0,0,0,.05);max-width:1200px;margin:0 auto 24px;display:block!important}
+#pg-leader .lb-how h3{margin:0 0 14px!important;font:800 22px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif!important;color:#16161a!important;letter-spacing:0!important;text-transform:none!important}
+#pg-leader .lb-tot{display:flex;align-items:center;gap:14px;margin-bottom:16px} #pg-leader .lb-tot b{font-size:32px;font-weight:900} #pg-leader .lb-tot span{color:#55555f}
+#pg-leader .lb-tot .seg{flex:1;display:flex;gap:5px} #pg-leader .lb-tot .seg i{height:10px;border-radius:6px;background:#c8102e}
+#pg-leader .lb-ws{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+#pg-leader .lb-w{border:1.5px solid #ececf1;border-radius:18px;padding:14px 16px}
+#pg-leader .lb-w .h{display:flex;justify-content:space-between;align-items:baseline;font-weight:800;font-size:16px;color:#16161a} #pg-leader .lb-w .h b{font-size:26px} #pg-leader .lb-w .h b small{font-size:13px;color:#6b6b76;font-weight:600}
+#pg-leader .lb-w .t{height:6px;border-radius:6px;background:#ececf1;margin:10px 0;overflow:hidden} #pg-leader .lb-w .t i{display:block;height:100%;background:linear-gradient(90deg,#e11d48,#fb7185);border-radius:6px}
+#pg-leader .lb-w p{margin:0;color:#55555f;font-size:14px;line-height:1.45}
+#pg-leader .lb-rules{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:14px}
+#pg-leader .lb-rules div{border:1.5px solid #ececf1;border-left:4px solid #c8102e;border-radius:16px;padding:12px 16px;font-size:14px;color:#3f3f46;line-height:1.45} #pg-leader .lb-rules b{display:block;color:#16161a;font-size:15px;margin-bottom:4px}
+#pg-leader .lb-empty{max-width:900px;margin:20px auto;background:#fff;border:1.5px dashed #d4d4dc;border-radius:20px;padding:24px;text-align:center;color:#3f3f46}
+@media(max-width:700px){#pg-leader .lb-pod{gap:8px}#pg-leader .lb-p .av{width:64px;height:64px}#pg-leader .lb-p.r1 .av{width:84px;height:84px}#pg-leader .lb-p .sc{font-size:28px}#pg-leader .lb-r{grid-template-columns:26px 40px 1fr 50px}#pg-leader .lb-r .bar{display:none}}
+</style>
+<script id="lbJs">
+/* ===== LEADERBOARD: podium + top 10 from Crew Progress — Mover Score, Inspections, Reviews, Training. Only the top 10 show;
+   nobody is ranked last in public. Leadership is never ranked. Print as a poster. ===== */
+(()=>{ const sec=document.getElementById("pg-leader"); if(!sec||typeof api!=="function") return;
+  const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const ini=n=>String(n).split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase();
+  const DEF_LEAD=["Leon Kaoma","Peter Taylor","Julian Hernandez","Bruvondra"];
+  let D=null, tab="score", co="fh", FACE={}, tries=0;
+  const TABS=[["score","Mover Score"],["insp","Inspections"],["reviews","Reviews"],["training","Training"]];
+  const LBL={inspections:["Inspections","🛡","Truck and trailer inspections they turned in, against about one every 9 days."],claims:["Claims and damages","🧾","A clean record is full points. Each claim tied to their move takes a third off."],attendance:["Work attendance","📅","No-shows, late, called out or left early. Worked days and excused time never count against them."],reviews:["Customer reviews","⭐","Average stars of reviews that name them, plus their performance reviews. No reviews yet scores neutral."],training:["Trainings completed","✓","Trainings logged in their file. Each one adds to the score."],writeups:["Write-ups","⚠","Full points with none on file. Each write-up takes half off."]};
+  async function load(){ if(typeof PASS!=="undefined"&&!PASS){ setTimeout(load,2500); return; } try{ D=await api("/api/progress"); tries=0; }catch(e){ D=null; if(tries++<6) setTimeout(load,2500); } paint(); }
+  function people(){ if(!D||!window.progressCompute) return []; let ps=[]; try{ ps=window.progressCompute(D); }catch(e){}
+    const lead=((D.store&&D.store.leadership)||[]).map(l=>l.name).concat(DEF_LEAD), sp=window.samePerson||((a,b)=>a.toLowerCase()===b.toLowerCase());
+    return ps.filter(p=>!p.removed&&!lead.some(l=>sp(l,p.name))&&!/^tester$/i.test(p.name)).map(p=>({...p,llc:/llc/i.test(p.company||"")})); }
+  const W=()=>Object.assign({inspections:20,claims:20,attendance:20,reviews:20,training:10,writeups:10},(D&&D.scoring&&D.scoring.weights)||{});
+  const days=()=>(D&&D.scoring&&D.scoring.days)||90;
+  function val(p){ const m=p.m||{}; return tab==="score"?p.score:tab==="insp"?(m.insp||0):tab==="reviews"?(m.rv?m.rv:0):(m.tr||0); }
+  function sub(p){ const m=p.m||{}; if(tab==="score"){ const t={gold:"Gold",silver:"Silver",bronze:"Bronze",coach:"Building up",none:""}[p.tier]||""; return [t,(m.days||0)+" days worked"].filter(Boolean).join(" · "); }
+    if(tab==="insp") return `${m.days||0} days worked`; if(tab==="reviews") return m.rv?`${(+m.avg).toFixed(1)} ★ average`:""; return "trainings logged"; }
+  function ranked(){ return people().filter(p=>co==="all"||(co==="llc"?p.llc:!p.llc)).filter(p=>{ const v=val(p); return v!=null&&v>0; }).sort((a,b)=>val(b)-val(a)||(b.score||0)-(a.score||0)||a.name.localeCompare(b.name)).slice(0,10); }
+  async function face(id){ if(FACE[id]!==undefined) return FACE[id]; try{ const r=await api("/api/progress/face?id="+encodeURIComponent(id)); FACE[id]=(r&&r.data)||""; }catch(e){ FACE[id]=""; } return FACE[id]; }
+  const av=p=>{ const ph=(p.file||{}).photo; return ph?`<img data-face="${E(ph)}" alt="">`:E(ini(p.name)); };
+  function loadFaces(){ sec.querySelectorAll("img[data-face]:not([src])").forEach(async im=>{ const d=await face(im.dataset.face); if(d) im.src=d; else im.replaceWith(document.createTextNode(ini(im.closest("[data-lbopen]")?.dataset.lbname||""))); }); }
+  function how(){ const w=W(), tot=Object.values(w).reduce((a,b)=>a+(+b||0),0)||1, ent=Object.entries(w).filter(([,v])=>+v>0).sort((a,b)=>b[1]-a[1]);
+    return `<div class="lb-how"><h3>How the Mover Score works</h3>
+      <div class="lb-tot"><b>100</b><span>points in all</span><div class="seg">${ent.map(([k,v],i)=>`<i style="flex:${v};opacity:${1-i*.13}"></i>`).join("")}</div></div>
+      <div class="lb-ws">${ent.map(([k,v])=>{ const L=LBL[k]||[k,"•",""], pts=Math.round(v/tot*100); return `<div class="lb-w"><div class="h"><span>${L[1]} ${E(L[0])}</span><b>${pts} <small>pts</small></b></div><div class="t"><i style="width:${pts/Math.max(...ent.map(e=>e[1]/tot*100))*100}%"></i></div><p>${E(L[2])}</p></div>`; }).join("")}</div>
+      <div class="lb-rules"><div><b>How it's fair</b>Everything counts over the last ${days()} days. Someone with nothing to score yet isn't ranked, so nobody loses points for a sheet that hasn't been filled in or a customer who didn't write a review.</div>
+        <div><b>Rules that protect people</b>Excused absences (approved time off, leave, light duty) never count against anyone. Only the top 10 appear; nobody is ranked last in public. Anyone who needs coaching is handled privately by their supervisor.</div>
+        <div><b>Before posting this anywhere</b>A visible ranking can penalize someone on protected leave or an accommodation, and can pressure people to work off the clock. Have HR review the rules and how the board is displayed.</div></div>
+      <p style="margin:12px 0 0;font-size:13px;color:#6b6b76">Change the weights in Crew Progress → Scoring.</p></div>`; }
+  function paint(){ let box=sec.querySelector(".lb-body"); if(!box){ sec.insertAdjacentHTML("beforeend",`<div class="lb-body"></div>`); box=sec.querySelector(".lb-body"); }
+    if(!D){ box.innerHTML=`<div class="lb-empty">Loading the leaderboard…</div>`; return; }
+    const R=ranked(), top=[R[1],R[0],R[2]], ttl=TABS.find(t=>t[0]===tab)[1], mx=Math.max(1,...R.map(val));
+    const pod=(p,r)=>p?`<div class="lb-p r${r}" data-lbopen="${E(p.key)}" data-lbname="${E(p.name)}">${r===1?`<div class="crown">👑</div>`:""}<div class="av">${av(p)}</div><div class="nm">${E(p.name)}</div><div class="co">${E(p.llc?(p.llcCo||"LLC"):"Firehouse Movers")}</div><div class="sc">${val(p)}</div><div class="bx">${r}</div></div>`:`<div></div>`;
+    box.innerHTML=`<div class="lb-bar"><div class="lb-seg">${TABS.map(([k,l])=>`<button class="${tab===k?"on":""}" data-lbtab="${k}">${l}</button>`).join("")}</div>
+        <div class="lb-seg">${[["fh","🔥 Firehouse"],["llc","🤝 LLCs"],["all","Everyone"]].map(([k,l])=>`<button class="${co===k?"on":""}" data-lbco="${k}">${l}</button>`).join("")}</div>
+        <button class="lb-btn" data-lbprint>🖨 Print poster</button></div>
+      ${R.length?`<div class="lb-pod">${pod(top[0],2)}${pod(top[1],1)}${pod(top[2],3)}</div>
+      ${R.length>3?`<div class="lb-list">${R.slice(3).map((p,i)=>`<div class="lb-r" data-lbopen="${E(p.key)}" data-lbname="${E(p.name)}"><span class="n">${i+4}</span><span class="av">${av(p)}</span><div><b>${E(p.name)}</b><small>${E(sub(p))}</small></div><div class="bar"><i style="width:${val(p)/mx*100}%"></i></div><span class="v">${val(p)}</span></div>`).join("")}</div>`:""}`
+      :`<div class="lb-empty">${tab==="training"?"No trainings logged in the last "+days()+" days yet. Log them in Crew Progress → Training or Import trainings.":"Nobody to rank here yet."}</div>`}
+      <p class="lb-note">${E(ttl)}${tab==="score"?" out of 100":""} · last ${days()} days. Only the top 10 show; nobody is ranked last in public.</p>
+      ${tab==="score"?how():""}`;
+    loadFaces(); }
+  function poster(){ const R=ranked(), ttl=TABS.find(t=>t[0]===tab)[1], w=window.open("","_blank"); if(!w){ toast("Allow pop-ups for CHIEF to print"); return; }
+    const imgs={}; sec.querySelectorAll("img[data-face][src]").forEach(i=>imgs[i.dataset.face]=i.src);
+    const ph=p=>{ const id=(p.file||{}).photo; return id&&imgs[id]?`<img src="${imgs[id]}">`:`<span>${E(ini(p.name))}</span>`; };
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Firehouse Movers · ${E(ttl)} leaderboard</title><style>
+      @page{size:letter portrait;margin:.5in}body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#16161a;text-align:center;margin:0}
+      .top{display:flex;align-items:center;justify-content:center;gap:14px}.top img{width:70px}h1{font-size:40px;margin:8px 0 0;letter-spacing:.02em}h2{color:#c8102e;margin:4px 0 22px;font-size:20px}
+      .pod{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;align-items:end;margin:0 20px}.p .a{width:110px;height:110px;border-radius:50%;border:5px solid #c9c9d2;margin:0 auto;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:900;background:#f3f3f6}
+      .p.r1 .a{width:140px;height:140px;border-color:#e0b43a}.p .a img{width:100%;height:100%;object-fit:cover}.p b{display:block;font-size:19px;margin-top:8px}.p .s{font-size:38px;font-weight:900}
+      .p .bx{border:2px solid #ddd;border-radius:16px;font-size:70px;color:#bbb;font-weight:200}.p.r1 .bx{height:180px;border-color:#c8102e;line-height:180px}.p.r2 .bx{height:130px;line-height:130px}.p.r3 .bx{height:100px;line-height:100px}
+      table{width:85%;margin:26px auto 0;border-collapse:collapse;font-size:18px}td{padding:10px;border-bottom:1px solid #eee;text-align:left}td:first-child{width:40px;color:#888;font-weight:800}td:last-child{text-align:right;font-weight:800}
+      .f{margin-top:24px;color:#777;font-size:13px}</style></head><body>
+      <div class="top"><img src="${location.origin}/fh-logo.png"><div><h1>LEADERBOARD</h1><h2>${E(ttl)} · ${new Date().toLocaleDateString([], {month:"long",year:"numeric"})}</h2></div></div>
+      <div class="pod">${[[R[1],2],[R[0],1],[R[2],3]].map(([p,r])=>p?`<div class="p r${r}">${r===1?"<div style='font-size:34px'>👑</div>":""}<div class="a">${ph(p)}</div><b>${E(p.name)}</b><div class="s">${val(p)}</div><div class="bx">${r}</div></div>`:"<div></div>").join("")}</div>
+      <table>${R.slice(3).map((p,i)=>`<tr><td>${i+4}</td><td>${E(p.name)}</td><td>${val(p)}</td></tr>`).join("")}</table>
+      <div class="f">Firehouse Movers · last ${days()} days · top 10 only</div><script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script></body></html>`); w.document.close(); }
+  sec.addEventListener("click",e=>{ const t=e.target;
+    const a=t.closest("[data-lbtab]"); if(a){ tab=a.dataset.lbtab; paint(); return; }
+    const c=t.closest("[data-lbco]"); if(c){ co=c.dataset.lbco; paint(); return; }
+    if(t.closest("[data-lbprint]")) return poster();
+    const o=t.closest("[data-lbopen]"); if(o&&window.chiefOpenPerson) window.chiefOpenPerson(o.dataset.lbopen); });
   let wasOn=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!wasOn) load(); wasOn=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
   if(sec.classList.contains("on")) load();
 })();
