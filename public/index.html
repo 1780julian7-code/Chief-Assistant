@@ -11439,7 +11439,7 @@ html.lt:not(#_a1):not(#_a2):not(#_a3):not(#_a4):not(#_a5) body #pg-inspect .ix-r
         <div class="sl-card"><h3>Referral sources that pay<small>booked $ by source</small></h3>${bars((S.sources||[]).filter(x=>x.value>0).sort((a,b)=>b.value-a.value).slice(0,10),x=>x.value,x=>$(x.value))}</div>
         <div class="sl-card"><h3>Why we lost them<small>SmartMoving lost reasons</small></h3>${bars((S.lost||[]).slice().sort((a,b)=>b.count-a.count).slice(0,10),x=>x.count,x=>`${N(x.count)} · ${P(x.pct)}`,null,"g")}</div>
       </div>`; }
-  async function load(){ try{ D=await api("/api/sales"); }catch(x){ D=null; } paint(); }
+  let tries=0; async function load(){ try{ D=await api("/api/sales"); tries=0; }catch(x){ D=null; if(tries++<6) setTimeout(load,2500); } paint(); }
   sec.insertAdjacentHTML("beforeend",`<div class="sl-body"></div>`);
   sec.addEventListener("click",e=>{ const t=e.target; const s=t.closest("[data-slsort]"); if(s){ const c=s.dataset.slsort; if(sort===c) dir=-dir; else { sort=c; dir=c==="name"?1:-1; } paint(); return; }
     const w=t.closest("[data-slwho]"); if(w){ who=w.dataset.slwho; paint(); } });
