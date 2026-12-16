@@ -8219,7 +8219,7 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
         <button type="button" class="vt-chip vt-ec ${onlyEmpty?"on":""}" data-vte="1" title="Show only the empty vaults and PODs">Only empty</button>
         <button type="button" class="vt-chip ${mapOn?"on":""}" data-vtmap="1" title="Show the spreadsheet as a map">🗺 Map</button><button type="button" class="vt-dl" id="vtXl">⬇ Download Excel</button></div>
       ${mapOn?names.filter(n=>!isPodWh(W[n])&&(wh==="all"||wh===n)).map(n=>mapHtml(n,W[n],ql)).join(""):""}
-      <div class="vt-meta">${loc?"<b>"+E(wh)+" · "+E(loc)+"</b> · ":""}${shown.length} card${shown.length===1?"":"s"} · from the warehouse spreadsheets, refreshed every morning · last read ${E(upd)}</div>
+      <div class="vt-meta">${loc?"<b>"+E(wh)+" · "+E(loc)+"</b> · ":""}${shown.length} card${shown.length===1?"":"s"} · from the warehouse spreadsheets, checked at 5:37 AM, 11:37 AM and 4:37 PM · last read ${E(upd)}</div>
       <div class="vt-list">${shown.map(g=>`<div class="vt-card ${g.empty?"empty":g.other?"other":""}"><div class="vt-top"><b>${hl(g.name,ql)}</b><span class="vt-wh ${g.pod?"p":g.wh==="WHS B"?"b":""}">${E(g.wh)}</span></div>
         <div class="vt-n">${g.vaults.length} ${g.pod?"POD":"vault"}${g.vaults.length===1?"":"s"}${g.empty?" · open, ready to use":g.other?" · company / other":""}</div>
         ${g.lines.map(l=>`<div class="vt-row"><i>${hl(l.r,ql)}</i> · ${hl(l.t,ql)}</div>`).join("")}</div>`).join("")||`<div class="vt-empty">No vaults match "${E(q)}".</div>`}</div>`; }
