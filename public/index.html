@@ -11640,17 +11640,18 @@ html.lt:not(#_a1):not(#_a2):not(#_a3):not(#_a4):not(#_a5) body #pg-inspect .ix-r
     const box=document.getElementById("cpBox"); box.innerHTML=`<p>Putting the claim packet together…</p>`;
     const D=await data(); d=d||{}; jobs=jobs||[];
     // the crew: everyone on the job(s) for this claim's job number, plus anyone named on the claim's items
-    const names=[]; const add=n=>{ n=clean(n); if(n&&!names.some(x=>sp(x,n))) names.push(n); };
+    const names=[]; const add=n=>{ n=String(n||"").replace(/^\*/,"").trim(); if(!n||/^\d+$/.test(n)||clean(n).replace(/[^a-z]/gi,"").length<2) return; if(!names.some(x=>sp(x,n))) names.push(n); };
     jobs.forEach(j=>{ [j.lead,j.lead2,...(j.more||[]).map(m=>m&&m.lead),...(j.movers||[])].forEach(add); });
     (c.people||[]).forEach(add); (d.items||[]).forEach(i=>String(i.crew||"").split(/[,&/]/).forEach(add));
     const date=iso((jobs[0]||{}).date)||iso(c.date)||"";
-    const person=n=>D.ps.find(p=>sp(p.name,n)||(p.alias||[]).some(a=>sp(a,n)));
+    // an LLC name like "A&H S A A" only matches an LLC person (never a Firehouse crew member with the same initials)
+    const person=n=>{ const llcName=/^(A&H|AMG|JNM|STJ)\s/i.test(n); return D.ps.find(p=>(!llcName||/llc/i.test(p.company||"")||(p.alias||[]).some(a=>/^(A&H|AMG|JNM|STJ)\s/i.test(a)))&&(p.name.toLowerCase()===clean(n).toLowerCase()||(p.alias||[]).some(a=>a.toLowerCase()===n.toLowerCase())||sp(p.name,n)||(p.alias||[]).some(a=>sp(a,n)))); };
     const near=t=>{ if(!date) return false; const d0=Date.parse(date+"T12:00"); return Math.abs(t*1000-d0)<=1.6*864e5; };
     const uidsFor=p=>Object.entries(D.gm.map||{}).filter(([,n])=>sp(n,p.name)).map(([u])=>u);
     const custRev=(D.reviews||[]).filter(r=>(r.job&&String(r.job).split("-")[0]===String(c.ref).split("-")[0])||(c.claimant&&sp(r.name,c.claimant)));
     const items=(d.items||[]).map(i=>`<div>• <b>${E(i.item||i.commodity)}</b>${i.damage?" — "+E(i.damage):""}${i.amount&&i.amount!=="$0.00"?" · "+E(i.amount):""}${i.crew?" · crew: "+E(i.crew):""}${i.settlement&&i.settlement!=="TBD"?" · "+E(i.settlement):""}</div>`).join("");
     const allPics=[];
-    const crewHtml=names.map(n=>{ const p=person(n); if(!p) return `<div class="cp-p"><h4><span class="av">?</span>${E(n)}</h4><div class="cp-note">No employee file for this name.</div></div>`;
+    const crewHtml=names.map(n=>{ const p=person(n); if(!p) return `<div class="cp-p"><h4><span class="av">?</span>${E(clean(n))}</h4><div class="cp-note">${/^(A&H|AMG|JNM|STJ)\s/i.test(n)?E(n.split(" ")[0])+" crew member, only initials on the board. Couldn't tell which file is theirs.":"No employee file for this name."}</div></div>`;
       const pics=(D.gm.pics||[]).filter(x=>uidsFor(p).includes(x.uid)&&near(x.at)); pics.forEach(x=>allPics.push({...x,who:p.name}));
       const rv=(p.revAll||[]).slice(0,3), cl=(p.claims||[]).filter(x=>String(x.num)!==String(c.num));
       return `<div class="cp-p"><h4>${(p.file||{}).photo?`<img data-cpface="${E(p.file.photo)}" alt="">`:`<span class="av">${E(p.name.split(" ").map(w=>w[0]).join("").slice(0,2))}</span>`}${E(p.name)}</h4>
