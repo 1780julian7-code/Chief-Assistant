@@ -16,11 +16,16 @@ function crewPhone(state, name) {
   const want = String(name || "").replace(/^\*/, "").replace(/^(A&H|AMG|JNM|STJ)\s+/i, "").trim().toLowerCase(); if (!want) return null;
   const [f, l] = want.replace(/\./g, "").split(/\s+/);
   const list = (state.crew || []).filter((c) => c && c.phone);
-  const hit = list.find((c) => String(c.name).toLowerCase() === want) || list.find((c) => String(c.short || "").toLowerCase() === want)
-    || list.find((c) => { const p = String(c.name).toLowerCase().replace(/\./g, "").split(/\s+/); return p[0] === f && (!l || (p[1] || "").startsWith(l[0])); });
+  let hit = list.find((c) => String(c.name).toLowerCase() === want) || list.find((c) => String(c.short || "").toLowerCase() === want);
+  if (!hit) { let m = list.filter((c) => { const p = String(c.name).toLowerCase().replace(/\./g, "").split(/\s+/); return (p[0] === f || (!l && p[p.length - 1] === f)) && (!l || (p[1] || "").startsWith(l[0])); });
+    if (m.length > 1) { const leads = m.filter((c) => /lead/i.test(c.role || "")); if (leads.length) m = leads; } hit = m.length === 1 ? m[0] : null; }
   return hit ? { name: hit.name, phone: hit.phone } : null;
 }
 const signOff = (state) => ((state.settings || {}).name && !/^sir$/i.test(state.settings.name) ? state.settings.name : "Julian") + ", Firehouse dispatch";
+const isLLCName = (state, name) => { const c = crewPhone(state, name); const rec = c && (state.crew || []).find((x) => x.name === c.name); return !!(rec && rec.company && !/^firehouse$/i.test(rec.company)); };
+const clockMin = (t) => { const m = String(t || "").trim().match(/^(\d{1,2})(?::(\d{2}))?\s*([ap])/i); if (!m) return null; return ((+m[1] % 12) + (/p/i.test(m[3]) ? 12 : 0)) * 60 + (+m[2] || 0); };
+const hmMin = (hm) => { const [h, m] = String(hm).split(":").map(Number); return h * 60 + m; };
+const clockS = (m) => ((Math.floor(m / 60) % 12) || 12) + ":" + String(m % 60).padStart(2, "0") + (m >= 720 ? " PM" : " AM");
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const jobsOn = (state, d) => { const g = new Map(); for (const j of state.jobs || []) { if (j.date !== d || j.gone || j.smCancelled || !(j.customer || j.smNum)) continue; const k = j.smNum || j.id; g.set(k, [...(g.get(k) || []), j]); } return g; };
 
@@ -37,8 +42,28 @@ async function dispatchAgent({ state, today, nowHM, site }) {
     const open = all.filter((x) => !x.every((j) => j.stage === "Done")).map((x) => `${x[0].customer || "Job"}${x[0].smNum ? " #" + x[0].smNum : ""}${x[0].lead ? " (" + String(x[0].lead).split(" ")[0] + ")" : ""}`);
     findings.push({ key: `disp:late:${today}`, level: "info", title: `${plural(open.length, "job")} still not marked done`, text: open.slice(0, 8).join("\n"), link: site + "/#jobtrack" });
   }
+  const actions = [];
+  // late leaving: first job of the day, crew still not en route 30 minutes after their leave-by time (arrival + 30)
+  if (nowHM >= "06:45" && nowHM <= "10:30") {
+    for (const x of all) { const j = x.slice().sort((a, b) => (a.order || 9) - (b.order || 9))[0]; if (!j || (j.order && j.order > 1) || !j.lead) continue;
+      if (x.some((y) => (y.stage && !/^(Scheduled|Booked)$/i.test(y.stage)) || (y.track || []).some((t) => t.s && t.s !== "Scheduled"))) continue;
+      const arrive = clockMin(j.crewTime) ?? (isLLCName(state, j.lead) ? 7 * 60 : 6 * 60), by = arrive + 30, late = hmMin(nowHM) - by;
+      if (late < 30) continue; const who = crewPhone(state, j.lead); if (!who) continue;
+      actions.push({ key: `act:late:${today}:${firstName(j.lead).toLowerCase()}`, title: `Text ${firstName(j.lead)}: not en route yet (${late} min past ${clockS(by)})`, why: `${j.customer || "First job"}${j.smNum ? " #" + j.smNum : ""} · ${j.truck || ""} · SmartMoving still shows them not en route.`,
+        to: [who], body: `Hi ${firstName(j.lead)}, SmartMoving doesn't show you en route yet to ${j.customer || "your first job"}${j.fromCity ? " in " + j.fromCity : ""}. What's your ETA? Please tap En Route when you head out. Thanks! - ${signOff(state)}`, link: site + "/#jobtrack" }); }
+  }
+  // tomorrow's reminder: one text per crew lead with their jobs in order, truck and first stop (5 PM to 8 PM)
+  if (nowHM >= "17:00" && nowHM <= "20:00") {
+    const byLead = {}; for (const x of jobsOn(state, tmr).values()) for (const j of x) for (const [lead, truck] of [[j.lead, j.truck], [j.lead2, j.truck2]]) { if (!lead) continue; const k = firstName(lead).toLowerCase(); (byLead[k] = byLead[k] || { lead, jobs: [] }).jobs.push({ ...j, myTruck: truck || j.truck }); }
+    const dayName = new Date(tmr + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+    for (const [k, g] of Object.entries(byLead)) { const who = crewPhone(state, g.lead); if (!who) continue;
+      const seen = new Set(), js = g.jobs.filter((j) => { const id = j.smNum || j.id; if (seen.has(id)) return false; seen.add(id); return true; }).sort((a, b) => (a.order || 9) - (b.order || 9));
+      const lines = js.map((j, i) => `${i + 1}) ${j.customer || "Job"}${j.arrive ? " · arrive " + j.arrive.replace(/^(\d+)a$/i, "$1 AM").replace(/^(\d+)p$/i, "$1 PM") : i ? " · heads-up call" : ""} · ${j.myTruck || ""}${j.fromCity ? " · " + j.fromCity : ""}`).join("\n");
+      actions.push({ key: `act:tmr:${tmr}:${k}`, title: `Text ${firstName(g.lead)}: tomorrow's ${plural(js.length, "job")}`, why: `${dayName}'s schedule from SmartMoving.`, to: [who],
+        body: `Hi ${firstName(g.lead)}, here's ${dayName}:\n${lines}\nReply if anything looks off. Thanks! - ${signOff(state)}`, link: site + "/#crewjobs" }); }
+  }
   return { summary: all.length ? `${done} of ${plural(all.length, "job")} done today · ${moving} in progress · ${waiting} not started · ${tomorrow} tomorrow` : `No jobs today · ${tomorrow} tomorrow`,
-    metrics: [["Jobs today", all.length], ["Done", done], ["In progress", moving], ["Not started", waiting], ["Tomorrow", tomorrow], ["Cancelled (today/tomorrow)", cancelled]], findings };
+    metrics: [["Jobs today", all.length], ["Done", done], ["In progress", moving], ["Not started", waiting], ["Tomorrow", tomorrow], ["Cancelled (today/tomorrow)", cancelled]], findings, actions };
 }
 
 async function fleetAgent({ state, today, nowHM, site }) {
@@ -72,7 +97,7 @@ async function fleetAgent({ state, today, nowHM, site }) {
     metrics: [["Open problems", open.length], ["Out of service", oos.length], ["Fixed today", fixedToday.length], ["Open over a week", old.length], ["Crews not inspected", missed.length], ["Inspection leader", race && race.standings.month[0] ? `${race.standings.month[0].name} (${race.standings.month[0].count})` : "–"]], findings, actions };
 }
 
-async function claimsAgent({ today, site }) {
+async function claimsAgent({ state, today, site }) {
   const st = strongStore(), rv = Object.values((await st.get("reviews", { type: "json" })) || {}), P = (await st.get("progress", { type: "json" })) || { people: {} };
   const ago = (n) => new Date(Date.parse(today + "T12:00:00Z") - n * 864e5).toISOString().slice(0, 10);
   const wk = rv.filter((r) => r.date >= ago(7)), low = wk.filter((r) => r.stars <= 3), m30 = rv.filter((r) => r.date >= ago(30));
@@ -83,11 +108,27 @@ async function claimsAgent({ today, site }) {
   const removed = Object.values(P.removed || {}).map((r) => String(r.name).toLowerCase());
   const top = Object.entries(tally).filter(([n, c]) => c >= 15 && !gifted(n) && !removed.includes(n.toLowerCase())).sort((a, b) => b[1] - a[1]).slice(0, 5);
   if (top.length) findings.push({ key: `rv:gift:${today.slice(0, 7)}:${top.map(([n]) => n).join(",")}`, level: "info", title: `🎁 Gift-card picks: ${top.map(([n]) => n.split(" ")[0]).join(", ")}`, text: top.slice(0, 8).map(([n, c]) => `${n}: ${c} five-star reviews in 30 days`).join("\n"), link: site + "/#progress" });
+  const actions = [];
+  // thank-you: a new 5-star review (first seen in the last 24 hours) that names the crew → one group text to the crew
+  for (const r of rv.filter((x) => +x.stars >= 5 && x.at && Date.now() - x.at < 24 * 3600e3 && (x.crew || []).length)) {
+    const to = []; for (const n of r.crew) { const w = crewPhone(state, n); if (w && !to.some((t) => t.phone === w.phone)) to.push(w); } if (!to.length) continue;
+    const firsts = to.map((t) => firstName(t.name)); const names = firsts.length > 1 ? firsts.slice(0, -1).join(", ") + " and " + firsts.slice(-1) : firsts[0];
+    actions.push({ key: `act:thx:${r.key}`, title: `Thank the crew: 5-star review from ${r.name}`, why: `${r.source || "Review"}${r.job ? " · job #" + r.job : ""} · names ${r.crew.join(", ")}.`, to,
+      body: `Great job ${names}! ${r.name} just left you a 5-star review${r.text ? `: "${r.text.slice(0, 160)}${r.text.length > 160 ? "…" : ""}"` : "."} Thank you for taking care of them. - ${signOff(state)}`, link: site + "/#progress" });
+  }
+  // claim heads-up: a claim CHIEF hasn't seen before → ask the crew lead what happened (the first run only learns what's already there)
+  try { const arch = (await st.get("claims-archive", { type: "json" })) || {}, seenK = "claims-seen", seen = (await st.get(seenK, { type: "json" })) || null, nowSeen = {};
+    for (const [k, c] of Object.entries(arch)) { nowSeen[k] = 1; if (!seen || seen[k]) continue; const leads = [...new Set([...(c.leads || []), ...(c.people || [])])]; let who = null, lead = "";
+      for (const n of leads) { who = crewPhone(state, n); if (who) { lead = n; break; } } if (!who) continue;
+      actions.push({ key: `act:claim:${k}`, title: `Ask ${firstName(lead)} about the ${c.customer || "new"} claim`, why: `${c.num || "Claim"}${c.ref ? " · job #" + c.ref : ""}${(c.items || []).length ? " · " + c.items.slice(0, 2).join("; ").slice(0, 120) : ""}. The claim packet is on the Claims page.`, to: [who],
+        body: `Hi ${firstName(lead)}, a claim came in on the ${c.customer || ""} job${c.ref ? " (#" + c.ref + ")" : ""}${(c.items || []).length ? ": " + c.items.slice(0, 2).join("; ").slice(0, 140) : ""}. Can you tell me what happened? Any photos from that job would help. Thanks - ${signOff(state)}`, link: site + "/#claims?packet=" + encodeURIComponent(c.num || "") }); }
+    await st.setJSON(seenK, nowSeen);
+  } catch (e) {}
   let claims7 = 0; try { const c = (await st.get("claims-archive", { type: "json" })) || {}; const isoD = (v) => { v = String(v || ""); if (/^\d{4}-\d{2}-\d{2}/.test(v)) return v.slice(0, 10); const m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? `${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}` : ""; };
     claims7 = Object.values(c).filter((x) => isoD(x.received || x.date) >= ago(7)).length; } catch (e) {}
   const avg = wk.length ? (wk.reduce((t, r) => t + (+r.stars || 0), 0) / wk.length).toFixed(1) : "—";
   return { summary: `${plural(wk.length, "review")} this week (avg ${avg}★${low.length ? ", " + low.length + " low" : ""}) · ${plural(claims7, "claim")} in 7 days${top.length ? " · " + top.length + " gift-card pick" + (top.length > 1 ? "s" : "") : ""}`,
-    metrics: [["Reviews 7 days", wk.length], ["Average stars", avg], ["Low reviews", low.length], ["Claims 7 days", claims7], ["Gift-card picks", top.length]], findings };
+    metrics: [["Reviews 7 days", wk.length], ["Average stars", avg], ["Low reviews", low.length], ["Claims 7 days", claims7], ["Gift-card picks", top.length]], findings, actions };
 }
 
 async function crewAgent({ state, today, nowHM, site }) {
