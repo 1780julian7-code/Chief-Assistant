@@ -6827,7 +6827,7 @@ ${text.slice(0,40000)}`;
       if(expT && /^\d+$/.test(l)){ job.tn=+l; expT=false; continue; }
       expT=false;
       if(!job.title){ job.title=l.replace(/^-\s*/,"").trim(); continue; }
-      if(SMST.test(l) && !(/^\s*(job\s+)?pack(ing|ed)?\s*$/i.test(l))){ job.sm=l; continue; }
+      if(SMST.test(l) && !(/^\s*(job\s+)?pack(ing|ed)?\s*$/i.test(l)) && !(/^\s*loading\s*(\.|…)+\s*$/i.test(l))){ job.sm=l; continue; }
       if(/^\d{1,2}[ap]$/i.test(l)){ job.arrive=l.toLowerCase(); continue; }
       if(/^\d+(\.\d+)?\s*hrs?$/i.test(l)){ job.hours=parseFloat(l); continue; }
       if(/^\d{1,2}(:\d{2})?\s*[ap]\.?m\.?(\s*-\s*\d{1,2}(:\d{2})?\s*[ap]\.?m\.?)?$/i.test(l)){ job.time=l; continue; }
@@ -6905,6 +6905,8 @@ ${text.slice(0,40000)}`;
       if(!j.order && n.order) j.order=n.order;
       if(n.type && n.type!=="Move" && j.type!==n.type) j.type=n.type;
       if(j.notes && /chevron_right/.test(j.notes)) j.notes=j.notes.split(" · ").filter(x=>!/^chevron_(right|left)$/.test(x)).join(" · ");
+      if(n.sm && /^\s*loading\s*(\.|…)+\s*$/i.test(n.sm)) n.sm="";
+      if(/^\s*loading\s*(\.|…)+\s*$/i.test(j.smStatus||"")){ j.smStatus=""; if(j.stage==="Loading"){ if(Array.isArray(j.track)) j.track=j.track.filter(t=>t.s!=="Loading"); const lt=(j.track||[]).filter(t=>t.s).slice(-1)[0]; j.stage=lt?lt.s:"Scheduled"; j.stageAt=lt?lt.at:""; (j.log=j.log||[]).push({t:Date.now(),m:"Status reset: \"Loading...\" was SmartMoving's page still loading, not a status"}); } }
       if(/^\s*(job\s+)?pack(ing|ed)?\s*$/i.test(j.smStatus||"")){ j.smStatus=""; if(j.stage==="Packing" && !n.sm){ j.stage="Scheduled"; j.stageAt=""; if(Array.isArray(j.track)) j.track=j.track.filter(t=>t.s!=="Packing"); (j.log=j.log||[]).push({t:Date.now(),m:"Status reset: \"PACKING\" was a SmartMoving label, not a status"}); } }
       j.boardAt=Date.now();
       if(n.crewTime) j.crewTime=n.crewTime; if(/\bLLC\b/i.test(n.crewLabel||"")) [n.lead,n.lead2].forEach(l=>l&&setKind(l,"llc"));
