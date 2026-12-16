@@ -21,7 +21,7 @@ export default async (req) => {
     if (b.groupId) all.groups[s(b.groupId, 20)] = { name: group, at: Date.now(), last: s(b.lastId, 30) || (all.groups[s(b.groupId, 20)] || {}).last || "" };
     for (const it of b.items.slice(0, 5000)) {
       const url = s(it.url, 200), id = s(it.id, 40) + ":" + s(it.n || 0, 3);
-      if (!/^https:\/\/i\.groupme\.com\/[\w.\-]+$/.test(url) || all.pics[id]) continue;
+      if (!(/^https:\/\/i\.groupme\.com\/[\w.\-]+$/.test(url) || /^https:\/\/m\.groupme\.com\/uploads\/[0-9a-f]{16,40}\/[\w.\-]+$/.test(url)) || all.pics[id]) continue;
       all.pics[id] = { id, uid: s(it.uid, 20), sender: s(it.sender, 60), url, at: +it.at || 0, text: s(it.text, 300), group };
       added++;
     }
