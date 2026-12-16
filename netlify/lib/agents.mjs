@@ -82,7 +82,8 @@ async function claimsAgent({ today, site }) {
   const removed = Object.values(P.removed || {}).map((r) => String(r.name).toLowerCase());
   const top = Object.entries(tally).filter(([n, c]) => c >= 15 && !gifted(n) && !removed.includes(n.toLowerCase())).sort((a, b) => b[1] - a[1]).slice(0, 5);
   if (top.length) findings.push({ key: `rv:gift:${today.slice(0, 7)}:${top.map(([n]) => n).join(",")}`, level: "info", title: `🎁 Gift-card picks: ${top.map(([n]) => n.split(" ")[0]).join(", ")}`, text: top.slice(0, 8).map(([n, c]) => `${n}: ${c} five-star reviews in 30 days`).join("\n"), link: site + "/#progress" });
-  let claims7 = 0; try { const c = (await st.get("claims-archive", { type: "json" })) || {}; claims7 = Object.values(c).filter((x) => (x.date || x.received || "") >= ago(7)).length; } catch (e) {}
+  let claims7 = 0; try { const c = (await st.get("claims-archive", { type: "json" })) || {}; const isoD = (v) => { v = String(v || ""); if (/^\d{4}-\d{2}-\d{2}/.test(v)) return v.slice(0, 10); const m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? `${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}` : ""; };
+    claims7 = Object.values(c).filter((x) => isoD(x.received || x.date) >= ago(7)).length; } catch (e) {}
   const avg = wk.length ? (wk.reduce((t, r) => t + (+r.stars || 0), 0) / wk.length).toFixed(1) : "—";
   return { summary: `${plural(wk.length, "review")} this week (avg ${avg}★${low.length ? ", " + low.length + " low" : ""}) · ${plural(claims7, "claim")} in 7 days${top.length ? " · " + top.length + " gift-card pick" + (top.length > 1 ? "s" : "") : ""}`,
     metrics: [["Reviews 7 days", wk.length], ["Average stars", avg], ["Low reviews", low.length], ["Claims 7 days", claims7], ["Gift-card picks", top.length]], findings };

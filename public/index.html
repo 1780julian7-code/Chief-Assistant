@@ -4258,6 +4258,8 @@ body.pro .mnav button.on,body.pro .mnav button.on span{color:#ff6b70!important}
   // routing (#overview, #schedule …)
   let cur="";
   function route(id, push){
+    { const q=String(id||"").split("?")[1]; if(q) window.__routeQ=q; }
+    id=String(id||"").split("?")[0];
     if(!sec[id]) id="overview";
     if(id===cur){ window.scrollTo({top:0,behavior:"smooth"}); return; }
     cur=id; Object.entries(sec).forEach(([k,s])=>s.classList.toggle("on",k===id));
@@ -8513,7 +8515,7 @@ html.lt #bellPop .bp-e{color:#55555f!important;-webkit-text-fill-color:#55555f!i
         <div class="clm-sub">Job ${c.opp?`<a href="https://app.smartmoving.com/opportunities/${E(c.opp)}/estimate" target="_blank" rel="noopener" style="color:#93c5fd">#${E(c.ref)}</a>`:"#"+E(c.ref)} · ${E(c.type)} · received ${E(c.received)}${c.assigned?" · "+E(c.assigned):""}${c.ack?"":" · <b style='color:#fbbf24'>not acknowledged</b>"}${c.due&&c.due!=="--"?" · due "+E(c.due):""}${d.lastActivity?" · last activity "+E(d.lastActivity):""}</div></div>
         <div style="text-align:right"><span class="clm-pill">${E(c.status||c.lifecycle)}</span><div class="clm-days ${days>=30?"old":""}" style="margin-top:4px">${days} day${days===1?"":"s"} open</div></div></div>
         ${items?`<div class="clm-sec"><i>Items</i>${items}</div>`:d.t?`<div class="clm-sec" style="color:#8c8580">No items listed on the claim yet.</div>`:""}
-        <div class="clm-sec"><i>Job &amp; crew</i>${crew}</div>${sendRow("sm:"+(c.id||c.num))}</div>`; };
+        <div class="clm-sec"><i>Job &amp; crew</i>${crew}</div><button type="button" class="clm-chip" data-clmpack="${E(c.id||c.num)}" style="margin:8px 0 2px">📦 Claim packet</button>${sendRow("sm:"+(c.id||c.num))}</div>`; };
     const fdt=t=>t?new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
     const fl=(D.fleet||[]).filter(f=>show==="all"||!/closed/i.test(f.status||"")).map(f=>`<div class="clm-card ${/closed/i.test(f.status||"")?"closed":""}"><div class="clm-top"><div><b>${E(f.customer||f.claimant||f.title||"Claim")}</b> ${f.jobNum||f.job?`· #${E(f.jobNum||f.job)}`:""}<div class="clm-sub">Reported by ${E(f.reportedBy||f.by||"crew")}${f.at?" · "+E(fdt(f.at)):""}${f.unit?" · "+E(f.unit):""}${f.crewLead?" · lead "+E(f.crewLead):""}${f.address?" · "+E(f.address):""}${f.closedAt?" · closed "+E(fdt(f.closedAt)):""}</div>${[].concat(f.crew||[]).length?`<div class="clm-sub">Crew: ${E([].concat(f.crew).join(", "))}</div>`:""}</div><span class="clm-pill">${E(f.status||"reported")}</span></div>${f.notes?`<div class="clm-sec"><i>Notes</i>${E(f.notes)}</div>`:""}${f.description||f.note?`<div class="clm-sec">${E(f.description||f.note)}</div>`:""}${[].concat(f.items||[]).length?`<div class="clm-sec"><i>Items</i>${[].concat(f.items).map(i=>`<div>• ${E(typeof i==="string"?i:[i.item,i.damage,i.location?"("+i.location+")":"",i.amount].filter(Boolean).join(" — "))}</div>`).join("")}</div>`:""}${[].concat(f.photos||[]).length?`<div class="clm-sec"><i>Photos</i>${[].concat(f.photos).slice(0,8).map((u,n)=>`<a href="${E(u)}" target="_blank" rel="noopener" style="color:#93c5fd;margin-right:8px">Photo ${n+1}</a>`).join("")}</div>`:""}${(D.jobs[String(f.jobNum||f.job||"").split("-")[0]]||[]).map(j=>`<div class="clm-crew">#${E(j.smNum)} · ${crewOf(j)}</div>`).join("")}${sendRow("fl:"+(f.id||f.at||f.jobNum||f.customer))}</div>`).join("");
     box.innerHTML=`<div class="clm-tiles">${tile(open.length,"open claims")}${tile(old,"open 30+ days")}${tile(noAck,"not acknowledged")}${tile((D.fleet||[]).filter(f=>!/closed/i.test(f.status||"")).length,"open crew reports (Fleet App)")}</div>
@@ -8522,7 +8524,11 @@ html.lt #bellPop .bp-e{color:#55555f!important;-webkit-text-fill-color:#55555f!i
       ${list.map(card).join("")||`<div class="clm-empty">${all.length?"No claims match.":"No claims yet."}</div>`}
       <h3 class="clm-h">Crew damage reports (Fleet App)</h3>${fl||`<div class="clm-empty">No crew damage reports yet. When a crew sends one from the Fleet App it shows here right away, on the 🔔 bell and on your phone.</div>`}`; }
   sec.addEventListener("click",e=>{ const c=e.target.closest("[data-clm]"); if(c){ show=c.dataset.clm; paint(); return; }
+    const pk=e.target.closest("[data-clmpack]"); if(pk&&window.chiefClaimPacket){ const c=(D.sm.claims||[]).find(x=>String(x.id||x.num)===pk.dataset.clmpack); if(c) window.chiefClaimPacket({claim:c,details:D.details[c.id]||{},jobs:D.jobs[String(c.ref).split("-")[0]]||[]}); return; }
     const s2=e.target.closest("[data-clmsend]"); if(s2) openSend(s2.dataset.clmsend); });
+  // open a packet straight from an alert: #claims?packet=<claim id or number>
+  const fromHash=()=>{ const m=(location.hash+"&"+(window.__routeQ||"")).match(/packet=([^&]+)/); window.__routeQ=""; if(!m) return; const id=decodeURIComponent(m[1]); const go=(n=0)=>{ const c=(D.sm.claims||[]).find(x=>String(x.id||x.num)===id||String(x.num)===id); if(c&&window.chiefClaimPacket){ window.chiefClaimPacket({claim:c,details:D.details[c.id]||{},jobs:D.jobs[String(c.ref).split("-")[0]]||[]}); history.replaceState(null,"","#claims"); } else if(n<20) setTimeout(()=>go(n+1),1000); }; go(); };
+  addEventListener("hashchange",fromHash); setTimeout(fromHash,2500);
   sec.addEventListener("input",e=>{ if(e.target.id!=="clmQ") return; q=e.target.value; const pos=e.target.selectionStart; paint(); const i=document.getElementById("clmQ"); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(x){} } });
   let wasOn=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!wasOn){ paint(); load(); } wasOn=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
   setTimeout(load,3500); setInterval(load,5*60000); if(sec.classList.contains("on")) paint();
@@ -11590,6 +11596,79 @@ html.lt:not(#_a1):not(#_a2):not(#_a3):not(#_a4):not(#_a5) body #pg-inspect .ix-r
     const o=t.closest("[data-lbopen]"); if(o&&o.dataset.lbopen&&window.chiefOpenPerson) window.chiefOpenPerson(o.dataset.lbopen); });
   let wasOn=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!wasOn) load(); wasOn=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
   if(sec.classList.contains("on")) load();
+})();
+</script>
+
+<style id="cpCss">
+#cpBg{position:fixed;inset:0;z-index:9999;background:rgba(15,15,20,.55);display:flex;justify-content:center;align-items:flex-start;overflow:auto;padding:24px 12px}
+#cpBox{background:#fff;color:#16161a;border-radius:18px;max-width:980px;width:100%;padding:22px 26px 26px;box-shadow:0 20px 60px rgba(0,0,0,.35);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+#cpBox h2{margin:0;font:900 22px/1.2 system-ui,sans-serif;color:#16161a;letter-spacing:0;text-transform:none}
+#cpBox h3{margin:18px 0 8px;font:800 15px system-ui,sans-serif;color:#c8102e;text-transform:uppercase;letter-spacing:.04em}
+#cpBox .cp-top{display:flex;gap:12px;align-items:flex-start}#cpBox .cp-top>div{flex:1}
+#cpBox .cp-top button{border:1.5px solid #d4d4dc;background:#fff;border-radius:999px;padding:8px 14px;font-weight:800;cursor:pointer;color:#16161a}
+#cpBox .cp-sub{color:#55555f;margin-top:4px}
+#cpBox .cp-box{border:1px solid #e4e4ea;border-radius:12px;padding:10px 14px;background:#fafafc}
+#cpBox .cp-crew{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+#cpBox .cp-p{border:1px solid #e4e4ea;border-radius:14px;padding:12px 14px}
+#cpBox .cp-p h4{margin:0 0 6px;font:800 16px system-ui,sans-serif;color:#16161a;display:flex;gap:8px;align-items:center}
+#cpBox .cp-p h4 img,#cpBox .cp-p h4 .av{width:38px;height:38px;border-radius:50%;object-fit:cover;background:#f1f1f4;display:inline-flex;align-items:center;justify-content:center;font-size:13px;color:#55555f}
+#cpBox .cp-k{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#cpBox .cp-k span{background:#f1f1f4;border-radius:999px;padding:2px 9px;font-size:12.5px}
+#cpBox .cp-k span.bad{background:#fde8eb;color:#a1081f;font-weight:700}
+#cpBox .cp-rv{font-size:13px;color:#3f3f46;border-left:3px solid #16a34a;padding:2px 8px;margin:5px 0}#cpBox .cp-rv.lo{border-color:#dc2626}
+#cpBox .cp-ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+#cpBox .cp-ph figure{margin:0;border:1px solid #e4e4ea;border-radius:10px;overflow:hidden;background:#f6f6f8}#cpBox .cp-ph img{width:100%;height:120px;object-fit:cover;display:block}
+#cpBox .cp-ph figcaption{font-size:11px;color:#55555f;padding:3px 6px}
+#cpBox .cp-note{color:#6b6b76;font-size:13px}
+@media print{body>*:not(#cpBg){display:none!important}#cpBg{position:static;background:none;padding:0}#cpBox{box-shadow:none;max-width:none}#cpBox .cp-top button{display:none}}
+</style>
+<script id="cpJs">
+/* ===== CLAIM PACKET: one page per claim — the claim and its items, the job, everyone on the crew (score, claims, reviews),
+   reviews from that customer, and the GroupMe pictures the crew sent around the move date. Print or save as PDF. ===== */
+(()=>{ if(typeof api!=="function") return;
+  const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const sp=(a,b)=>(window.samePerson||((x,y)=>String(x).toLowerCase()===String(y).toLowerCase()))(a,b);
+  const iso=v=>{ if(!v) return ""; if(/^\d{4}-\d{2}-\d{2}/.test(v)) return String(v).slice(0,10); const t=Date.parse(v); return isNaN(t)?"":new Date(t).toISOString().slice(0,10); };
+  const dl=d=>d?new Date(d+"T12:00").toLocaleDateString([], {weekday:"short",month:"short",day:"numeric",year:"numeric"}):"";
+  const clean=n=>String(n||"").replace(/^\*/,"").replace(/^(A&H|AMG|JNM|STJ)\s+/i,"").trim();
+  let cache=null;
+  async function data(){ if(cache&&Date.now()-cache.t<5*60e3) return cache;
+    const [pr,rv,gm]=await Promise.all([window.__prData?Promise.resolve(window.__prData):api("/api/progress"),api("/api/reviews").catch(()=>({reviews:[]})),api("/api/groupme").catch(()=>({pics:[],map:{}}))]);
+    let ps=[]; try{ ps=window.progressCompute(pr); }catch(e){}
+    return cache={t:Date.now(),ps,reviews:rv.reviews||[],gm}; }
+  window.chiefClaimPacket=async({claim:c,details:d,jobs})=>{
+    let bg=document.getElementById("cpBg"); if(!bg){ document.body.insertAdjacentHTML("beforeend",`<div id="cpBg"><div id="cpBox"></div></div>`); bg=document.getElementById("cpBg"); bg.addEventListener("click",e=>{ if(e.target===bg||e.target.closest("[data-cpx]")) bg.remove(); else if(e.target.closest("[data-cpprint]")) window.print(); }); }
+    const box=document.getElementById("cpBox"); box.innerHTML=`<p>Putting the claim packet together…</p>`;
+    const D=await data(); d=d||{}; jobs=jobs||[];
+    // the crew: everyone on the job(s) for this claim's job number, plus anyone named on the claim's items
+    const names=[]; const add=n=>{ n=clean(n); if(n&&!names.some(x=>sp(x,n))) names.push(n); };
+    jobs.forEach(j=>{ [j.lead,j.lead2,...(j.more||[]).map(m=>m&&m.lead),...(j.movers||[])].forEach(add); });
+    (c.people||[]).forEach(add); (d.items||[]).forEach(i=>String(i.crew||"").split(/[,&/]/).forEach(add));
+    const date=iso((jobs[0]||{}).date)||iso(c.date)||"";
+    const person=n=>D.ps.find(p=>sp(p.name,n)||(p.alias||[]).some(a=>sp(a,n)));
+    const near=t=>{ if(!date) return false; const d0=Date.parse(date+"T12:00"); return Math.abs(t*1000-d0)<=1.6*864e5; };
+    const uidsFor=p=>Object.entries(D.gm.map||{}).filter(([,n])=>sp(n,p.name)).map(([u])=>u);
+    const custRev=(D.reviews||[]).filter(r=>(r.job&&String(r.job).split("-")[0]===String(c.ref).split("-")[0])||(c.claimant&&sp(r.name,c.claimant)));
+    const items=(d.items||[]).map(i=>`<div>• <b>${E(i.item||i.commodity)}</b>${i.damage?" — "+E(i.damage):""}${i.amount&&i.amount!=="$0.00"?" · "+E(i.amount):""}${i.crew?" · crew: "+E(i.crew):""}${i.settlement&&i.settlement!=="TBD"?" · "+E(i.settlement):""}</div>`).join("");
+    const allPics=[];
+    const crewHtml=names.map(n=>{ const p=person(n); if(!p) return `<div class="cp-p"><h4><span class="av">?</span>${E(n)}</h4><div class="cp-note">No employee file for this name.</div></div>`;
+      const pics=(D.gm.pics||[]).filter(x=>uidsFor(p).includes(x.uid)&&near(x.at)); pics.forEach(x=>allPics.push({...x,who:p.name}));
+      const rv=(p.revAll||[]).slice(0,3), cl=(p.claims||[]).filter(x=>String(x.num)!==String(c.num));
+      return `<div class="cp-p"><h4>${(p.file||{}).photo?`<img data-cpface="${E(p.file.photo)}" alt="">`:`<span class="av">${E(p.name.split(" ").map(w=>w[0]).join("").slice(0,2))}</span>`}${E(p.name)}</h4>
+        <div class="cp-note">${E([p.stage,p.llc||/llc/i.test(p.company||"")?(p.llcCo||"LLC"):"Firehouse Movers"].filter(Boolean).join(" · "))}</div>
+        <div class="cp-k"><span>Score ${p.score==null?"–":p.score}</span><span>${(p.days||[]).length} days worked</span><span class="${cl.length?"bad":""}">${cl.length} other claim${cl.length===1?"":"s"}</span><span>${(p.revAll||[]).length} reviews${(p.revAll||[]).length?" · "+((p.revAll.reduce((t,r)=>t+(+r.stars||5),0)/p.revAll.length).toFixed(1))+"★":""}</span>${pics.length?`<span>📸 ${pics.length} photo${pics.length===1?"":"s"} that day</span>`:""}</div>
+        ${cl.slice(0,3).map(x=>`<div class="cp-rv lo">${E(x.num)} · ${E(x.customer||"")} · ${E(x.received||x.date||"")}${(x.items||[]).length?" · "+E(x.items.slice(0,2).join(", ")):""}</div>`).join("")}
+        ${rv.map(r=>`<div class="cp-rv ${r.stars<=3?"lo":""}">${"★".repeat(Math.max(0,Math.min(5,+r.stars||0)))} ${E(r.name)} · ${E(r.date)}${r.text?" — “"+E(r.text.slice(0,110))+(r.text.length>110?"…":"")+"”":""}</div>`).join("")}</div>`; }).join("");
+    box.innerHTML=`<div class="cp-top"><div><h2>📦 Claim packet · ${E(c.claimant||c.customer||"")} · ${E(c.num||"")}</h2>
+        <div class="cp-sub">Job #${E(c.ref||"")}${date?" · moved "+E(dl(date)):""} · ${E(c.type||"")} · received ${E(c.received||"")} · ${E(c.status||c.lifecycle||"")}${c.daysOpen?" · "+E(c.daysOpen)+" days open":""}</div></div>
+        <button data-cpprint>🖨 Print / PDF</button><button data-cpx>✕ Close</button></div>
+      <h3>What the customer is claiming</h3><div class="cp-box">${items||`<span class="cp-note">No items listed on the claim yet.</span>`}${c.id?`<div style="margin-top:6px"><a href="https://app.smartmoving.com/customer-service/claims/${E(c.id)}" target="_blank" rel="noopener">Open the claim in SmartMoving ↗</a></div>`:""}</div>
+      <h3>The job</h3><div class="cp-box">${jobs.length?jobs.map(j=>`<div>#${E(j.smNum)} · ${E(dl(iso(j.date)))} · ${E(j.type||"")}${[[j.truck,j.lead],[j.truck2,j.lead2],...(j.more||[]).map(m=>[m.truck,m.lead])].filter(([a,b])=>a||b).map(([a,b])=>" · 🚚 "+E([a,b].filter(Boolean).join(" "))).join("")}${(j.movers||[]).length?" · 👥 "+E(j.movers.join(", ")):""}</div>`).join(""):`<span class="cp-note">This job isn't in CHIEF's job history, so the crew isn't known here.</span>`}</div>
+      <h3>The crew (${names.length})</h3>${names.length?`<div class="cp-crew">${crewHtml}</div>`:`<div class="cp-note">No crew names found for this job.</div>`}
+      <h3>Reviews from this customer (${custRev.length})</h3>${custRev.length?custRev.map(r=>`<div class="cp-rv ${r.stars<=3?"lo":""}">${"★".repeat(Math.max(0,Math.min(5,+r.stars||0)))} ${E(r.date)} · ${E(r.source||"")}${r.text?" — “"+E(r.text.slice(0,300))+"”":""}</div>`).join(""):`<div class="cp-note">No review from this customer on file.</div>`}
+      <h3>GroupMe pictures from the crew around the move (${allPics.length})</h3>${allPics.length?`<div class="cp-ph">${allPics.sort((a,b)=>a.at-b.at).map(x=>`<figure><a href="${E(x.url)}" target="_blank" rel="noopener"><img loading="lazy" src="${E(/^https:\/\/i\.groupme/.test(x.url)?x.url+".preview":x.url)}" alt=""></a><figcaption>${E(x.who.split(" ")[0])} · ${E(new Date(x.at*1000).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}))}${x.text?" · "+E(x.text.slice(0,50)):""}</figcaption></figure>`).join("")}</div>`:`<div class="cp-note">${date?"No GroupMe pictures from this crew the day before, of, or after the move.":"The move date isn't known, so photos can't be matched."}</div>`}
+      <p class="cp-note" style="margin-top:16px">Made by CHIEF ${E(new Date().toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}))} from SmartMoving claims, CHIEF's job history, Crew Progress, reviews and GroupMe.</p>`;
+    box.querySelectorAll("img[data-cpface]").forEach(async im=>{ try{ const r=await api("/api/progress/face?id="+encodeURIComponent(im.dataset.cpface)); if(r&&r.data) im.src=r.data; }catch(e){} });
+  };
 })();
 </script>
 

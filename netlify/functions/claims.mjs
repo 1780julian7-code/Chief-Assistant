@@ -50,7 +50,7 @@ export default async (req) => {
         const line = (c) => { const { js, leads, movers } = crewOf(c), j = js[0];
           return `${c.claimant} · #${c.ref}${j ? ` · ${j.date} · ${[j.truck, j.truck2].filter(Boolean).join(" & ")}` : ""} · ${c.status}\n${leads.length || movers.length ? `Crew: ${leads.map((x) => x + " (lead)").concat(movers).join(", ")} · added to Crew Progress` : "Crew not known yet: pick who did it in Crew Progress"}`; };
         const site = process.env.URL || "";
-        await notify({ kind: "claim", title: fresh.length === 1 ? `🧾 New claim: ${fresh[0].claimant}` : `🧾 ${fresh.length} new claims`, message: fresh.map(line).join("\n"), click: site ? site + "/#progress" : "", clickLabel: "Open Crew Progress" }).catch(() => {});
+        await notify({ kind: "claim", title: fresh.length === 1 ? `🧾 New claim: ${fresh[0].claimant}` : `🧾 ${fresh.length} new claims`, message: fresh.map(line).join("\n") + "\n\n📦 The claim packet (job, crew, their reviews and GroupMe photos from the move) is ready on the Claims page.", click: site ? site + (fresh.length === 1 ? "/#claims?packet=" + encodeURIComponent(fresh[0].id || fresh[0].num) : "/#claims") : "", clickLabel: fresh.length === 1 ? "Open the claim packet" : "Open Claims" }).catch(() => {});
       }
       if (fresh.length || moved.length) await fleetPush("claims.changed", { added: fresh, changed: moved }).catch(() => {});
     }
