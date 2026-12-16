@@ -4933,8 +4933,8 @@ body.pro #bubbles .bubble.dc-tile{--acc:#14b8a6}
 .tp-own{display:inline-block;margin-left:6px;font:700 10.5px/1 Inter,system-ui,sans-serif;color:#fff;background:#e10600;border-radius:999px;padding:3px 7px;vertical-align:1px;white-space:nowrap}
 .tp-src .tp-own{margin:0}
 .tp-why{display:block;font-size:12.5px;color:#9aa2ae;margin-top:3px}
-.tp-list li.mine{background:rgba(225,6,0,.06);border-radius:8px}
-.tp-list li.mine:before{background:#e10600}
+.tp-list li.mine{background:none;border-radius:0}
+.tp-list li.mine:before{background:var(--k)}
 .tp-docs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .tp-docs .dc-pill{font-family:inherit}
 .tpd-list{max-height:220px;overflow:auto;border:1px solid rgba(255,59,47,.24);border-radius:9px;padding:4px}
@@ -4948,7 +4948,8 @@ body.pro #bubbles .bubble.dc-tile{--acc:#14b8a6}
 .tpd-up{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
 .tpd-up span{font-size:12px;color:#9aa2ae}
 .tpd-empty{font-size:13px;color:#9aa2ae;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.tp-ed{display:flex;gap:4px;flex:none;align-self:flex-start;opacity:.7}
+.tp-ed{display:flex;gap:4px;flex:none;align-self:flex-start;opacity:0;transition:opacity .15s}
+@media(hover:none){.tp-ed{opacity:.6}}
 .tp-list li:hover .tp-ed{opacity:1}
 .tp-ed .dc-btn{padding:4px 7px}
 .tp-none{color:#9aa2ae;font-size:13px;padding:20px;text-align:center;grid-column:1/-1}
@@ -4965,17 +4966,17 @@ body.pro #bubbles .bubble.dc-tile{--acc:#14b8a6}
   const CATS=[
     {id:"plan",t:"Planning ahead",ic:"🗓",k:"#3b82f6",tips:[]},
     {id:"pack",t:"Packing basics",ic:"📦",k:"#f59e0b",tips:[]},
-    {id:"fragile",t:"Fragile items and kitchen",ic:"🍽",k:"#ec4899",tips:[]},
-    {id:"pad",t:"How movers pad and wrap furniture",ic:"🧣",k:"#a855f7",tips:[]},
-    {id:"furn",t:"Handling furniture",ic:"🛋",k:"#F5B301",tips:[]},
-    {id:"lift",t:"Lifting safely",ic:"💪",k:"#eab308",tips:[]},
-    {id:"load",t:"Loading the truck",ic:"🚛",k:"#64748b",tips:[]},
-    {id:"appl",t:"Appliances",ic:"🔌",k:"#14b8a6",tips:[]},
     {id:"day",t:"Moving day",ic:"🚚",k:"#ef4444",tips:[]},
-    {id:"after",t:"At the new home",ic:"🏠",k:"#22c55e",tips:[]},
+    {id:"appl",t:"Appliances",ic:"🔌",k:"#14b8a6",tips:[]},
+    {id:"furn",t:"Handling furniture",ic:"🛋",k:"#F5B301",tips:[]},
     {id:"policy",t:"Services we don't offer",ic:"🚫",k:"#c8102e",tips:[]},
     {id:"cover",t:"Coverage & claims",ic:"🛡",k:"#0ea5e9",tips:[]},
-    {id:"pay",t:"Payment, rescheduling & cancelling",ic:"💳",k:"#16a34a",tips:[]}
+    {id:"pay",t:"Payment, rescheduling & cancelling",ic:"💳",k:"#16a34a",tips:[]},
+    {id:"fragile",t:"Fragile items and kitchen",ic:"🍽",k:"#ec4899",tips:[]},
+    {id:"pad",t:"How movers pad and wrap furniture",ic:"🧣",k:"#a855f7",tips:[]},
+    {id:"lift",t:"Lifting safely",ic:"💪",k:"#eab308",tips:[]},
+    {id:"load",t:"Loading the truck",ic:"🚛",k:"#64748b",tips:[]},
+    {id:"after",t:"At the new home",ic:"🏠",k:"#22c55e",tips:[]}
   ];
   // only Firehouse Movers' own tips: the tips copied from other moving companies were removed (Dec 16 2026)
   let cat="all", q="";
@@ -4986,7 +4987,6 @@ body.pro #bubbles .bubble.dc-tile{--acc:#14b8a6}
   const used=[...new Set(CATS.flatMap(c=>c.tips.map(t=>SRC[t[1]][0])))];
   const links=[...new Map(CATS.flatMap(c=>c.tips.map(t=>SRC[t[1]])).map(s=>[s[0],s])).values()];
   sec.insertAdjacentHTML("beforeend",`
-    <div class="tp-src">Firehouse Movers' own tips for customers and crews. Add one with <b>＋ Add my tip</b> and pick a section; copy a section to paste into a customer email or text.</div>
     <div class="tp-bar"><input id="tpQ" type="search" placeholder="Search tips (e.g. dishes, fridge, labels)"></div>
     <div class="tp-chips" id="tpChips"></div>
     <div class="tp-grid" id="tpGrid"></div>`);
@@ -5001,11 +5001,11 @@ body.pro #bubbles .bubble.dc-tile{--acc:#14b8a6}
   }
   function paint(){
     const all=sections(), ql=q.toLowerCase(), nMine=mine().length;
-    const chips=[["all","All",all.reduce((a,s)=>a+s.items.length,0)],...(nMine?[["my","⭐ My tips",nMine]]:[]),...all.filter(s=>s.items.length).map(s=>[s.c.id,s.c.ic+" "+s.c.t,s.items.length])];
+    const chips=[["all","All",all.reduce((a,s)=>a+s.items.length,0)],...all.filter(s=>s.items.length).map(s=>[s.c.id,s.c.ic+" "+s.c.t,s.items.length])];
     $("tpChips").innerHTML=chips.map(([id,l,n])=>`<button class="dc-chip ${cat===id?"on":""}" type="button" data-tpc="${id}">${E(l)} ${n}</button>`).join("");
     const cards=all.filter(s=>cat==="all"||cat==="my"||s.c.id===cat).map(s=>({c:s.c,items:s.items.filter(t=>(cat!=="my"||t.mine)&&(!ql||t.t.toLowerCase().includes(ql)||(t.why||"").toLowerCase().includes(ql)||(t.src?t.src[0]:"firehouse movers").toLowerCase().includes(ql)))})).filter(x=>x.items.length);
     $("tpGrid").innerHTML=cards.length?cards.map(({c,items})=>`<div class="tp-card" style="--k:${c.k}"><div class="tp-h"><span class="ic">${c.ic}</span><b>${E(c.t)}</b><span class="n">${items.length}</span><button class="dc-btn sm" type="button" data-tp="copy" data-id="${c.id}">⧉ Copy</button></div><ul class="tp-list">${items.map(t=>t.mine
-        ?`<li class="mine"><div>${hl(t.t)}<span class="tp-own">Firehouse Movers</span>${t.why?`<span class="tp-why">${hl(t.why)}</span>`:""}${docPills(t.docs)}</div><span class="tp-ed"><button type="button" class="dc-btn sm" data-tp="edit" data-id="${E(t.mine)}" aria-label="Edit tip">✎</button><button type="button" class="dc-btn sm dan" data-tp="del" data-id="${E(t.mine)}" aria-label="Delete tip">🗑</button></span></li>`
+        ?`<li class="mine"><div>${hl(t.t)}${t.why?`<span class="tp-why">${hl(t.why)}</span>`:""}${docPills(t.docs)}</div><span class="tp-ed"><button type="button" class="dc-btn sm" data-tp="edit" data-id="${E(t.mine)}" aria-label="Edit tip">✎</button><button type="button" class="dc-btn sm dan" data-tp="del" data-id="${E(t.mine)}" aria-label="Delete tip">🗑</button></span></li>`
         :`<li><div>${hl(t.t)}<a class="tp-tag" href="${E(t.src[1])}" target="_blank" rel="noopener">${E(t.src[0])}</a></div></li>`).join("")}</ul></div>`).join("")
       :`<div class="tp-none">${q?`No tips match "${E(q)}".`:"No tips yet. Tap <b>＋ Add my tip</b> to write Firehouse Movers' first one."}</div>`;
   }
