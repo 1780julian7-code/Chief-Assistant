@@ -9,6 +9,17 @@ import { strongStore, dateToLocal, fetchFleet, notify, AGENTS, deskLoad, deskSav
 import { attendanceCheck } from "../functions/progress.mjs";
 
 const day = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+// ---------- actions the agents get ready for your OK (texts go out from your own phone when you approve them) ----------
+const firstName = (n) => String(n || "").replace(/^\*/, "").replace(/^(A&H|AMG|JNM|STJ)\s+/i, "").trim().split(/\s+/)[0] || "";
+function crewPhone(state, name) {
+  const want = String(name || "").replace(/^\*/, "").replace(/^(A&H|AMG|JNM|STJ)\s+/i, "").trim().toLowerCase(); if (!want) return null;
+  const [f, l] = want.replace(/\./g, "").split(/\s+/);
+  const list = (state.crew || []).filter((c) => c && c.phone);
+  const hit = list.find((c) => String(c.name).toLowerCase() === want) || list.find((c) => String(c.short || "").toLowerCase() === want)
+    || list.find((c) => { const p = String(c.name).toLowerCase().replace(/\./g, "").split(/\s+/); return p[0] === f && (!l || (p[1] || "").startsWith(l[0])); });
+  return hit ? { name: hit.name, phone: hit.phone } : null;
+}
+const signOff = (state) => ((state.settings || {}).name && !/^sir$/i.test(state.settings.name) ? state.settings.name : "Julian") + ", Firehouse dispatch";
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const jobsOn = (state, d) => { const g = new Map(); for (const j of state.jobs || []) { if (j.date !== d || j.gone || j.smCancelled || !(j.customer || j.smNum)) continue; const k = j.smNum || j.id; g.set(k, [...(g.get(k) || []), j]); } return g; };
 
@@ -29,27 +40,32 @@ async function dispatchAgent({ state, today, nowHM, site }) {
     metrics: [["Jobs today", all.length], ["Done", done], ["In progress", moving], ["Not started", waiting], ["Tomorrow", tomorrow], ["Cancelled (today/tomorrow)", cancelled]], findings };
 }
 
-async function fleetAgent({ today, nowHM, site }) {
+async function fleetAgent({ state, today, nowHM, site }) {
   const st = strongStore(), iss = Object.values((await st.get("insp-issues", { type: "json" })) || {});
   const open = iss.filter((i) => !i.cleared && !i.done), oos = [...new Set(open.filter((i) => i.outOfService).map((i) => i.unit))];
   const fixedToday = iss.filter((i) => (i.cleared && dateToLocal(new Date(i.cleared)).slice(0, 10) === today) || (i.done && dateToLocal(new Date(i.done.at)).slice(0, 10) === today));
   const old = open.filter((i) => Date.now() - (Date.parse(i.opened) || i.firstSeen || Date.now()) > 7 * 864e5);
   const findings = [];
   // crews today with a truck or trailer not inspected (after 9 AM)
-  let missed = [], crews = 0;
+  let missed = [], crews = 0, missedCrews = [];
   if (nowHM >= "09:00") {
     try { const d = await fetchFleet("status", { date: today }, { maxAgeMs: 10 * 60e3 }); crews = (d.crews || []).length;
+      missedCrews = (d.crews || []).filter((c) => (c.trailer && !c.trailerInspected) || (c.truck && !/llc/i.test(c.truck) && !c.truckInspected)).map((c) => ({ lead: c.lead || "", units: [c.trailer && !c.trailerInspected ? c.trailer : "", c.truck && !/llc/i.test(c.truck) && !c.truckInspected ? c.truck : ""].filter(Boolean) }));
       missed = (d.crews || []).filter((c) => (c.trailer && !c.trailerInspected) || (c.truck && !/llc/i.test(c.truck) && !c.truckInspected)).map((c) => `${c.lead || "Crew"}: ${[c.trailer && !c.trailerInspected ? c.trailer : "", c.truck && !/llc/i.test(c.truck) && !c.truckInspected ? c.truck : ""].filter(Boolean).join(" & ")}`);
     } catch (e) {}
     if (missed.length && nowHM >= "10:00") findings.push({ key: `fleet:missed:${today}`, level: "info", title: `${plural(missed.length, "crew")} not inspected today`, text: missed.slice(0, 10).join("\n"), link: site + "/#inspect" });
   }
+  const actions = [];
+  if (nowHM >= "10:00" && nowHM < "16:00") for (const m of missedCrews) { const who = crewPhone(state, m.lead); if (!who || !m.units.length) continue;
+    actions.push({ key: `act:insp:${today}:${m.lead}`, title: `Text ${firstName(m.lead)}: ${m.units.join(" & ")} not inspected yet`, why: `It's after 10 AM and the Fleet App has no inspection today for ${m.units.join(" and ")}.`,
+      to: [who], body: `Hi ${firstName(m.lead)}, the Fleet App doesn't show an inspection yet today for ${m.units.join(" and ")}. Please do it as soon as you can safely stop. Thanks! - ${signOff(state)}`, link: site + "/#inspect" }); }
   // the inspection race: tell CHIEF (and you, in the next brief) whenever someone takes the lead this month
   let race = null; try { race = await inspRace(); } catch (e) {}
   if (race && race.changed) { const c = race.changed;
     findings.push({ key: `fleet:lead:${c.month}:${c.to}:${c.count}`, level: "info", title: `🏆 ${c.to} took the lead in inspections (${c.count} this month)`, text: c.from ? `Passed ${c.from}. Ahead by ${c.margin}.` : `First on the board for ${c.month}.`, link: site + "/#leader" }); }
   if (old.length) findings.push({ key: `fleet:old:${today}`, level: "info", title: `${plural(old.length, "problem")} open more than a week`, text: old.slice(0, 8).map((i) => `${i.unit} · ${i.item}`).join("\n"), link: site + "/#inspect" });
   return { summary: `${plural(open.length, "open problem")}${oos.length ? " · out of service: " + oos.join(", ") : ""} · ${fixedToday.length} fixed today${crews ? ` · ${crews - missed.length}/${crews} crews inspected` : ""}`,
-    metrics: [["Open problems", open.length], ["Out of service", oos.length], ["Fixed today", fixedToday.length], ["Open over a week", old.length], ["Crews not inspected", missed.length], ["Inspection leader", race && race.standings.month[0] ? `${race.standings.month[0].name} (${race.standings.month[0].count})` : "–"]], findings };
+    metrics: [["Open problems", open.length], ["Out of service", oos.length], ["Fixed today", fixedToday.length], ["Open over a week", old.length], ["Crews not inspected", missed.length], ["Inspection leader", race && race.standings.month[0] ? `${race.standings.month[0].name} (${race.standings.month[0].count})` : "–"]], findings, actions };
 }
 
 async function claimsAgent({ today, site }) {
@@ -81,13 +97,16 @@ async function crewAgent({ state, today, nowHM, site }) {
   const ckJobs = new Set(todayCk.map((x) => x.j.smNum || x.j.id)).size;
   const help = js.filter((j) => (j.checkins || []).slice(-1).some((c) => (c.help || c.extraTruck) && dateToLocal(new Date(c.t)).slice(0, 10) === today));
   const findings = noAns.map((j) => ({ key: `crew:noans:${j.id}:${last(j).t}`, level: "info", title: `No check-in answer: ${String(j.lead || "crew").split(" ")[0]}`, text: `${j.customer || "Job"}${j.smNum ? " #" + j.smNum : ""} · text sent ${Math.round((Date.now() - last(j).t) / 60000)} min ago`, link: site + "/#jobtrack" }));
+  const actions = noAns.map((j) => { const who = crewPhone(state, j.lead); if (!who) return null;
+    return { key: `act:ckno:${j.id}:${last(j).t}`, title: `Text ${firstName(j.lead)}: no check-in answer on ${j.customer || "their job"}`, why: `CHIEF's check-in text went out ${Math.round((Date.now() - last(j).t) / 60000)} minutes ago and nobody has answered.`,
+      to: [who], body: `Hi ${firstName(j.lead)}, checking in on the ${j.customer || ""} job${j.smNum ? " (#" + j.smNum + ")" : ""}. How's it going? Please reply with an update or tap the check-in link. Thanks! - ${signOff(state)}`, link: site + "/#crewjobs" }; }).filter(Boolean);
   // attendance: at midday for today, and early the next morning for yesterday — people on the schedule who don't show as working
   for (const [d, when] of [[today, nowHM >= "12:00"], [new Date(Date.parse(today + "T12:00:00Z") - 864e5).toISOString().slice(0, 10), nowHM >= "06:30" && nowHM < "12:00"]]) {
     if (!when) continue;
     try { const a = await attendanceCheck(d); if (a.missing.length) findings.push({ key: `crew:att:${d}:${nowHM >= "12:00" && d === today ? "mid" : "am"}`, level: "info", title: `🕒 ${(a.missing.length === 1 ? "1 person" : a.missing.length + " people")} on the ${d === today ? "schedule today" : "schedule yesterday"} didn't show as working`, text: a.missing.slice(0, 10).map((m) => `${m.name}${m.job ? " · " + m.job : ""}`).join("\n") + "\nConfirm each in Crew Progress → Attendance.", link: site + "/#progress" }); } catch (e) {}
   }
   return { summary: [todayCk.length ? `${todayCk.length} check-in${todayCk.length === 1 ? "" : "s"} today from ${ckJobs} job${ckJobs === 1 ? "" : "s"}` : "No check-ins yet today", sentJobs.length ? `${sentJobs.length} texts sent · ${opened.length} opened · ${answered.length} answered` : "", noAns.length ? noAns.length + " no answer after 1 hr" : "", help.length ? help.length + " need help/truck" : ""].filter(Boolean).join(" · "),
-    metrics: [["Check-ins today", todayCk.length], ["Texts sent", sentJobs.length], ["Opened", opened.length], ["Answered", answered.length], ["No answer 1 hr+", noAns.length], ["Need help / truck", help.length]], findings };
+    metrics: [["Check-ins today", todayCk.length], ["Texts sent", sentJobs.length], ["Opened", opened.length], ["Answered", answered.length], ["No answer 1 hr+", noAns.length], ["Need help / truck", help.length]], findings, actions };
 }
 
 const RUN = { dispatch: dispatchAgent, fleet: fleetAgent, claims: claimsAgent, crew: crewAgent };
@@ -110,6 +129,15 @@ export async function runAgents(state, now = new Date()) {
           fileReport(desk, id, f);
           if (f.level === "urgent" && cfg.urgent) { try { await notify({ kind: "agent-" + id, title: f.title, message: f.text, click: f.link, clickLabel: "Open CHIEF", once: "agent:" + f.key }); } catch (e) {} }
         }
+        for (const a of r.actions || []) {
+          desk.actions = desk.actions || [];
+          if (desk.actions.some((x) => x.key === a.key)) continue;
+          const act = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), agent: id, status: "ready", ...a };
+          desk.actions.unshift(act);
+          try { await notify({ kind: "agent-" + id, title: "✋ Ready for your OK: " + a.title, message: a.body + "\n\nOpen the Agent Desk to send it from your phone, change it, or skip it.", click: site + "/#agents", clickLabel: "Review", once: "act:" + a.key }); } catch (e) {}
+        }
+        // ready actions expire at the end of the day
+        if (desk.actions) { for (const x of desk.actions) if (x.status === "ready" && dateToLocal(new Date(x.at)).slice(0, 10) !== today) x.status = "expired"; desk.actions = desk.actions.slice(0, 200); }
         out.ran.push(id);
       } catch (e) { desk.status[id] = { ...(desk.status[id] || {}), at: Date.now(), ok: false, err: String(e.message || e).slice(0, 200) }; }
     }
