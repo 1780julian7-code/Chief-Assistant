@@ -4925,7 +4925,7 @@ body.pro #bubbles .bubble.dc-tile{--acc:#14b8a6}
 .tp-h span.n{font-size:12px;color:#9aa2ae}
 .tp-list{list-style:none;margin:0;padding:6px 8px}
 .tp-list li{display:flex;gap:10px;padding:9px 6px;font-size:13.5px;line-height:1.5;color:#d6dae0}
-.tp-list li+li{box-shadow:0 -1px 0 #22262d}
+.tp-list li+li{box-shadow:0 -1px 0 #ececf0}
 .tp-list li:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--k);flex:none;margin-top:7px}
 .tp-list li div{flex:1;min-width:0}
 .tp-list li .tp-tag{text-decoration:none;display:inline-block;margin-left:6px;font:600 10.5px/1 Inter,system-ui,sans-serif;font-style:normal;color:#9aa2ae;background:rgba(255,59,47,.12);border:1px solid rgba(255,59,47,.24);border-radius:999px;padding:3px 7px;vertical-align:1px;white-space:nowrap}
@@ -4987,7 +4987,7 @@ body.pro #bubbles .bubble.dc-tile{--acc:#14b8a6}
   const used=[...new Set(CATS.flatMap(c=>c.tips.map(t=>SRC[t[1]][0])))];
   const links=[...new Map(CATS.flatMap(c=>c.tips.map(t=>SRC[t[1]])).map(s=>[s[0],s])).values()];
   sec.insertAdjacentHTML("beforeend",`
-    <div class="tp-bar"><input id="tpQ" type="search" placeholder="Search tips (e.g. dishes, fridge, labels)"></div>
+    <div class="tp-bar"><input id="tpQ" type="search" placeholder="Search tips (e.g. water, attic, payment, arrival time)"></div>
     <div class="tp-chips" id="tpChips"></div>
     <div class="tp-grid" id="tpGrid"></div>`);
   const hl=(t)=>{ const s=E(t); if(!q) return s; const i=s.toLowerCase().indexOf(E(q).toLowerCase()); return i<0?s:s.slice(0,i)+"<mark>"+s.slice(i,i+E(q).length)+"</mark>"+s.slice(i+E(q).length); };
