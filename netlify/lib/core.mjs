@@ -1199,3 +1199,41 @@ export async function recordInspChange(d, event) {
   it.changes = (it.changes || []).slice(-30);
   await st.setJSON("insp-issues", all); return out;
 }
+
+// ---------- inspection race: who's ahead on inspections this week / this month / last 30 days, and every time the lead changes ----------
+//   blob "insp-race": { month, leader, leaderSince, changes:[{at,month,from,to,count,margin}], daily:{date:[[name,count]...]}, winners:{month:{name,count}} }
+export async function inspRace() {
+  const st = strongStore();
+  const log = Object.values((await st.get("insp-log", { type: "json" })) || {});
+  const nowL = dateToLocal(new Date()), today = nowL.slice(0, 10), month = today.slice(0, 7);
+  const wd = new Date(today + "T12:00:00Z"), mon = new Date(wd); mon.setUTCDate(wd.getUTCDate() - ((wd.getUTCDay() + 6) % 7)); const week = mon.toISOString().slice(0, 10);
+  const d30 = dateToLocal(new Date(Date.now() - 29 * 864e5)).slice(0, 10);
+  const stand = (from, to) => { const by = {};
+    for (const x of log) { const d = dateToLocal(new Date(x.at)).slice(0, 10); if (d < from || (to && d > to) || !x.by) continue;
+      const p = (by[x.by] = by[x.by] || { name: x.by, count: 0, trucks: 0, trailers: 0, found: 0, days: new Set(), last: "" });
+      p.count++; if (/truck/i.test(x.type) || /^TRK/.test(x.unit)) p.trucks++; else p.trailers++; p.found += x.problems || 0; p.days.add(d); if (x.at > p.last) p.last = x.at; }
+    return Object.values(by).map((p) => ({ ...p, days: p.days.size })).sort((a, b) => b.count - a.count || b.days - a.days || a.name.localeCompare(b.name)); };
+  const standings = { week: stand(week), month: stand(month + "-01"), d30: stand(d30) };
+  const race = (await st.get("insp-race", { type: "json" })) || { changes: [], daily: {}, winners: {} };
+  race.changes = race.changes || []; race.daily = race.daily || {}; race.winners = race.winners || {};
+  let changed = null;
+  // a new month: last month's leader is the winner, the race starts over
+  if (race.month && race.month !== month) {
+    const [y, m] = race.month.split("-").map(Number), last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+    const w = stand(race.month + "-01", last)[0]; if (w) race.winners[race.month] = { name: w.name, count: w.count };
+    race.leader = ""; race.leaderSince = "";
+  }
+  race.month = month;
+  const M = standings.month, top = M[0], second = M[1];
+  // the lead only changes hands when someone gets strictly ahead (a tie keeps the current leader)
+  const cur = M.find((p) => p.name === race.leader);
+  if (top && top.count > 0 && (!cur || top.count > cur.count) && top.name !== race.leader) {
+    changed = { at: new Date().toISOString(), month, from: race.leader || "", to: top.name, count: top.count, margin: top.count - ((cur && cur.name !== top.name ? cur.count : second && second.count) || 0) };
+    race.changes.unshift(changed); race.changes = race.changes.slice(0, 200); race.leader = top.name; race.leaderSince = today;
+  }
+  race.daily[today] = M.slice(0, 10).map((p) => [p.name, p.count]);
+  const cut = dateToLocal(new Date(Date.now() - 120 * 864e5)).slice(0, 10);
+  for (const k of Object.keys(race.daily)) if (k < cut) delete race.daily[k];
+  await st.setJSON("insp-race", race);
+  return { today, week, month, standings, race, changed };
+}

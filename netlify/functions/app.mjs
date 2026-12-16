@@ -1,5 +1,5 @@
 // Endpoints used by the CHIEF web app itself (signed in with CHIEF_PASSWORD).
-import { json, isAppUser, loadState, updateState, mergeStates, dedupeCrew, CORS, fetchEquipment, fetchFleet, fleetEvents, jobChanges, announceJobChanges, rememberCrews, driveData, driveForJob, dateToLocal, OUT_OF_TOWN_MINS, updateDriveTimes, strongStore, syncInspIssues, fleetPush, recordInspections } from "../lib/core.mjs";
+import { json, isAppUser, loadState, updateState, mergeStates, dedupeCrew, CORS, fetchEquipment, fetchFleet, fleetEvents, jobChanges, announceJobChanges, rememberCrews, driveData, driveForJob, dateToLocal, OUT_OF_TOWN_MINS, updateDriveTimes, strongStore, syncInspIssues, fleetPush, recordInspections, inspRace } from "../lib/core.mjs";
 
 export default async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
@@ -122,6 +122,10 @@ export default async (req) => {
       await store.setJSON(KEY, all);
       let fleet = null; if (push && it.id) { try { fleet = await fleetPush("problem", push); } catch (e) { fleet = { status: 0, body: String(e.message || e) }; } }
       return json({ ok: true, item: it, fleet: fleet ? { sent: fleet.status >= 200 && fleet.status < 300, status: fleet.status } : { sent: false, status: 0 } });
+    }
+    if (new URL(req.url).searchParams.get("race")) {
+      try { await recordInspections((await fleetEvents()).filter((e) => e.event === "inspection").map((e) => e.data || {})); } catch (e) {}
+      const r = await inspRace(); return json({ today: r.today, week: r.week, month: r.month, standings: r.standings, leader: r.race.leader, leaderSince: r.race.leaderSince, changes: r.race.changes.slice(0, 40), daily: r.race.daily, winners: r.race.winners });
     }
     if (new URL(req.url).searchParams.get("people")) {
       // who did the inspections: every inspection CHIEF has on record (plus the Fleet App events it has kept) in the last N days
