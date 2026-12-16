@@ -10137,10 +10137,10 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
   function folders(list){ return groups(list).map(([gt,ps])=>`<h3 class="pf-h">${gt} <small>(${ps.length})</small></h3><div class="pf-grid">${ps.map(p=>{ const g=((p.file&&p.file.gifts)||[]).length, d=((p.file&&p.file.docs)||[]).length;
       return `<button class="pf" data-pro="${E(p.key)}"><span class="pf-ic">📁</span><b>${E(p.name)}</b><small>${E(p.stage)}${p.llcCo?" · "+E(p.llcCo):""}</small><span style="margin-top:4px">${chip(p)} ${trendTxt(p)}</span>
         <span class="pf-m"><i>${p.days.length} jobs</i><i class="${p.c90?"bad":""}">${p.c90} claim${p.c90===1?"":"s"}</i><i>⭐ ${p.reviews.length} review${p.reviews.length===1?"":"s"}</i>${g?`<i>🎁 ${g}</i>`:""}${d?`<i>📄 ${d}</i>`:""}</span></button>`; }).join("")}</div>`).join("")||`<div class="pr-card">Nobody here.</div>`; }
-  const TABS=[["overview","Overview"],["records","Score & records"],["claims","Claims"],["reviews","Reviews"],["gifts","Gift cards & awards"],["docs","Documents"],["notes","Notes"],["file","Full file"]];
+  const TABS=[["overview","Overview"],["records","Score & records"],["claims","Claims"],["reviews","Reviews"],["gifts","Gift cards & awards"],["photos","📸 Photos"],["docs","Documents"],["notes","Notes"],["file","Full file"]];
   function folderTabs(){ const box=document.getElementById("prBox"); if(!box) return; let bar=box.querySelector(".pft");
     if(!bar){ let cur="";
-      [...box.children].forEach(el=>{ if(el.tagName==="H4"){ const t=el.textContent.trim(); cur=/^Path|^Performance/.test(t)?"overview":/^📋/.test(t)?"records":/^Claims/.test(t)?"claims":/^⭐/.test(t)?"reviews":/^🎁|^🏅/.test(t)?"gifts":/^📄/.test(t)?"docs":/^🗂/.test(t)?"file":/^Notes|^Stage/.test(t)?"notes":cur; } if(cur) el.dataset.pane=cur; });
+      [...box.children].forEach(el=>{ if(el.tagName==="H4"){ const t=el.textContent.trim(); cur=/^Path|^Performance/.test(t)?"overview":/^📋/.test(t)?"records":/^Claims/.test(t)?"claims":/^⭐/.test(t)?"reviews":/^🎁|^🏅/.test(t)?"gifts":/^📸/.test(t)?"photos":/^📄/.test(t)?"docs":/^🗂/.test(t)?"file":/^Notes|^Stage/.test(t)?"notes":cur; } if(cur) el.dataset.pane=cur; });
       const first=box.querySelector("[data-pane]"); if(!first) return;
       first.insertAdjacentHTML("beforebegin",`<div class="pft">${TABS.map(([k,l])=>`<button data-prtab="${k}">${l}</button>`).join("")}</div>`); bar=box.querySelector(".pft"); }
     if(!TABS.some(([k])=>k===tab)) tab="overview";
