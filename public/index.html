@@ -4220,6 +4220,7 @@ body.pro .mnav button.on,body.pro .mnav button.on span{color:#ff6b70!important}
     {id:"calls", title:"Calls & reminders", sub:"Who you need to call and when. Overdue calls are highlighted.", panel:"p-reminders"},
     {id:"duties", title:"Daily duties", sub:"Today's SmartMoving jobs and your daily checklist.", panel:"p-duties"},
     {id:"team", title:"Team", sub:"Your crew list and who is doing what this week.", panel:"p-crew"},
+    {id:"sales", title:"Sales", sub:"Real SmartMoving numbers: booked dollars, booking rate, the sales team, where leads come from and why we lose them."},
     {id:"files", title:"Employee files", sub:"Every crew member's file: photo, certifications, last training and score, grouped by their highest Firehouse certification."},
     {id:"forms", title:"Forms", sub:"Firehouse-branded documents: memos to crews, customer acknowledgments, incident reports, write-ups and sign-off sheets. Print, save as PDF, or keep as a template."},
     {id:"certs", title:"Certificates", sub:"Recognize a crew member or a whole crew: inspections, 5-star reviews, claim-free work, safety or anything else. Print it or save it as a PDF."},
@@ -4250,7 +4251,7 @@ body.pro .mnav button.on,body.pro .mnav button.on span{color:#ff6b70!important}
   PAGES.forEach(p=>{ if(p.panel){ const w=document.createElement("div"); w.className="pg-wide"; w.appendChild($(p.panel)); sec[p.id].appendChild(w); } });
   // sidebar: one entry per page
   const nav=document.querySelector("#proSide .ps-nav");
-  const ICON={files:"🗂",forms:"📝",certs:"🏅",agents:"🤖",jobs:"✅",crewjobs:"🚚",outoftown:"🛣",progress:"📈",weekly:"🖨",jobtrack:"📡",custconf:"✅",alerts:"🔔",claims:"🧾",fuelcards:"⛽",vaults:"🔐",inspect:"🛡",devices:"📱",motivation:"🔥",tips:"💡",documents:"📄",overview:"◧",schedule:"▦",calls:"☎",duties:"☑",team:"👷",inbox:"✉",equipment:"⌁",notes:"✍",music:"♫"};
+  const ICON={sales:"💰",files:"🗂",forms:"📝",certs:"🏅",agents:"🤖",jobs:"✅",crewjobs:"🚚",outoftown:"🛣",progress:"📈",weekly:"🖨",jobtrack:"📡",custconf:"✅",alerts:"🔔",claims:"🧾",fuelcards:"⛽",vaults:"🔐",inspect:"🛡",devices:"📱",motivation:"🔥",tips:"💡",documents:"📄",overview:"◧",schedule:"▦",calls:"☎",duties:"☑",team:"👷",inbox:"✉",equipment:"⌁",notes:"✍",music:"♫"};
   const TILE={schedule:"p-events",calls:"p-reminders",duties:"p-duties",team:"p-crew",inbox:"p-inbox",equipment:"p-equip",notes:"p-notes",music:"p-music"};
   const GRP={crewjobs:"Dispatch",schedule:"Day planner",team:"People & mail",tips:"Crew corner"};
   if(nav) nav.innerHTML=PAGES.map(p=>`${GRP[p.id]?`<div class="ps-grp">${GRP[p.id]}</div>`:""}<button class="ps-item" data-pg="${p.id}"><span class="ic">${ICON[p.id]||"•"}</span>${E(p.id==="duties"?"Daily duties":p.id==="calls"?"Calls":p.title)}${TILE[p.id]?`<span class="ct" data-ct="${TILE[p.id]}"></span>`:""}</button>`).join("");
@@ -11341,5 +11342,112 @@ html.lt:not(#_a1):not(#_a2):not(#_a3):not(#_a4):not(#_a5) body #pg-inspect .ix-r
   sw.onclick=()=>{ const v=!root.classList.contains("lt"); root.classList.toggle("lt",v); try{ localStorage.setItem(KEY,v?"light":"dark"); }catch(e){} label(); };
   document.body.appendChild(sw); })();
 </script>
+<style id="slCss">
+#pg-sales .sl-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;color:#55555f;font-size:14px}
+#pg-sales .sl-top .pill{border:1.5px solid #d4d4dc;background:#fff;border-radius:999px;padding:7px 13px;font-weight:700;cursor:pointer;color:#16161a}
+#pg-sales .sl-top .pill.on{border-color:#c8102e;box-shadow:0 0 0 1.5px #c8102e;color:#c8102e}
+#pg-sales .sl-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+#pg-sales .sl-k{background:#fff;border:1px solid #e4e4ea;border-radius:14px;padding:12px 14px}
+#pg-sales .sl-k .l{font-size:12.5px;color:#6b6b76;font-weight:700;text-transform:uppercase;letter-spacing:.03em}
+#pg-sales .sl-k .v{font-size:26px;font-weight:900;color:#16161a;margin-top:4px;font-variant-numeric:tabular-nums}
+#pg-sales .sl-k .d{font-size:12.5px;margin-top:2px;color:#6b6b76}
+#pg-sales .up{color:#15803d;font-weight:800} #pg-sales .dn{color:#c8102e;font-weight:800}
+#pg-sales .sl-k.alert{border-color:#f5c2c9;background:#fff6f7}
+#pg-sales .sl-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:14px}
+@media(max-width:1000px){#pg-sales .sl-grid{grid-template-columns:1fr}}
+#pg-sales .sl-card{background:#fff;border:1px solid #e4e4ea;border-radius:16px;padding:14px 16px;display:block!important}
+#pg-sales .sl-card h3{margin:0 0 10px;font-size:16px;font-weight:900;color:#16161a}
+#pg-sales .sl-card h3 small{font-weight:600;color:#6b6b76;font-size:12.5px;margin-left:6px}
+#pg-sales .fun{display:flex;flex-direction:column;gap:7px}
+#pg-sales .fun .r{display:grid;grid-template-columns:120px 1fr 90px;gap:8px;align-items:center;font-size:14px}
+#pg-sales .fun .b{height:24px;border-radius:7px;background:#c8102e;min-width:3px}
+#pg-sales .fun .n{font-weight:800;text-align:right;font-variant-numeric:tabular-nums}
+#pg-sales .hb{display:flex;flex-direction:column;gap:6px}
+#pg-sales .hb .r{display:grid;grid-template-columns:minmax(110px,190px) 1fr 110px;gap:8px;align-items:center;font-size:13.5px}
+#pg-sales .hb .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pg-sales .hb .bar{height:14px;background:#f1f1f4;border-radius:7px;overflow:hidden}
+#pg-sales .hb .bar i{display:block;height:100%;background:#c8102e;border-radius:7px}
+#pg-sales .hb .bar.g i{background:#3f3f46}
+#pg-sales .hb .n{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+#pg-sales table.sl-t{width:100%;border-collapse:collapse;font-size:13.5px}
+#pg-sales table.sl-t th{text-align:right;font-size:12px;color:#6b6b76;text-transform:uppercase;letter-spacing:.03em;padding:7px 8px;border-bottom:1px solid #e4e4ea;cursor:pointer;white-space:nowrap}
+#pg-sales table.sl-t th:first-child,#pg-sales table.sl-t td:first-child{text-align:left}
+#pg-sales table.sl-t td{text-align:right;padding:8px;border-bottom:1px solid #f1f1f4;font-variant-numeric:tabular-nums}
+#pg-sales table.sl-t tr.tot td{font-weight:900;border-top:2px solid #e4e4ea}
+#pg-sales .sl-scroll{overflow-x:auto}
+#pg-sales .sl-empty{background:#fff;border:1.5px dashed #d4d4dc;border-radius:16px;padding:22px;color:#3f3f46;font-size:15px}
+#pg-sales svg text{font-family:inherit}
+#pg-sales .lg{display:flex;gap:14px;font-size:12.5px;color:#55555f;margin-top:6px}
+#pg-sales .lg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+</style>
+<script id="slJs">
+/* ===== SALES: real SmartMoving Smart Insights numbers — bookings, booking rate, team, lead sources, lost reasons.
+   Totals only (no customer details). Filled from a logged-in SmartMoving page (Firehouse extension sends type "sm-sales"). ===== */
+(()=>{ const sec=document.getElementById("pg-sales"); if(!sec||typeof api!=="function") return;
+  const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const $=n=>"$"+Math.round(+n||0).toLocaleString(), N=n=>Math.round(+n||0).toLocaleString(), P=n=>Math.round((+n||0)*100)+"%";
+  const mins=m=>m==null?"—":m<60?Math.round(m)+" min":m<1440?(m/60).toFixed(1)+" hrs":(m/1440).toFixed(1)+" days";
+  const TEAM=["shadee","briana","brianna","zenobia","dyamon"];
+  let D=null, sort="bookedTotal", dir=-1, who="all";
+  const delta=(a,b,good=1,fmt=P)=>{ if(b==null||!isFinite(b)||b===0) return ""; const ch=(a-b)/Math.abs(b); if(Math.abs(ch)<.005) return `<span>same as last month</span>`; const g=ch*good>0; return `<span class="${g?"up":"dn"}">${ch>0?"▲":"▼"} ${Math.abs(Math.round(ch*100))}%</span> vs last month`; };
+  const k=(l,v,d,cls)=>`<div class="sl-k ${cls||""}"><div class="l">${l}</div><div class="v">${v}</div><div class="d">${d||"&nbsp;"}</div></div>`;
+  function bars(list,val,lab,fmt,cls){ const mx=Math.max(1,...list.map(val)); return `<div class="hb">${list.map(x=>`<div class="r"><div class="t" title="${E(x.name||x.reason)}">${E(x.name||x.reason)}</div><div class="bar ${cls||""}"><i style="width:${Math.max(1.5,val(x)/mx*100)}%"></i></div><div class="n">${lab(x)}</div></div>`).join("")}</div>`; }
+  function monthChart(ms){ if(!ms||!ms.length) return `<p style="color:#6b6b76">No monthly numbers yet.</p>`;
+    const W=560,H=210,pl=56,pb=28,pt=10, mx=Math.max(1,...ms.map(m=>m.bookedTotal||0)); const bw=(W-pl-10)/ms.length;
+    const ticks=[0,.25,.5,.75,1].map(t=>t*mx);
+    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${ticks.map(t=>{ const y=H-pb-(t/mx)*(H-pb-pt); return `<line x1="${pl}" x2="${W}" y1="${y}" y2="${y}" stroke="#eeeef2"/><text x="${pl-6}" y="${y+4}" font-size="11" text-anchor="end" fill="#6b6b76">$${t>=1000?Math.round(t/1000)+"k":Math.round(t)}</text>`; }).join("")}
+      ${ms.map((m,i)=>{ const h=(m.bookedTotal||0)/mx*(H-pb-pt), x=pl+i*bw+bw*.18, w=bw*.64, cur=i===ms.length-1; return `<rect x="${x}" y="${H-pb-h}" width="${w}" height="${h}" rx="5" fill="${cur?"#c8102e":"#3f3f46"}"><title>${E(m.label)}: ${$(m.bookedTotal)} · ${N(m.booked)} booked</title></rect><text x="${x+w/2}" y="${H-pb-h-5}" font-size="11" text-anchor="middle" fill="#16161a" font-weight="700">${$(Math.round((m.bookedTotal||0)/1000))}k</text><text x="${x+w/2}" y="${H-8}" font-size="11.5" text-anchor="middle" fill="#55555f">${E(m.label)}${cur?" *":""}</text>`; }).join("")}</svg><div class="lg"><span><i style="background:#3f3f46"></i>Full month</span><span><i style="background:#c8102e"></i>This month so far *</span></div>`; }
+  function dayChart(a,b){ if(!a||!a.length) return ""; const W=560,H=170,pl=34,pb=24,pt=10, n=31, mx=Math.max(1,...a.map(x=>x.leads||0),...(b||[]).map(x=>x.leads||0));
+    const X=i=>pl+(i/(n-1))*(W-pl-10), Y=v=>H-pb-(v/mx)*(H-pb-pt);
+    const line=(arr,f,col,dash)=>`<polyline fill="none" stroke="${col}" stroke-width="2.4" ${dash?'stroke-dasharray="5 4"':""} points="${arr.map((x,i)=>X(+x.d.slice(8)-1)+","+Y(f(x))).join(" ")}"/>`;
+    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${[0,.5,1].map(t=>`<line x1="${pl}" x2="${W}" y1="${Y(t*mx)}" y2="${Y(t*mx)}" stroke="#eeeef2"/><text x="${pl-6}" y="${Y(t*mx)+4}" font-size="11" text-anchor="end" fill="#6b6b76">${Math.round(t*mx)}</text>`).join("")}${[1,8,15,22,29].map(d=>`<text x="${X(d-1)}" y="${H-6}" font-size="11" text-anchor="middle" fill="#55555f">${d}</text>`).join("")}${b&&b.length?line(b,x=>x.leads,"#a1a1aa",1):""}${line(a,x=>x.leads,"#3f3f46")}${line(a,x=>x.booked,"#c8102e")}</svg><div class="lg"><span><i style="background:#3f3f46"></i>New leads</span><span><i style="background:#c8102e"></i>Of those, booked</span><span><i style="background:#a1a1aa"></i>Leads last month</span></div>`; }
+  function paint(){ const S=D&&D.summary;
+    if(!S){ sec.querySelector(".sl-body").innerHTML=`<div class="sl-empty"><b>No SmartMoving sales numbers yet.</b><br>They come from SmartMoving's Smart Insights reports while you're signed in to SmartMoving. Ask CHIEF to "refresh sales" or keep SmartMoving open with the Firehouse extension.</div>`; return; }
+    const K=S.kpi||{}, Kp=S.kpiPrev||{}; const ago=S.savedAt?Math.round((Date.now()-S.savedAt)/6e4):null;
+    let team=(S.team||[]).slice(); if(who==="mine") team=team.filter(t=>TEAM.some(n=>String(t.name).toLowerCase().startsWith(n)));
+    team.sort((a,b)=>dir*(((a[sort]??-1e9)>(b[sort]??-1e9))?1:((a[sort]??-1e9)<(b[sort]??-1e9))?-1:0)*(-1)*-1);
+    const tot=team.reduce((o,t)=>{ for(const f of ["leads","sent","booked","lost","bookedTotal","calls","texts","emails","followups","open"]) o[f]=(o[f]||0)+(+t[f]||0); return o; },{});
+    const cols=[["name","Salesperson"],["leads","Leads"],["sent","Quotes sent"],["booked","Booked"],["bookedPct","Booking rate"],["lost","Lost"],["bookedTotal","Booked $"],["avg","Avg move"],["calls","Calls"],["texts","Texts"],["emails","Emails"],["followups","Follow-ups done"],["firstMin","First contact"],["open","Open estimates"]];
+    const cell=(t,c)=>c==="name"?E(t.name):c==="bookedPct"?P(t.bookedPct):c==="bookedTotal"||c==="avg"?$(t[c]):c==="firstMin"?mins(t.firstMin):N(t[c]);
+    const fun=S.funnel||[]; const f0=Math.max(1,(fun[0]||{}).n||1);
+    sec.querySelector(".sl-body").innerHTML=`
+      <div class="sl-top"><span>📅 ${E(S.range&&S.range.label||"This month")} · by date the lead came in · compared with the same days last month</span><span style="flex:1"></span><span>${ago==null?"":ago<2?"Updated just now":ago<90?`Updated ${ago} min ago`:`Updated ${Math.round(ago/60)} hrs ago`}</span></div>
+      <div class="sl-kpis">
+        ${k("Booked $",$(K.bookedTotal),delta(K.bookedTotal,Kp.bookedTotal))}
+        ${k("Booked",N(K.booked),delta(K.booked,Kp.booked))}
+        ${k("Booking rate",P(K.bookedPct),Kp.bookedPct!=null?`last month ${P(Kp.bookedPct)}`:"")}
+        ${k("Average move",$(K.avgBooking),delta(K.avgBooking,Kp.avgBooking))}
+        ${k("New leads",N(K.leads),delta(K.leads,Kp.leads))}
+        ${k("Quotes sent",N(K.sent),`${P(K.leads?K.sent/K.leads:0)} of leads`)}
+        ${k("Open estimates",N(K.openEst),`${$(K.openEstValue)} still on the table`)}
+        ${k("Follow-ups due",N(K.followDue),"open estimates with no contact in 3+ days",K.followDue>0?"alert":"")}
+        ${k("Time to first call",mins(K.firstContactMin),"typical (median) wait for a new lead",K.firstContactMin>60?"alert":"")}
+        ${k("Online bookings",N(K.online),"booked with no salesperson (online / ASH)")}
+        ${k("Lost",N(K.lost),`${P(K.leads?K.lost/K.leads:0)} of leads`)}
+        ${k("Cancelled",N(K.cancelled),"booked, then cancelled")}
+      </div>
+      <div class="sl-grid">
+        <div class="sl-card"><h3>From lead to booked<small>${E(S.range&&S.range.label||"")}</small></h3><div class="fun">${fun.map(x=>`<div class="r"><div>${E(x.label)}</div><div><div class="b" style="width:${Math.max(.5,x.n/f0*100)}%"></div></div><div class="n">${N(x.n)} <span style="color:#6b6b76;font-weight:600">${P(x.n/f0)}</span></div></div>`).join("")}</div></div>
+        <div class="sl-card"><h3>Booked dollars by month<small>from SmartMoving Sales Person Performance</small></h3>${monthChart(S.months)}</div>
+      </div>
+      <div class="sl-card" style="margin-bottom:14px"><h3>The team<small>${E(S.range&&S.range.label||"")} · tap a column to sort</small></h3>
+        <div class="sl-top" style="margin-bottom:6px"><button class="pill ${who==="all"?"on":""}" data-slwho="all">Everyone who books</button><button class="pill ${who==="mine"?"on":""}" data-slwho="mine">Shadee, Brianna, Zenobia, Dyamon</button></div>
+        <div class="sl-scroll"><table class="sl-t"><thead><tr>${cols.map(([c,l])=>`<th data-slsort="${c}">${l}${sort===c?(dir<0?" ▼":" ▲"):""}</th>`).join("")}</tr></thead><tbody>${team.map(t=>`<tr>${cols.map(([c])=>`<td>${cell(t,c)}</td>`).join("")}</tr>`).join("")}<tr class="tot"><td>Total</td><td>${N(tot.leads)}</td><td>${N(tot.sent)}</td><td>${N(tot.booked)}</td><td>${P(tot.leads?tot.booked/tot.leads:0)}</td><td>${N(tot.lost)}</td><td>${$(tot.bookedTotal)}</td><td>${$(tot.booked?tot.bookedTotal/tot.booked:0)}</td><td>${N(tot.calls)}</td><td>${N(tot.texts)}</td><td>${N(tot.emails)}</td><td>${N(tot.followups)}</td><td></td><td>${N(tot.open)}</td></tr></tbody></table></div></div>
+      <div class="sl-grid">
+        <div class="sl-card"><h3>New leads each day<small>${E(S.range&&S.range.label||"")}</small></h3>${dayChart(S.daily,S.dailyPrev)}</div>
+        <div class="sl-card"><h3>How they came in<small>leads by referral source</small></h3>${bars((S.sources||[]).slice().sort((a,b)=>b.leads-a.leads).slice(0,10),x=>x.leads,x=>`${N(x.leads)} · ${P(x.leads?x.booked/x.leads:0)} book`,null,"g")}</div>
+        <div class="sl-card"><h3>Referral sources that pay<small>booked $ by source</small></h3>${bars((S.sources||[]).filter(x=>x.value>0).sort((a,b)=>b.value-a.value).slice(0,10),x=>x.value,x=>$(x.value))}</div>
+        <div class="sl-card"><h3>Why we lost them<small>SmartMoving lost reasons</small></h3>${bars((S.lost||[]).slice().sort((a,b)=>b.count-a.count).slice(0,10),x=>x.count,x=>`${N(x.count)} · ${P(x.pct)}`,null,"g")}</div>
+      </div>`; }
+  async function load(){ try{ D=await api("/api/sales"); }catch(x){ D=null; } paint(); }
+  sec.insertAdjacentHTML("beforeend",`<div class="sl-body"></div>`);
+  sec.addEventListener("click",e=>{ const t=e.target; const s=t.closest("[data-slsort]"); if(s){ const c=s.dataset.slsort; if(sort===c) dir=-dir; else { sort=c; dir=c==="name"?1:-1; } paint(); return; }
+    const w=t.closest("[data-slwho]"); if(w){ who=w.dataset.slwho; paint(); } });
+  window.addEventListener("message",e=>{ const d=e.data; if(d&&d.source==="firehouse-ext"&&d.type==="sm-sales"&&d.summary&&(e.origin===location.origin||e.origin==="https://claude.ai")){ api("/api/sales",{method:"PUT",body:{summary:d.summary}}).then(load).catch(()=>{}); } });
+  let wasOn=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!wasOn) load(); wasOn=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
+  if(sec.classList.contains("on")) load();
+})();
+</script>
+
 </body>
 </html>

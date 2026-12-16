@@ -20,10 +20,11 @@ import * as progress from "../netlify/functions/progress.mjs";
 import * as agents from "../netlify/functions/agents.mjs";
 import * as forms from "../netlify/functions/forms.mjs";
 import * as reviews from "../netlify/functions/reviews.mjs";
+import * as sales from "../netlify/functions/sales.mjs";
 import * as vaults from "../netlify/functions/vaults.mjs";
 import { runAlerts } from "../netlify/functions/alerts.mjs";
 
-const ROUTES = [app, checkin, claims, confirmations, devices, eqevent, files, fleetWebhook, fuelcards, notifications, v1, vaults, progress, reviews, agents, forms]
+const ROUTES = [app, checkin, claims, confirmations, devices, eqevent, files, fleetWebhook, fuelcards, notifications, v1, vaults, progress, reviews, agents, forms, sales]
   .flatMap((m) => [].concat((m.config && m.config.path) || []).map((p) => ({ p, h: m.default })));
 function route(path) {
   for (const r of ROUTES) {
