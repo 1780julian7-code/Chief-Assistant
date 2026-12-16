@@ -4230,7 +4230,7 @@ body.pro .mnav button.on,body.pro .mnav button.on span{color:#ff6b70!important}
     {id:"inbox", title:"Inbox", sub:"Your Outlook email. Tap a message to read it and reply.", panel:"p-inbox"},
     {id:"notes", title:"Notes", sub:"Notes you've written down.", panel:"p-notes"},
     {id:"documents", title:"Documents", sub:"Files and links (estimates, contracts, claims forms, photos), kept with each job."},
-    {id:"tips", title:"Moving Tips", sub:"Advice from top moving companies to share with customers and crews."},
+    {id:"tips", title:"Moving Tips", sub:"Firehouse Movers' own tips to share with customers and crews."},
     {id:"motivation", title:"Daily Motivation", sub:"A quote, a verse, a safety tip and a customer-service tip for the crew, new every day."},
     {id:"music", title:"Music", sub:"Spotify: what's playing, search and moods.", panel:"p-music"},
     {id:"settings", title:"Settings", sub:"How CHIEF talks to you, what it's connected to, and your account."}
@@ -4955,139 +4955,26 @@ body.pro #bubbles .bubble.dc-tile{--acc:#14b8a6}
 @media (max-width:900px){ .tp-grid{grid-template-columns:1fr} #pg-tips .pg-head{flex-direction:column;align-items:stretch} }
 </style>
 <script>
-/* ===== MOVING TIPS: advice from top moving companies (reworded), grouped for customers and crews ===== */
+/* ===== MOVING TIPS: Firehouse Movers' own tips, grouped for customers and crews (other companies' tips removed) ===== */
 (()=>{
   const $=id=>document.getElementById(id);
   const sec=$("pg-tips"); if(!sec || sec.dataset.ready) return; sec.dataset.ready="1";
   const E=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const say=m=>{ try{ toast(m); }catch(e){} };
-  const SRC={
-    UVL:["United Van Lines","https://www.unitedvanlines.com/moving-tips"],
-    MAY:["Mayflower","https://mayflower.com/moving-tips/blog/move-out-day"],
-    ALL:["Allied","https://allied.com/moving-resources/moving-preparation/packing-tips-from-the-pros"],
-    ALB:["Allied","https://www.allied.com/moving-tips/packing-tips-bedroom-bathroom.aspx"],
-    TMT:["Two Men and a Truck","https://twomenandatruck.com/es/node/27355"],
-    TMC:["Two Men and a Truck","https://movingblog.twomenandatruck.ca/how-to-pack-it-all-up-like-a-professional/"],
-    TMK:["Two Men and a Truck","https://twomenandatruck.com/packing-tips"],
-    NAV:["North American","https://www.northamerican.com/moving-help/packing-tips"],
-    MOB:["Moishe's Moving","https://www.moishes.com/how-to-use-moving-blankets/"],
-    MOW:["Moishe's Moving","https://www.moishes.com/how-to-wrap-furniture-for-moving/"],
-    HHE:["HireAHelper","https://blog.hireahelper.com/tag/moving-equipment/"],
-    HHS:["HireAHelper","https://blog.hireahelper.com/tag/saran-wrap/"],
-    HHD:["HireAHelper","https://blog.hireahelper.com/how-to-use-a-dolly-like-the-pros/"],
-    HHR:["HireAHelper","https://blog.hireahelper.com/tag/rental-truck/"],
-    HHM:["HireAHelper","https://www.hireahelper.com/advice/how-to-move-heavy-furniture-up-stairs/"],
-    HHL:["HireAHelper","https://www.hireahelper.com/advice/what-order-should-you-load-a-moving-truck/"],
-    HHA:["HireAHelper","https://www.hireahelper.com/movers-academy/on-the-job/loading-basics-pro-tips/"],
-    HHP:["HireAHelper","https://www.hireahelper.com/advice/how-to-pack-a-moving-truck/"],
-    XSP:["Extra Space Storage","https://www.extraspace.com/moving/guides/packing/best-way-to-pack-furniture/"],
-    UHB:["U-Haul","https://www.uhaul.com/blog/?p=38370"],
-    UHL:["U-Haul","https://www.uhaul.com/Tips/Packing/How-To-Load-A-15-Foot-U-Haul-Truck-36519/"],
-    UMH:["U-Haul Moving Help","https://www.movinghelp.com/move/?p=21924"],
-    MBF:["moveBuddha","https://www.movebuddha.com/?p=15060"],
-    MBT:["moveBuddha","https://www.movebuddha.com/?p=14295"],
-    BEK:["Bekins","https://www.bekins.com/?p=11078"],
-    EEW:["E.E. Ward Moving","https://eeward.com/blog/how-to-move-heavy-furniture"],
-    CUB:["CubeSmart","https://cubesmart.com/blog/your-life/6-tips-for-moving-heavy-furniture"],
-    CAF:["ConsumerAffairs","https://www.consumeraffairs.com/movers/how-to-move-heavy-furniture.html"],
-    CAS:["ConsumerAffairs","https://www.consumeraffairs.com/movers/moving-safety-tips.html"],
-    CAT:["ConsumerAffairs","https://www.consumeraffairs.com/movers/how-to-pack-a-moving-truck.html"],
-    AMS:["All My Sons","https://www.allmysons.com/tennessee/knoxville/the-safest-ways-to-move-heavy-furniture.aspx"],
-    BAL:["Ballards Removals","https://www.ballards-move.co.uk/?p=4687"],
-    PUB:["Public Storage","https://www.publicstorage.com/ca/en/blog/moving/how-to-move-heavy-furniture-like-a-pro.html"],
-    MAD:["MoveAdvisor","https://moveadvisor.com/move/how-to-load-a-moving-truck/"],
-    BEL:["Bellhop","https://www.getbellhops.com/blog/?p=103651"],
-    ATK:["Airtasker","https://www.airtasker.com/us/guides/lifting-moving-safety-tips"]
-  };
+  const SRC={};;
   const CATS=[
-    {id:"plan",t:"Planning ahead",ic:"🗓",k:"#3b82f6",tips:[
-      ["Book movers as early as possible. May through September is the busy season and dates fill up fast.","UVL"],
-      ["Reserve the moving company at least 2 to 4 weeks before move day so the date is guaranteed.","TMC"],
-      ["Keep quotes, receipts, checklists and contacts together in one folder.","UVL"],
-      ["File a change of address with USPS early. Mail forwarding can take up to two weeks to start.","UVL"],
-      ["Schedule utilities to shut off after move-out and to turn on at the new home before you arrive.","UVL"],
-      ["Only buy groceries you'll use before the move, and donate what's left.","UVL"],
-      ["Line up a sitter for kids and pets on moving day so you can focus on the move.","MAY"],
-      ["Get rid of things the truck can't carry, like cleaning chemicals and propane tanks.","MAY"]]},
-    {id:"pack",t:"Packing basics",ic:"📦",k:"#f59e0b",tips:[
-      ["Declutter room by room before packing: toss it, donate it or sell it.","UVL"],
-      ["Pack out-of-season and rarely used things first, and leave everyday items for last.","ALL"],
-      ["The heavier the item, the smaller the box. Save big boxes for light things like linens and pillows.","TMT"],
-      ["Keep each box to one room. Don't mix items from different rooms.","TMT"],
-      ["Label every box with its room, and mark fragile boxes on several sides and the top.","UVL"],
-      ["Use new, sturdy boxes. Used or grocery-store boxes are weaker and can carry pests.","TMT"],
-      ["Seal boxes with real packing tape, not duct tape, and reinforce the bottom of heavy boxes.","TMT"],
-      ["Fill boxes firmly so nothing shifts, but don't overload them. The lid should close flat.","ALL"],
-      ["Pack cleaning supplies in their own clearly labeled box.","UVL"],
-      ["Bag furniture screws and hardware, label the bag and tape it to the piece it belongs to.","ALL"],
-      ["Take photos of electronics hookups and furniture before taking them apart, so putting them back together is easy.","UVL"],
-      ["Wind up cords and fasten them, and pack them with the device they go with.","NAV"]]},
-    {id:"fragile",t:"Fragile items and kitchen",ic:"🍽",k:"#ec4899",tips:[
-      ["Start the kitchen early. It takes the longest because almost everything has to be wrapped one piece at a time.","TMK"],
-      ["Put 2 to 3 inches of crumpled paper in the bottom of every box of breakables.","ALL"],
-      ["Wrap each fragile item on its own. Tissue or paper towels work well for fine china and crystal.","ALL"],
-      ["Heaviest pieces on the bottom, lightest on top, and fill the gaps in each layer with crushed paper.","ALL"],
-      ["Stand plates on edge in the box instead of stacking them flat.","UVL"],
-      ["Put small fragile items in small boxes, then pack those small boxes inside a bigger one.","ALL"],
-      ["Use towels and linens as padding. It protects items and saves space.","UVL"],
-      ["Keep fine jewelry and valuables with you. Never pack them on the truck.","ALB"]]},
-    {id:"pad",t:"How movers pad and wrap furniture",ic:"🧣",k:"#a855f7",tips:[
-      ["Wrap couches, dressers, wood and glass tables, appliances, TVs, mirrors and artwork in moving pads before they leave the house.","MOB"],
-      ["Pads protect the home too: they keep furniture from hitting walls, door frames and floors on the way out.","MOB"],
-      ["Hold pads in place with stretch wrap or tape. Rubber moving bands also work and can be reused.","HHE"],
-      ["Stretch wrap does not replace pads. Use it on top of them.","HHE"],
-      ["Never put stretch wrap straight onto wood or finished surfaces. Pad the piece first.","HHS"],
-      ["Upholstered pieces: cover them completely with pads and use plastic only to hold things steady. Don't seal fabric airtight for a long time.","MOW"],
-      ["Stretch wrap keeps couch fabric clean and free of tears, and holds drawers and cabinet doors shut.","XSP"],
-      ["Not sure how many pads a piece needs? Bring extra. Too many is always better than too few.","HHE"],
-      ["Pad wooden furniture before it goes on a hand truck, so the metal plate doesn't scratch it.","HHD"],
-      ["In the truck, pads also separate pieces from each other and fill empty spaces.","MOB"]]},
-    {id:"furn",t:"Handling furniture",ic:"🛋",k:"#F5B301",tips:[
-      ["Walk the route first and clear it before carrying anything big.","EEW"],
-      ["Measure the furniture and the doorways and hallways it has to go through.","HHM"],
-      ["Doorways and railings are where furniture gets damaged most often, so slow down there.","CUB"],
-      ["Estimate weight before lifting: about 7 lbs per cubic foot of furniture, up to 10 lbs for sturdier pieces. Plan enough people for it.","BEK"],
-      ["Dressers: empty the drawers and take them out to make the piece lighter. If items stay inside, stretch-wrap the drawers. If drawers stay in, wrap the whole dresser so they can't slide open.","UHB"],
-      ["Take dresser mirrors off and pack them separately.","HHR"],
-      ["Couches through narrow doors: take off the legs and cushions first.","MBF"],
-      ["Use a furniture or appliance dolly and moving straps for heavy pieces.","UMH"],
-      ["Strap tall items like refrigerators and dressers to the hand truck before rolling them.","HHD"]]},
-    {id:"lift",t:"Lifting safely",ic:"💪",k:"#eab308",tips:[
-      ["Lift with your legs, not your back: squat down, keep your back straight and core tight, then push up.","CAF"],
-      ["Keep the item close to your body.","CAS"],
-      ["Don't twist your upper body while holding something heavy.","BAL"],
-      ["Couches, dressers and appliances are two-person jobs. Talk through every step out loud. A silent lift is a dangerous one.","EEW"],
-      ["Lifting straps or shoulder dollies let two people carry very heavy pieces like filing cabinets.","AMS"],
-      ["Wear shoes with good grip and thick gloves.","ATK"],
-      ["If a box is too heavy to lift safely, split it into two boxes.","PUB"]]},
-    {id:"load",t:"Loading the truck",ic:"🚛",k:"#64748b",tips:[
-      ["Load the heaviest items first, against the front wall by the cab: appliances, dressers and heavy boxes.","HHL"],
-      ["Build tight floor-to-ceiling tiers, heavy items on the bottom and lighter ones on top.","UHL"],
-      ["Balance the weight side to side. If the fridge goes on the left, put another heavy piece on the right.","HHP"],
-      ["Strap off the load as you go, about every four feet, instead of waiting until the truck is full.","HHA"],
-      ["Use ratchet straps or heavy rope. Bungee cords aren't strong enough for a full truck.","HHP"],
-      ["Stand sofas, headboards and mattresses upright along the long walls and strap them to the sides.","MAD"],
-      ["Bag mattresses and carry them on edge along a side wall, strapped so they can't tip.","BEL"],
-      ["Fill gaps with pads, blankets and soft items so nothing can shift.","MBT"],
-      ["Stack boxes in columns and stretch-wrap each finished section into a block.","CAT"]]},
-    {id:"appl",t:"Appliances",ic:"🔌",k:"#14b8a6",tips:[
-      ["Empty and unplug the fridge and freezer at least a day before the move so they can defrost and dry.","MAY"],
-      ["Get the washer and dryer ready (or serviced) before moving day.","MAY"],
-      ["Take photos of appliance hookups before disconnecting them.","UVL"]]},
-    {id:"day",t:"Moving day",ic:"🚚",k:"#ef4444",tips:[
-      ["Have every box packed, taped and ready before the movers arrive.","MAY"],
-      ["Clear hallways and paths so the crew can get to the truck easily.","MAY"],
-      ["Pack a bag for each person with clothes, toiletries, medicine and chargers, and keep it in a closet marked \"Do not pack\".","MAY"],
-      ["Make a first-night box (toilet paper, soap, water, first-aid kit, paper plates) and load it last.","MAY"],
-      ["Keep drinks and snacks handy for the crew, especially on hot days.","MAY"],
-      ["Load big items first, fill the gaps with boxes, and stack boxes of the same size together.","UVL"],
-      ["Charge phones and devices the night before, and wear comfortable clothes for the weather.","MAY"],
-      ["Renting? Photograph the empty home to record its condition.","UVL"],
-      ["Do a final walk-through: closets, cabinets, garage, attic and shed.","MAY"]]},
-    {id:"after",t:"At the new home",ic:"🏠",k:"#22c55e",tips:[
-      ["Give the crew a simple room map so every box goes straight to the right room.","UVL"],
-      ["Use the photos you took to reconnect electronics and put furniture back together.","UVL"]]}
+    {id:"plan",t:"Planning ahead",ic:"🗓",k:"#3b82f6",tips:[]},
+    {id:"pack",t:"Packing basics",ic:"📦",k:"#f59e0b",tips:[]},
+    {id:"fragile",t:"Fragile items and kitchen",ic:"🍽",k:"#ec4899",tips:[]},
+    {id:"pad",t:"How movers pad and wrap furniture",ic:"🧣",k:"#a855f7",tips:[]},
+    {id:"furn",t:"Handling furniture",ic:"🛋",k:"#F5B301",tips:[]},
+    {id:"lift",t:"Lifting safely",ic:"💪",k:"#eab308",tips:[]},
+    {id:"load",t:"Loading the truck",ic:"🚛",k:"#64748b",tips:[]},
+    {id:"appl",t:"Appliances",ic:"🔌",k:"#14b8a6",tips:[]},
+    {id:"day",t:"Moving day",ic:"🚚",k:"#ef4444",tips:[]},
+    {id:"after",t:"At the new home",ic:"🏠",k:"#22c55e",tips:[]}
   ];
+  // only Firehouse Movers' own tips: the tips copied from other moving companies were removed (Dec 16 2026)
   let cat="all", q="";
   const MYCAT={id:"mine",t:"Firehouse Movers tips",ic:"⭐",k:"#e10600"};
   const mine=()=>{ if(!Array.isArray(state.tips)) state.tips=[]; return state.tips; };
@@ -5096,7 +4983,7 @@ body.pro #bubbles .bubble.dc-tile{--acc:#14b8a6}
   const used=[...new Set(CATS.flatMap(c=>c.tips.map(t=>SRC[t[1]][0])))];
   const links=[...new Map(CATS.flatMap(c=>c.tips.map(t=>SRC[t[1]])).map(s=>[s[0],s])).values()];
   sec.insertAdjacentHTML("beforeend",`
-    <div class="tp-src">Reworded from advice published by moving companies and moving guides (${links.slice(0,5).map(s=>E(s[0])).join(", ")} and more). Each tip shows its source: tap the tag to read the original. Add your own with <b>＋ Add my tip</b>; they're marked <span class="tp-own">Firehouse Movers</span>. Copy a section to paste into a customer email or text.</div>
+    <div class="tp-src">Firehouse Movers' own tips for customers and crews. Add one with <b>＋ Add my tip</b> and pick a section; copy a section to paste into a customer email or text.</div>
     <div class="tp-bar"><input id="tpQ" type="search" placeholder="Search tips (e.g. dishes, fridge, labels)"></div>
     <div class="tp-chips" id="tpChips"></div>
     <div class="tp-grid" id="tpGrid"></div>`);
@@ -5117,7 +5004,7 @@ body.pro #bubbles .bubble.dc-tile{--acc:#14b8a6}
     $("tpGrid").innerHTML=cards.length?cards.map(({c,items})=>`<div class="tp-card" style="--k:${c.k}"><div class="tp-h"><span class="ic">${c.ic}</span><b>${E(c.t)}</b><span class="n">${items.length}</span><button class="dc-btn sm" type="button" data-tp="copy" data-id="${c.id}">⧉ Copy</button></div><ul class="tp-list">${items.map(t=>t.mine
         ?`<li class="mine"><div>${hl(t.t)}<span class="tp-own">Firehouse Movers</span>${t.why?`<span class="tp-why">${hl(t.why)}</span>`:""}${docPills(t.docs)}</div><span class="tp-ed"><button type="button" class="dc-btn sm" data-tp="edit" data-id="${E(t.mine)}" aria-label="Edit tip">✎</button><button type="button" class="dc-btn sm dan" data-tp="del" data-id="${E(t.mine)}" aria-label="Delete tip">🗑</button></span></li>`
         :`<li><div>${hl(t.t)}<a class="tp-tag" href="${E(t.src[1])}" target="_blank" rel="noopener">${E(t.src[0])}</a></div></li>`).join("")}</ul></div>`).join("")
-      :`<div class="tp-none">${q?`No tips match "${E(q)}".`:"No tips here yet."}</div>`;
+      :`<div class="tp-none">${q?`No tips match "${E(q)}".`:"No tips yet. Tap <b>＋ Add my tip</b> to write Firehouse Movers' first one."}</div>`;
   }
   const allDocs=()=>Array.isArray(state.docs)?state.docs:[];
   const tipDocs=ids=>(ids||[]).map(id=>allDocs().find(d=>d.id===id)).filter(Boolean);
