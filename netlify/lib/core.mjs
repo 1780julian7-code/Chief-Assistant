@@ -453,7 +453,21 @@ export function agentOf(kind, title) {
 export async function deskLoad() { return (await strongStore().get("agent-desk", { type: "json" })) || { reports: [], status: {}, briefs: [] }; }
 export async function deskSave(d) { const cut = Date.now() - 7 * 864e5; d.reports = (d.reports || []).filter((r) => r.at > cut).slice(0, 400); await strongStore().setJSON("agent-desk", d); }
 export function fileReport(desk, agent, r) {
-  (desk.reports = desk.reports || []).unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), agent, level: r.level || "info", title: String(r.title || "").slice(0, 160), text: String(r.text || "").slice(0, 1200), link: r.link || "" });
+  const reps = (desk.reports = desk.reports || []);
+  const title = String(r.title || "").slice(0, 160), text = String(r.text || "").slice(0, 1200);
+  // one thing, one report: updates about the same truck/trailer or the same customer within 15 minutes are merged
+  const subj = (t) => { const u = String(t).match(/\b(BOX\s*TRK(?:\s*\d{1,3})?|TRK\s*\d{1,3}|TRL\s*\d{1,3})\b/i); if (u) return u[1].toUpperCase().replace(/\s+/g, " ");
+    const n = String(t).split(":").slice(-1)[0].replace(/[^\w\s&'.-]/g, " ").replace(/\s+/g, " ").trim().toLowerCase(); return n.length >= 4 && n.length <= 60 ? n : ""; };
+  const k = subj(title), rank = (t) => (/fixed|✅|resolved/i.test(t) ? 3 : /⚠|problem|out of service|🚨/i.test(t) ? 2 : 1);
+  const prev = k && reps.find((x) => x.agent === agent && Date.now() - x.at < 15 * 60e3 && x.subj === k);
+  if (prev) {
+    const lines = new Set(String(prev.text || "").split("\n").filter(Boolean)); for (const l of text.split("\n")) if (l.trim()) lines.add(l);
+    prev.text = [...lines].join("\n").slice(0, 1600); prev.n = (prev.n || 1) + 1; prev.at = Date.now();
+    if (rank(title) >= rank(prev.title)) prev.title = title; if (r.level === "urgent") prev.level = "urgent"; if (r.link) prev.link = r.link;
+    reps.splice(reps.indexOf(prev), 1); reps.unshift(prev); return prev;
+  }
+  const rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), agent, level: r.level || "info", title, text, link: r.link || "", subj: k };
+  reps.unshift(rec); return rec;
 }
 export async function notify({ title, message, callName, callPhone, click, clickLabel, kind, once }) {
   const sent = [];
