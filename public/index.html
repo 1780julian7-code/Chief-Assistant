@@ -10245,7 +10245,7 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
     const lead=(D.store&&D.store.leadership)||DEF_LEAD, isLead=p=>lead.some(l=>window.samePerson?window.samePerson(l.name,p.name):l.name.toLowerCase()===p.name.toLowerCase());
     return ps.filter(p=>!isLead(p)).map(p=>{ const f=p.file||{}, qs=f.quals||{}, tr=(f.trainings||[]).map(t=>t.date).sort().pop()||"";
       const top=Q.slice(0,4).find(([k])=>qs[k]); const flagged=Object.entries(qs).filter(([,v])=>v&&v.expires&&v.expires<today()).map(([k])=>k);
-      const llc=/llc/i.test(p.company||""); return {...p,qs,top:top?top[0]:"none",lastTr:tr,flagged,title:f.title||"",photo:f.photo||"",llc,coName:llc?(p.llcCo||"LLC · company not set"):"Firehouse Movers"}; }); }
+      const llc=/llc/i.test(p.company||""); return {...p,qs,top:top?top[0]:"none",lastTr:tr,flagged,title:f.title||"",photo:f.photo||"",llc,coName:llc?(p.llcCo&&!/^\s*llc\s*$/i.test(p.llcCo)?p.llcCo:"LLC · company not set"):"Firehouse Movers"}; }); }
   const weeks=d=>{ if(!d) return "No training on file"; const w=Math.floor((Date.now()-Date.parse(d+"T12:00"))/(7*864e5)); return w<1?"Trained this week":`Last trained ${w} week${w===1?"":"s"} ago`; };
   async function face(id){ if(FACE[id]) return FACE[id]; try{ const r=await api("/api/progress/face?id="+encodeURIComponent(id)); if(r&&r.data) FACE[id]=r.data; }catch(e){} return FACE[id]||""; }
   function avatar(p,big){ return `<span class="av ${big?"big":""}" data-efphoto="${E(p.name)}" title="Add or change photo">${p.photo?`<img data-face="${E(p.photo)}" alt="">`:E(ini(p.name))}</span>`; }
