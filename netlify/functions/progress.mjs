@@ -24,6 +24,7 @@ async function crewDays() {
   return { days, today };
 }
 
+const QUALS = ["trainer", "lead", "verified", "warehouse", "driver"];
 const LOGS = { writeup: "writeups", review: "perfReviews", training: "trainings", attendance: "attendance" };
 export const DEF_W = { inspections: 20, claims: 20, attendance: 20, reviews: 20, training: 10, writeups: 10 };
 const nk = (x) => { const w = String(x || "").replace(/^[\s*]+/, "").replace(/^(A&H|AMG|JNM|STJ)\s+/i, "").replace(/\(.*?\)/g, " ").trim().toLowerCase().split(/\s+/).filter(Boolean); return w.length ? w[0] + (w[1] ? " " + w[1][0] : "") : ""; };
@@ -67,6 +68,14 @@ export default async (req) => {
       if (b.checks && typeof b.checks === "object") for (const [c, v] of Object.entries(b.checks)) { if (v) p.checks[s(c, 80)] = Date.now(); else delete p.checks[s(c, 80)]; }
       if (b.company !== undefined) { const c = s(b.company, 40); if (c) p.company = c; else delete p.company; (p.history = p.history || []).push({ at: Date.now(), from: "", to: c === "fh" ? "Moved to Firehouse Movers" : c ? "Moved to LLC · " + c : "Company set back to automatic" }); }
       if (b.note) p.notes.unshift({ at: Date.now(), text: s(b.note, 500), by: s(b.by, 40) });
+      // employee file: certifications ({trainer, lead, verified, warehouse, driver}: {at, expires}), job title, phone, profile photo
+      if (b.quals && typeof b.quals === "object") { p.quals = p.quals || {};
+        for (const k of QUALS) if (k in b.quals) { const v = b.quals[k]; if (!v) delete p.quals[k]; else p.quals[k] = { at: /^\d{4}-\d{2}-\d{2}$/.test(v.at || "") ? v.at : (p.quals[k] && p.quals[k].at) || dateToLocal(new Date()).slice(0, 10), expires: /^\d{4}-\d{2}-\d{2}$/.test(v.expires || "") ? v.expires : "" }; } }
+      if (b.title !== undefined) p.title = s(b.title, 60);
+      if (b.phone !== undefined) p.phone = s(b.phone, 30);
+      if (b.photo) { const data = String(b.photo); if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(data) || data.length > 600000) return json({ error: "photo too big or not an image" }, 400);
+        const id = crypto.randomUUID().slice(0, 12); if (p.photo) await st.delete("emp-face:" + p.photo).catch(() => {}); await st.setJSON("emp-face:" + id, { data }); p.photo = id; }
+      if (b.removePhoto && p.photo) { await st.delete("emp-face:" + p.photo).catch(() => {}); delete p.photo; }
       // write-ups, reviews, trainings and attendance (each counts in the person's score)
       if (b.log && LOGS[b.log.kind]) { const L = b.log, arr = p[LOGS[L.kind]] = p[LOGS[L.kind]] || [];
         arr.unshift({ id: crypto.randomUUID().slice(0, 10), at: Date.now(), by: s(b.by, 40), date: /^\d{4}-\d{2}-\d{2}$/.test(L.date || "") ? L.date : dateToLocal(new Date()).slice(0, 10),
@@ -108,6 +117,12 @@ export default async (req) => {
     // remove an employee from Crew Progress (their file is kept, so they can be restored) / restore them
     if (b.remove) { P.removed = P.removed || {}; P.removed[s(b.remove, 60).toLowerCase()] = { name: s(b.remove, 60), aliases: (b.aliases || []).map((x) => s(x, 60)).slice(0, 10), at: Date.now(), by: s(b.by, 40) }; await st.setJSON(KEY, P); return json({ ok: true }); }
     if (b.restore) { P.removed = P.removed || {}; delete P.removed[s(b.restore, 60).toLowerCase()]; await st.setJSON(KEY, P); return json({ ok: true }); }
+    // add someone to the employee files by hand (new hire, office, warehouse)
+    if (b.addPerson && b.addPerson.name) { const nm = s(b.addPerson.name, 60).trim(), k = nm.toLowerCase(); const p = P.people[k] || (P.people[k] = { name: nm, checks: {}, notes: [] });
+      Object.assign(p, { added: Date.now(), title: s(b.addPerson.title, 60), company: s(b.addPerson.company, 40), phone: s(b.addPerson.phone, 30) });
+      if (P.removed) delete P.removed[k]; await st.setJSON(KEY, P); return json({ ok: true, person: p }); }
+    // leadership shown at the top of the employee files
+    if (Array.isArray(b.leadership)) { P.leadership = b.leadership.slice(0, 12).map((x) => ({ name: s(x && x.name, 60), title: s(x && x.title, 60) })).filter((x) => x.name); await st.setJSON(KEY, P); return json({ ok: true, leadership: P.leadership }); }
     // scoring settings (weights, tiers, days counted)
     if (b.scoring && typeof b.scoring === "object") { const c = b.scoring, w = c.weights || {};
       P.scoring = { days: [30, 60, 90, 180].includes(+c.days) ? +c.days : 90, weights: Object.fromEntries(Object.keys(DEF_W).map((k) => [k, Math.max(0, Math.min(100, Math.round(+w[k] || 0)))])),
@@ -136,6 +151,7 @@ export default async (req) => {
   const qs = new URL(req.url).searchParams;
   if (qs.get("attcheck")) { const d = /^\d{4}-\d{2}-\d{2}$/.test(qs.get("attcheck")) ? qs.get("attcheck") : dateToLocal(new Date()).slice(0, 10); return json(await attendanceCheck(d)); }
   const url = new URL(req.url);
+  if (url.pathname.endsWith("/face")) { const id = s(url.searchParams.get("id"), 20); const d = id ? await st.get("emp-face:" + id, { type: "json" }) : null; return d ? json({ data: d.data }) : json({ error: "not found" }, 404); }
   if (url.pathname.endsWith("/doc")) { const id = s(url.searchParams.get("id"), 20); const d = id ? await st.get("emp-doc:" + id, { type: "json" }) : null; return d ? json({ data: d.data }) : json({ error: "not found" }, 404); }
   if (url.pathname.endsWith("/photo")) { const id = s(url.searchParams.get("id"), 20); const ph = id ? await st.get("gift-photo:" + id, { type: "json" }) : null; return ph ? json({ data: ph.data }) : json({ error: "not found" }, 404); }
   const [P, { days }, cd] = await Promise.all([load(), crewDays(), claimsData()]);
@@ -166,4 +182,4 @@ export default async (req) => {
   return json({ store: P, days, claims, reviews, stages: STAGES, scoring: Object.assign({ days: 90, weights: DEF_W, tiers: { gold: 85, silver: 70, bronze: 55 } }, P.scoring || {}), roster: (state.crew || []).map((c) => ({ name: c.name, short: c.short || "", role: c.role || "", company: c.company || "" })) });
 };
 
-export const config = { path: ["/api/progress", "/api/progress/photo", "/api/progress/doc"] };
+export const config = { path: ["/api/progress", "/api/progress/photo", "/api/progress/doc", "/api/progress/face"] };
