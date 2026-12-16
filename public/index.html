@@ -9808,6 +9808,7 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
 #prBg #prBox .gf input:not([type=checkbox]){padding:7px 8px!important;border:1px solid #d4d4dc!important;border-radius:7px!important;font:inherit;font-size:13px!important;color:#16161a!important;background:#fff!important;-webkit-text-fill-color:#16161a}
 #prBg #prBox .gf input::placeholder{color:#8a8a96!important;-webkit-text-fill-color:#8a8a96}
 #prBox .gf label.gr{flex-direction:row;align-items:center;font-weight:600;color:#16161a;font-size:12.5px;gap:6px;margin:3px 0}
+#prBox .gm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:6px 0 10px}#prBox .gm-f{position:relative;margin:0;background:#f6f6f8;border:1px solid #e4e4ea;border-radius:10px;overflow:hidden}#prBox .gm-f img{display:block;width:100%;height:120px;object-fit:cover}#prBox .gm-f figcaption{font-size:11px;color:#55555f;padding:4px 6px;line-height:1.3}#prBox .gm-f button{position:absolute;top:4px;right:4px;border:0;background:rgba(0,0,0,.55);color:#fff;border-radius:50%;width:22px;height:22px;cursor:pointer;font-size:11px}
 #prBox .gift{position:relative;border:1px solid #fde68a;border-left:4px solid #f59e0b;background:#fffbeb;border-radius:9px;padding:9px 11px;margin:8px 0;color:#16161a}
 #prBox .gift>b{display:block;font-size:14px}
 #prBox .gift small{display:block;color:#55555f;font-size:12px;margin-top:2px}
@@ -10079,6 +10080,7 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
       ${giftsHtml(p)}
       <h4>🏅 Certificates (${((f.certs)||[]).length})</h4><button class="nb" data-prcert>🏅 Make a certificate for ${E(p.name.split(" ")[0])}</button>
       ${(f.certs||[]).map(c=>`<div class="gift" style="border-left-color:#B8862B"><b>🏅 ${E(c.sub||c.title)}</b><small>${E([c.date,c.by?"given by "+c.by:""].filter(Boolean).join(" · "))}</small><button data-prcertp="${E(c.id)}" style="position:static;margin-top:6px;color:#16161a;box-shadow:0 0 0 1px #d4d4dc">🖨 Reprint</button></div>`).join("")}
+      ${gmHtml(p)}
       ${docsHtml(p)}
       <h4>🗂 Full file — everything on record</h4>
       <details class="ff"><summary>All claims (${p.claims.length})</summary>${p.claims.slice().sort((a,b)=>String(b.date||b.received).localeCompare(String(a.date||a.received))).map(c=>`<div class="clm"><b>${E(c.customer)} · ${E(c.num)}${p.claimsLead.includes(c)?" · as lead":""}</b><small>${E([c.date?dl(c.date):c.received,c.ref?"Job #"+c.ref:"",c.status].filter(Boolean).join(" · "))}</small>${(c.items||[]).length?`<small>${E(c.items.join(" · "))}</small>`:""}<small>Crew: ${E((c.people||[]).join(", "))}</small></div>`).join("")||`<div style="color:#11772c;font-weight:700">✓ No claims on record.</div>`}</details>
@@ -10088,6 +10090,14 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
       <h4>Notes</h4><textarea id="prNote" placeholder="Feedback, training done, goals…"></textarea><button class="nb" data-prnote>Add note</button>
       ${(f.notes||[]).map(n=>`<div class="note"><button data-prdel="${n.at}" title="Delete">✕</button>${E(n.text)}<small>${E(new Date(n.at).toLocaleString([],{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"}))}${n.by?" · "+E(n.by):""}</small></div>`).join("")}
       ${(f.history||[]).length?`<h4>Stage history</h4>${f.history.slice().reverse().map(h=>`<div class="note">${E(h.from||"—")} → <b>${E(h.to)}</b><small>${E(new Date(h.at).toLocaleDateString())}</small></div>`).join("")}`:""}`; loadPhotos(document.getElementById("prBox")); folderTabs(); }
+  // ---- pictures this person took and sent to the Firehouse GroupMe group ----
+  let GM=null, gmBusy=false; async function gmLoad(){ if(gmBusy) return; gmBusy=true; try{ GM=await api("/api/groupme"); }catch(e){ GM={pics:[],map:{}}; } gmBusy=false; if(open) detail(open); }
+  function gmPics(p){ if(!GM) return null; const sp=window.samePerson||((a,b)=>a.toLowerCase()===b.toLowerCase()); const uids=new Set(Object.entries(GM.map||{}).filter(([,n])=>sp(n,p.name)).map(([u])=>u)); return (GM.pics||[]).filter(x=>uids.has(x.uid)); }
+  function gmHtml(p){ const L=gmPics(p); if(L==null){ gmLoad(); return `<h4>📸 Pictures sent to GroupMe</h4><p style="color:#6b6b74;font-size:13px">Loading…</p>`; }
+    const show=L.slice(0,window.__gmAllFor===p.key?400:24);
+    return `<h4>📸 Pictures sent to GroupMe (${L.length})</h4>${L.length?`<div class="gm-grid">${show.map(x=>`<figure class="gm-f"><a href="${E(x.url)}" target="_blank" rel="noopener"><img loading="lazy" src="${E(x.url)}.preview" alt=""></a><figcaption>${E(new Date(x.at*1000).toLocaleDateString([], {month:"short",day:"numeric",year:"numeric"}))}${x.text?" · "+E(x.text.slice(0,80)):""}</figcaption><button data-gmhide="${E(x.id)}" title="Not a work photo — hide it">✕</button></figure>`).join("")}</div>${L.length>show.length?`<button class="nb" data-gmall>Show all ${L.length}</button>`:""}`:`<p style="color:#6b6b74;font-size:13px">No pictures from ${E(p.name.split(" ")[0])} in the GroupMe group yet.</p>`}`; }
+  document.addEventListener("click",async e=>{ const h=e.target.closest("#prBox [data-gmhide]"); if(h){ try{ await api("/api/groupme",{method:"POST",body:{hide:h.dataset.gmhide}}); GM.pics=GM.pics.filter(x=>x.id!==h.dataset.gmhide); toast("Hidden"); if(open) detail(open); }catch(x){} return; }
+    if(e.target.closest("#prBox [data-gmall]")){ const p=people().find(x=>x.key===open); if(p){ p.__gmAll=true; } window.__gmAllFor=open; detail(open); } });
   // ---- gift cards for good reviews, with photos ----
   const PH=window.__giftPh||(window.__giftPh={});
   async function photo(id){ if(PH[id]) return PH[id]; try{ const r=await api("/api/progress/photo?id="+encodeURIComponent(id)); if(r&&r.data) PH[id]=r.data; }catch(e){} return PH[id]||""; }
