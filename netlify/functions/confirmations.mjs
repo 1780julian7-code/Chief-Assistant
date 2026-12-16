@@ -3,7 +3,7 @@
 //   GET  /api/confirmations                      → { days: { "2026-12-12": { at, rows:[...] } }, log: { "148274-1": { how, at, note, hist } } }
 //   PUT  /api/confirmations {date, rows}         → saves SmartMoving's list for that day (sent by CHIEF when the extension reads it)
 //   POST /api/confirmations {num, how, note}     → records a follow-up: text | call | vm | noanswer | confirmed | clear
-import { json, CORS, isAppUser, isApiClient, loadState, notify, TZ } from "../lib/core.mjs";
+import { json, CORS, isAppUser, isApiClient, loadState, notify, inBackground, TZ } from "../lib/core.mjs";
 import { getStore } from "@netlify/blobs";
 
 const st = () => { try { return getStore({ name: "chief", consistency: "strong" }); } catch (e) { return getStore("chief"); } };
@@ -28,7 +28,7 @@ async function readAll() {
   return { days, log, prefs };
 }
 
-export default async (req) => {
+export default async (req, context) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (!isAppUser(req) && !isApiClient(req)) return json({ error: "wrong password" }, 401);
   if (req.method === "GET") return json(await readAll());
@@ -52,8 +52,8 @@ export default async (req) => {
         let on = true; try { const { state } = await loadState(); on = (state.settings || {}).alertCustConfirm !== false; } catch (e) {}
         if (on) {
           const site = process.env.URL || "";
-          await notify({ title: `✅ ${flipped.length === 1 ? flipped[0].name + " confirmed" : flipped.length + " customers confirmed"} · ${nice(date)}`,
-            message: flipped.map((r) => `${r.name} · ${r.type} · #${r.num}`).join("\n"), click: site ? site + "/#custconf" : "", clickLabel: "Open confirmations" }).catch(() => {});
+          await inBackground(context, () => notify({ title: `✅ ${flipped.length === 1 ? flipped[0].name + " confirmed" : flipped.length + " customers confirmed"} · ${nice(date)}`,
+            message: flipped.map((r) => `${r.name} · ${r.type} · #${r.num}`).join("\n"), click: site ? site + "/#custconf" : "", clickLabel: "Open confirmations" }));
         }
       }
     }

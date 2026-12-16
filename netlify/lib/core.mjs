@@ -469,6 +469,16 @@ export function fileReport(desk, agent, r) {
   const rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), agent, level: r.level || "info", title, text, link: r.link || "", subj: k };
   reps.unshift(rec); return rec;
 }
+// Phone alerts, texts and Fleet App pushes call other services (ntfy, Twilio, Peter's app). When one of them is slow,
+// the crew's check-in page, the equipment app or Peter's app used to wait on it and give up with an error (Netlify cuts
+// a request off at about 28 seconds, Peter's app at 8), even though CHIEF had already saved the update.
+// Now each outside call gets at most OUTSIDE_MS, and handlers answer right away and send alerts in the background.
+export const OUTSIDE_MS = 8000;
+export function inBackground(context, work) {
+  const p = Promise.resolve().then(work).catch((e) => console.log("CHIEF background alert failed", String((e && e.message) || e)));
+  if (context && typeof context.waitUntil === "function") { context.waitUntil(p); return null; }
+  return p; // no background support: the caller awaits it as before
+}
 export async function notify({ title, message, callName, callPhone, click, clickLabel, kind, once }) {
   const sent = [];
   try {
@@ -492,8 +502,8 @@ export async function notify({ title, message, callName, callPhone, click, click
     if (click) { actions.push(`view, ${asciiHeader(clickLabel || "Open")}, ${click}`); headers.Click = click; }
     else if (site) { actions.push(`view, Open CHIEF, ${site}`); headers.Click = site; }
     if (actions.length) headers.Actions = actions.join("; ");
-    const r = await fetch(`${server}/${encodeURIComponent(topic)}`, { method: "POST", headers, body: message });
-    sent.push(`ntfy:${r.status}`);
+    try { const r = await fetch(`${server}/${encodeURIComponent(topic)}`, { method: "POST", headers, body: message, signal: AbortSignal.timeout(OUTSIDE_MS) }); sent.push(`ntfy:${r.status}`); }
+    catch (e) { sent.push(`ntfy:${e && e.name === "TimeoutError" ? "timeout" : "failed"}`); }
   }
   // keep a copy of every alert so CHIEF's Alerts page (🔔) can list them
   const at = Date.now(); let entry = null;
@@ -507,12 +517,14 @@ export async function notify({ title, message, callName, callPhone, click, click
   if (sid && tok && from && to) {
     for (const num of to.split(",").map((s) => s.trim()).filter(Boolean)) {
       const body = new URLSearchParams({ To: num, From: from, Body: `${title}: ${message}`.slice(0, 600) });
-      const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
-        method: "POST",
-        headers: { Authorization: "Basic " + Buffer.from(`${sid}:${tok}`).toString("base64"), "content-type": "application/x-www-form-urlencoded" },
-        body,
-      });
-      sent.push(`sms:${r.status}`);
+      try {
+        const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+          method: "POST",
+          headers: { Authorization: "Basic " + Buffer.from(`${sid}:${tok}`).toString("base64"), "content-type": "application/x-www-form-urlencoded" },
+          body, signal: AbortSignal.timeout(OUTSIDE_MS),
+        });
+        sent.push(`sms:${r.status}`);
+      } catch (e) { sent.push(`sms:${e && e.name === "TimeoutError" ? "timeout" : "failed"}`); }
     }
   }
   return sent;
@@ -895,7 +907,7 @@ export async function fleetPush(type, data) {
   // x-chief-signature = HMAC-SHA256 of the raw body, hex, with Peter's signing secret (FLEET_PUSH_SECRET)
   const secret = process.env.FLEET_PUSH_SECRET || process.env.FLEET_WEBHOOK_SECRET; if (secret) headers["x-chief-signature"] = crypto.createHmac("sha256", secret).update(body).digest("hex");
   if (process.env.FLEET_ANON) { headers.apikey = process.env.FLEET_ANON; headers.authorization = "Bearer " + process.env.FLEET_ANON; }
-  try { const r = await fetch(push, { method: "POST", headers, body }); return { status: r.status, body: (await r.text().catch(() => "")).slice(0, 300) }; } catch (e) { return { status: 0, body: String(e.message || e) }; }
+  try { const r = await fetch(push, { method: "POST", headers, body, signal: AbortSignal.timeout(OUTSIDE_MS) }); return { status: r.status, body: (await r.text().catch(() => "")).slice(0, 300) }; } catch (e) { return { status: 0, body: String(e.message || e) }; }
 }
 
 /* ---------- Claims (SmartMoving + Peter's Fleet App) ---------- */

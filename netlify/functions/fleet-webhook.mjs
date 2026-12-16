@@ -2,7 +2,7 @@
 // Peter pastes https://<this site>/api/fleet-webhook into the fleet app under Settings → Connections → Webhooks
 // and the secret it shows goes into Netlify as FLEET_WEBHOOK_SECRET.
 import crypto from "node:crypto";
-import { json, saveFleetEvent, notify, fuelCardMoves, fcClean, equipAppMove, fuelEquipId, FC_TO, recordInspChange, recordInspections } from "../lib/core.mjs";
+import { json, saveFleetEvent, notify, fuelCardMoves, fcClean, equipAppMove, fuelEquipId, FC_TO, recordInspChange, recordInspections, inBackground } from "../lib/core.mjs";
 
 const ALERT = { unsafe: "🔴 Out of service", issues: "⚠ Inspection problems", missed: "⚠ Missed inspections", equipment: "📦 Equipment overdue", request: "🧰 Crew request", claim: "🛑 Damage reported", "claim.created": "🛑 Damage reported", test: "✅ Fleet app test", "problem.note": "📝 Fleet App note", "problem.updated": "🔄 Fleet App update", "problem.resolved": "✅ Fixed in the Fleet App", "problem.closed": "✅ Fixed in the Fleet App", "repair.completed": "✅ Repair done", "repair.note": "📝 Repair note", "issue.updated": "🔄 Fleet App update", "issue.resolved": "✅ Fixed in the Fleet App" };
 
@@ -51,10 +51,10 @@ export default async (req, context) => {
     let r = null; try { r = await recordInspChange(ev.data || {}, ev.event); } catch (e) {}
     // one alert per note / per fix, with who wrote it and what they said
     if (r) { const it = r.it, site = process.env.URL || "";
-      try { await notify({ once: `fleetprob:${r.kind}:${it.id || it.key}:${String(r.text).slice(0, 60)}`, kind: "fleet-change",
+      try { await inBackground(context, () => notify({ once: `fleetprob:${r.kind}:${it.id || it.key}:${String(r.text).slice(0, 60)}`, kind: "fleet-change",
         title: r.kind === "fixed" ? `✅ Fixed: ${it.unit} · ${it.item}` : `📝 Fleet note: ${it.unit} · ${it.item}`,
         message: [r.by ? (r.kind === "fixed" ? "Fixed by " : "From ") + r.by : "", r.text ? "“" + r.text + "”" : "", r.kind === "fixed" && it.note ? "Was reported as: " + it.note : ""].filter(Boolean).join("\n"),
-        click: site + "/#inspect", clickLabel: "Open Inspections" }); } catch (e) {} }
+        click: site + "/#inspect", clickLabel: "Open Inspections" })); } catch (e) {} }
     if (/^problem\.(note|resolved)$/i.test(ev.event || "")) return json({ ok: true, saved: true });
   }
   // phone alert for the ones that need someone now (every finished inspection is saved but not pushed)
@@ -66,7 +66,7 @@ export default async (req, context) => {
     // one alert per truck, per kind of problem, per day (the Fleet App can send the same inspection more than once)
     const day = new Date().toLocaleDateString("en-CA", { timeZone: process.env.CHIEF_TIMEZONE || "America/Chicago" });
     const once = isClaim ? "" : `fleet:${ev.event}:${String(d.unit || d.title || "").toUpperCase()}:${day}`;
-    try { await notify({ once, kind: isClaim ? "claim" : "fleet-" + ev.event, title: ALERT[ev.event] + (isClaim && d.customer ? ": " + d.customer : "") + (d.unit ? " · " + d.unit : ""), message: msg || ev.event, click: site ? site + (isClaim ? "/#claims" : "/#inspect") : "", clickLabel: isClaim ? "Open claims" : "Open Inspections" }); } catch (e) {}
+    try { await inBackground(context, () => notify({ once, kind: isClaim ? "claim" : "fleet-" + ev.event, title: ALERT[ev.event] + (isClaim && d.customer ? ": " + d.customer : "") + (d.unit ? " · " + d.unit : ""), message: msg || ev.event, click: site ? site + (isClaim ? "/#claims" : "/#inspect") : "", clickLabel: isClaim ? "Open claims" : "Open Inspections" })); } catch (e) {}
   }
   return json({ ok: true });
 };

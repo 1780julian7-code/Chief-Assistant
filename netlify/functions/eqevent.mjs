@@ -6,14 +6,14 @@
 //     (the 5-minute check in alerts.mjs does the same as a backup; neither repeats a move CHIEF already has)
 // Auth: the same private key the equipment app's linkChief() handed CHIEF (kept in Blobs as "eq-write-key").
 // The 5-minute check in alerts.mjs stays as a backup: it only alerts if these live updates stop arriving.
-import { json, CORS, notify, loadState, fuelCardsDoc, fuelCardMoves, fcNorm } from "../lib/core.mjs";
+import { json, CORS, notify, inBackground, loadState, fuelCardsDoc, fuelCardMoves, fcNorm } from "../lib/core.mjs";
 import { getStore } from "@netlify/blobs";
 
 const st = () => { try { return getStore({ name: "chief", consistency: "strong" }); } catch (e) { return getStore("chief"); } };
 const clean = (v, n = 120) => String(v == null ? "" : v).replace(/\d[\d\s-]{9,}\d/g, "").replace(/\s+/g, " ").trim().slice(0, n);
 const ACTIONS = ["out", "in", "damaged", "undo", "fixed"];
 
-export default async (req) => {
+export default async (req, context) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (req.method !== "POST") return json({ error: "use POST" }, 405);
   const body = await req.json().catch(() => ({}));
@@ -78,8 +78,9 @@ export default async (req) => {
     ? `${first.a === "damaged" ? "⚠️" : first.a === "in" ? "📥" : first.a === "fixed" ? "🔧" : first.a === "undo" ? "↩" : fuel(first) ? "⛽" : "📤"} ${first.who || "Crew"} ${verb[first.a]} ${events.length === 1 ? first.name : events.length + " items"}`
     : `Equipment: ${events.length} updates`;
   const message = events.map(line).join("\n") + `\n${time(first.t)}`;
-  let sent = [];
-  try { sent = await notify({ title, message, kind: "equipment" }); } catch (e) { sent = ["notify failed: " + String(e.message || e)]; }
+  // answer the equipment app right away; the phone alert goes out in the background
+  let sent = ["sending"];
+  await inBackground(context, async () => { try { sent = await notify({ title, message, kind: "equipment" }); } catch (e) { sent = ["notify failed: " + String(e.message || e)]; } });
   return json({ ok: true, sent });
 };
 

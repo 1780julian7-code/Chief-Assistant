@@ -3,12 +3,12 @@
 //   GET  /api/claims                 → { sm:{at, claims:[...]}, details:{claimId:{...}}, jobs:{ref:[...]}, fleet:[...] }
 //   PUT  /api/claims {claims:[...]}  → saves SmartMoving's list; new claims → phone alert + Fleet App push
 //   POST /api/claims {detail:{id,…}} → saves one claim's items
-import { json, CORS, isAppUser, isApiClient, loadState, notify, fleetPush, claimsData, claimJobs, crewHistory } from "../lib/core.mjs";
+import { json, CORS, isAppUser, isApiClient, loadState, notify, fleetPush, inBackground, claimsData, claimJobs, crewHistory } from "../lib/core.mjs";
 import { getStore } from "@netlify/blobs";
 const st = () => { try { return getStore({ name: "chief", consistency: "strong" }); } catch (e) { return getStore("chief"); } };
 const s = (v, n = 120) => String(v == null ? "" : v).replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
 
-export default async (req) => {
+export default async (req, context) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (!isAppUser(req) && !isApiClient(req)) return json({ error: "wrong password" }, 401);
   // a crew photo from a Fleet App damage report, passed through so CHIEF can attach it to the claims email.
@@ -52,7 +52,7 @@ export default async (req) => {
         const site = process.env.URL || "";
         await notify({ kind: "claim", title: fresh.length === 1 ? `🧾 New claim: ${fresh[0].claimant}` : `🧾 ${fresh.length} new claims`, message: fresh.map(line).join("\n") + "\n\n📦 The claim packet (job, crew, their reviews and GroupMe photos from the move) is ready on the Claims page.", click: site ? site + (fresh.length === 1 ? "/#claims?packet=" + encodeURIComponent(fresh[0].id || fresh[0].num) : "/#claims") : "", clickLabel: fresh.length === 1 ? "Open the claim packet" : "Open Claims" }).catch(() => {});
       }
-      if (fresh.length || moved.length) await fleetPush("claims.changed", { added: fresh, changed: moved }).catch(() => {});
+      if (fresh.length || moved.length) await inBackground(context, () => fleetPush("claims.changed", { added: fresh, changed: moved }));
     }
     return json({ ok: true, count: claims.length });
   }

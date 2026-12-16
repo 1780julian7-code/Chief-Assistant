@@ -3,7 +3,7 @@
 //   GET  /api/checkin?j=<id>&k=<key>    → the job, for the check-in page
 //   POST /api/checkin {j,k,status,...}  → saves the answer on the job and alerts your phone
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { json, CORS, isAppUser, loadState, updateState, notify } from "../lib/core.mjs";
+import { json, CORS, isAppUser, loadState, updateState, notify, inBackground } from "../lib/core.mjs";
 
 const secret = () => process.env.CHIEF_API_KEY || process.env.CHIEF_PASSWORD || "";
 const keyFor = (id) => createHmac("sha256", secret()).update("checkin|" + id).digest("hex").slice(0, 24);
@@ -18,7 +18,7 @@ const lastSent = (j) => { const a = Array.isArray(j.ckSent) ? j.ckSent : []; ret
 const ago = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? m + " min" : Math.floor(m / 60) + " hr " + (m % 60) + " min"; };
 const LABEL = { ontrack: "✅ On track, within the estimate", over: "⚠️ Going over the estimate", truck: "🚚 Needs another truck", help: "🆘 Needs help" };
 
-export default async (req) => {
+export default async (req, context) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   const url = new URL(req.url), path = url.pathname.replace(/\/+$/, "");
   if (!secret()) return json({ error: "Set CHIEF_API_KEY in Netlify." }, 503);
@@ -71,7 +71,7 @@ export default async (req) => {
     if (info) {
       const j = info.j, crew = trucksOf(j).map((t) => [t.truck, shortName(t.lead)].filter(Boolean).join(" ")).join(" & ");
       const after = info.sent ? " · " + ago(Date.now() - info.sent.t) + " after you texted" : "";
-      try { await notify({ title: "📬 Check-in text received: " + (j.customer || "#" + j.smNum), message: `${who ? who + " opened the link" : "The crew opened the link"}${crew ? " (" + crew + ")" : ""}${after}` }); } catch (e) {}
+      try { await inBackground(context, () => notify({ title: "📬 Check-in text received: " + (j.customer || "#" + j.smNum), message: `${who ? who + " opened the link" : "The crew opened the link"}${crew ? " (" + crew + ")" : ""}${after}` })); } catch (e) {}
     }
     return json({ ok: true });
   }
@@ -95,7 +95,7 @@ export default async (req) => {
     const urgent = status !== "ontrack" || c.extraTruck || c.help || !!c.need;
     const crew = trucksOf(job).map((t) => [t.truck, first(t.lead)].filter(Boolean).join(" ")).join(" & ");
     const by = c.who ? `${c.who} answered${c.replyMins != null ? " in " + ago(c.replyMins * 60000) : ""}\n` : "";
-    try { await notify({ title: (urgent ? "⚠ " : "") + "Check-in: " + (job.customer || "#" + job.smNum), message: `${by}${crew ? crew + "\n" : ""}${job.line}` }); } catch (e) {}
+    try { await inBackground(context, () => notify({ title: (urgent ? "⚠ " : "") + "Check-in: " + (job.customer || "#" + job.smNum), message: `${by}${crew ? crew + "\n" : ""}${job.line}` })); } catch (e) {}
     return json({ ok: true });
   }
   return json({ error: "method not allowed" }, 405);
