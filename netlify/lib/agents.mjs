@@ -17,7 +17,7 @@ function crewPhone(state, name) {
   const [f, l] = want.replace(/\./g, "").split(/\s+/);
   const list = (state.crew || []).filter((c) => c && c.phone);
   let hit = list.find((c) => String(c.name).toLowerCase() === want) || list.find((c) => String(c.short || "").toLowerCase() === want);
-  if (!hit) { let m = list.filter((c) => { const p = String(c.name).toLowerCase().replace(/\./g, "").split(/\s+/); return (p[0] === f || (!l && p[p.length - 1] === f)) && (!l || (p[1] || "").startsWith(l[0])); });
+  if (!hit) { let m = list.filter((c) => { const p = String(c.name).toLowerCase().replace(/\./g, "").split(/\s+/); return (p[0] === f || (f.length >= 3 && p[0].startsWith(f))) && (!l || (p[1] || "").startsWith(l[0])); });
     if (m.length > 1) { const leads = m.filter((c) => /lead/i.test(c.role || "")); if (leads.length) m = leads; } hit = m.length === 1 ? m[0] : null; }
   return hit ? { name: hit.name, phone: hit.phone } : null;
 }
@@ -56,7 +56,8 @@ async function dispatchAgent({ state, today, nowHM, site }) {
   if (nowHM >= "17:00" && nowHM <= "20:00") {
     const byLead = {}; for (const x of jobsOn(state, tmr).values()) for (const j of x) for (const [lead, truck] of [[j.lead, j.truck], [j.lead2, j.truck2]]) { if (!lead) continue; const k = firstName(lead).toLowerCase(); (byLead[k] = byLead[k] || { lead, jobs: [] }).jobs.push({ ...j, myTruck: truck || j.truck }); }
     const dayName = new Date(tmr + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
-    for (const [k, g] of Object.entries(byLead)) { const who = crewPhone(state, g.lead); if (!who) continue;
+    const sentTo = new Set();
+    for (const [k, g] of Object.entries(byLead)) { const who = crewPhone(state, g.lead); if (!who || sentTo.has(who.phone)) continue; sentTo.add(who.phone);
       const seen = new Set(), js = g.jobs.filter((j) => { const id = j.smNum || j.id; if (seen.has(id)) return false; seen.add(id); return true; }).sort((a, b) => (a.order || 9) - (b.order || 9));
       const lines = js.map((j, i) => `${i + 1}) ${j.customer || "Job"}${j.arrive ? " · arrive " + j.arrive.replace(/^(\d+)a$/i, "$1 AM").replace(/^(\d+)p$/i, "$1 PM") : i ? " · heads-up call" : ""} · ${j.myTruck || ""}${j.fromCity ? " · " + j.fromCity : ""}`).join("\n");
       actions.push({ key: `act:tmr:${tmr}:${k}`, title: `Text ${firstName(g.lead)}: tomorrow's ${plural(js.length, "job")}`, why: `${dayName}'s schedule from SmartMoving.`, to: [who],
