@@ -8121,7 +8121,7 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
 #pg-vaults .vm-v.em{background:#dcfce7;color:#166534;border-color:#86efac}
 #pg-vaults .vm-v.ot{background:#eeeef2;color:#3f3f46;border-color:#d4d4dc}
 #pg-vaults .vm-v.hit{outline:2.5px solid #c8102e;outline-offset:1px}#pg-vaults .vm-v.dim{opacity:.28}
-#pg-vaults .vm-l{font:800 10px/22px system-ui,sans-serif;color:#6b6b76;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pg-vaults .vm-l{max-width:90px;font:800 10px/22px system-ui,sans-serif;color:#6b6b76;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #pg-vaults .vm-l.rw{color:#c8102e}#pg-vaults .vm-l.ai{color:#16161a;background:#ececf1;border-radius:4px}#pg-vaults .vm-l.tx{color:#55555f;font-weight:700;font-style:italic}
 #pg-vaults .vt-empty{color:#8c8580;padding:20px 4px}
 </style>
@@ -8162,12 +8162,12 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
   const hueOf=t=>{ let h=0; for(const ch of String(t).toUpperCase()) h=(h*31+ch.charCodeAt(0))%360; return h; };
   function mapHtml(n,d,ql){ const vs=(d.vaults||[]).filter(v=>v.cell), lay=(d.layout||[]); const pts=[...vs.map(v=>cellRC(v.cell)),...lay.map(x=>cellRC(x.cell))].filter(Boolean); if(!pts.length) return "";
     const r0=Math.min(...pts.map(p=>p.r)), r1=Math.max(...pts.map(p=>p.r)), c0=Math.min(...pts.map(p=>p.c)), c1=Math.max(...pts.map(p=>p.c));
-    const used=new Set(vs.map(v=>v.cell)); let cells="";
+    const used=new Set(vs.map(v=>v.cell)); let cells=""; const uc=new Set(pts.map(p=>p.c)), ur=new Set(pts.map(p=>p.r));
     lay.forEach(x=>{ if(used.has(x.cell)) return; const p=cellRC(x.cell); if(!p) return; const t=String(x.text), k=/^ROW\b/i.test(t)?"rw":/^S[123]$/i.test(t)?"lv":/^(AISLE|A\d+)\b/i.test(t)?"ai":"tx";
       cells+=`<div class="vm-l ${k}" style="grid-row:${p.r-r0+1};grid-column:${p.c-c0+1}" title="${E(t)}">${E(k==="ai"?t.replace(/^AISLE\s*/i,"A"):t)}</div>`; });
     vs.forEach(v=>{ const p=cellRC(v.cell); const em=isEmpty(v), ot=!em&&OTHER.test(String(v.label).trim()), hit=ql&&[v.label,v.cell,"row "+v.row,v.spot].join(" ").toLowerCase().includes(ql);
       cells+=`<button type="button" class="vm-v ${em?"em":ot?"ot":""} ${hit?"hit":""} ${ql&&!hit?"dim":""}" style="grid-row:${p.r-r0+1};grid-column:${p.c-c0+1};${em||ot?"":"--h:"+hueOf(v.label)}" data-vmq="${E(em?"":v.label)}" title="${E(v.label+" · Row "+v.row+" · "+v.spot+" "+v.level+" · cell "+v.cell)}">${E(em?"EV":v.label)}</button>`; });
-    return `<div class="vm-box"><div class="vm-h"><b>${E(n)}</b><span>${vs.length} vaults · ${vs.filter(isEmpty).length} empty (green) · tap a vault to find that customer</span></div><div class="vm-scroll"><div class="vm-grid" style="grid-template-columns:repeat(${c1-c0+1},minmax(54px,auto));grid-template-rows:repeat(${r1-r0+1},24px)">${cells}</div></div></div>`; }
+    return `<div class="vm-box"><div class="vm-h"><b>${E(n)}</b><span>${vs.length} vaults · ${vs.filter(isEmpty).length} empty (green) · tap a vault to find that customer</span></div><div class="vm-scroll"><div class="vm-grid" style="grid-template-columns:${Array.from({length:c1-c0+1},(_,i)=>uc.has(c0+i)?"minmax(48px,max-content)":"6px").join(" ")};grid-template-rows:${Array.from({length:r1-r0+1},(_,i)=>ur.has(r0+i)?"24px":"6px").join(" ")}">${cells}</div></div></div>`; }
   const OTHER=/^(unclaimed|fhm|misc|training|uniforms|donation|auction|station|colton chairs|happy texas|diamond|ford|isreal|l\.gym|redo|office)/i;
   const rowN=v=>parseInt(v.row,10)||999, spotN=v=>parseInt(String(v.spot||"").replace(/\D/g,""),10)||0;
   const sortV=(a,b)=>rowN(a)-rowN(b)||spotN(a)-spotN(b)||String(a.level).localeCompare(String(b.level));
