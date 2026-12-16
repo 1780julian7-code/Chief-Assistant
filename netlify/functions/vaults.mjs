@@ -24,7 +24,10 @@ export default async (req) => {
       // FHM PODs (portable storage): where the POD is, the job #, move-in date and notes from the accountability sheet
       if (v.kind === "pod") { o.kind = "pod"; for (const [k, n] of [["loc", 60], ["job", 20], ["since", 20], ["note", 200]]) if (v[k]) o[k] = s(v[k], n); }
       return o; }).filter((v) => v.label);
-    await vstore().setJSON("vaults/" + name, { updated: new Date().toISOString(), source: s(b.source, 200), vaults });
+    // layout: the sheet's other labels (ROW n, S1-S3, AISLE n, doors, office…) for the map view; kept from the last upload when not sent
+    let layout = Array.isArray(b.layout) ? b.layout.slice(0, 1500).map((x) => ({ cell: s(x.cell, 10), text: s(x.text, 40) })).filter((x) => x.cell && x.text) : null;
+    if (!layout) { try { const prev = await vstore().get("vaults/" + name, { type: "json" }); if (prev && Array.isArray(prev.layout)) layout = prev.layout; } catch (e) {} }
+    await vstore().setJSON("vaults/" + name, { updated: new Date().toISOString(), source: s(b.source, 200), vaults, ...(layout ? { layout } : {}) });
     return json({ ok: true, name, count: vaults.length });
   }
   return json({ error: "method not allowed" }, 405);

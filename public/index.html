@@ -8112,6 +8112,17 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
 #pg-vaults .vt-row{font-size:13px;color:#d6d0cc;line-height:1.45}
 #pg-vaults .vt-row i{font-style:normal;color:#ff6a5f;font-weight:700}
 #pg-vaults mark{background:rgba(245,179,1,.35);color:inherit;border-radius:3px;padding:0 1px}
+#pg-vaults .vm-box{background:#fff;border:1px solid #e3e3e8;border-radius:16px;padding:12px 14px;margin:12px 0;display:block!important}
+#pg-vaults .vm-h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px;color:#55555f;font-size:13px}#pg-vaults .vm-h b{font-size:17px;color:#16161a}
+#pg-vaults .vm-scroll{overflow:auto;max-height:640px;border:1px solid #ececf0;border-radius:10px;background:#fafafc}
+#pg-vaults .vm-grid{display:grid;gap:2px;padding:8px;width:max-content}
+#pg-vaults .vm-v{all:unset;box-sizing:border-box;font:700 10.5px/22px system-ui,sans-serif;padding:0 4px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:110px;cursor:pointer;text-align:center;
+  background:hsl(var(--h,220) 70% 90%);color:hsl(var(--h,220) 60% 22%);border:1px solid hsl(var(--h,220) 50% 75%)}
+#pg-vaults .vm-v.em{background:#dcfce7;color:#166534;border-color:#86efac}
+#pg-vaults .vm-v.ot{background:#eeeef2;color:#3f3f46;border-color:#d4d4dc}
+#pg-vaults .vm-v.hit{outline:2.5px solid #c8102e;outline-offset:1px}#pg-vaults .vm-v.dim{opacity:.28}
+#pg-vaults .vm-l{font:800 10px/22px system-ui,sans-serif;color:#6b6b76;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pg-vaults .vm-l.rw{color:#c8102e}#pg-vaults .vm-l.ai{color:#16161a;background:#ececf1;border-radius:4px}#pg-vaults .vm-l.tx{color:#55555f;font-weight:700;font-style:italic}
 #pg-vaults .vt-empty{color:#8c8580;padding:20px 4px}
 </style>
 <script id="vaultPage">
@@ -8145,7 +8156,18 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
         ["xl/styles.xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFB71C1C"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF3F3F3"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="0" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
         ...S.map(s=>[s.file,sheet(s.rows,s.widths)])]); }
     return {book}; })();
-  let V=null, err="", wh="all", q="", loc="", onlyEmpty=false;
+  let V=null, err="", wh="all", q="", loc="", onlyEmpty=false, mapOn=true;
+  // the spreadsheet drawn as a map: every vault in its own cell, with the sheet's ROW / S1-S3 / AISLE labels around it
+  const cellRC=c=>{ const m=String(c||"").match(/^([A-Z]+)(\d+)$/); if(!m) return null; let col=0; for(const ch of m[1]) col=col*26+ch.charCodeAt(0)-64; return {r:+m[2],c:col}; };
+  const hueOf=t=>{ let h=0; for(const ch of String(t).toUpperCase()) h=(h*31+ch.charCodeAt(0))%360; return h; };
+  function mapHtml(n,d,ql){ const vs=(d.vaults||[]).filter(v=>v.cell), lay=(d.layout||[]); const pts=[...vs.map(v=>cellRC(v.cell)),...lay.map(x=>cellRC(x.cell))].filter(Boolean); if(!pts.length) return "";
+    const r0=Math.min(...pts.map(p=>p.r)), r1=Math.max(...pts.map(p=>p.r)), c0=Math.min(...pts.map(p=>p.c)), c1=Math.max(...pts.map(p=>p.c));
+    const used=new Set(vs.map(v=>v.cell)); let cells="";
+    lay.forEach(x=>{ if(used.has(x.cell)) return; const p=cellRC(x.cell); if(!p) return; const t=String(x.text), k=/^ROW\b/i.test(t)?"rw":/^S[123]$/i.test(t)?"lv":/^(AISLE|A\d+)\b/i.test(t)?"ai":"tx";
+      cells+=`<div class="vm-l ${k}" style="grid-row:${p.r-r0+1};grid-column:${p.c-c0+1}" title="${E(t)}">${E(k==="ai"?t.replace(/^AISLE\s*/i,"A"):t)}</div>`; });
+    vs.forEach(v=>{ const p=cellRC(v.cell); const em=isEmpty(v), ot=!em&&OTHER.test(String(v.label).trim()), hit=ql&&[v.label,v.cell,"row "+v.row,v.spot].join(" ").toLowerCase().includes(ql);
+      cells+=`<button type="button" class="vm-v ${em?"em":ot?"ot":""} ${hit?"hit":""} ${ql&&!hit?"dim":""}" style="grid-row:${p.r-r0+1};grid-column:${p.c-c0+1};${em||ot?"":"--h:"+hueOf(v.label)}" data-vmq="${E(em?"":v.label)}" title="${E(v.label+" · Row "+v.row+" · "+v.spot+" "+v.level+" · cell "+v.cell)}">${E(em?"EV":v.label)}</button>`; });
+    return `<div class="vm-box"><div class="vm-h"><b>${E(n)}</b><span>${vs.length} vaults · ${vs.filter(isEmpty).length} empty (green) · tap a vault to find that customer</span></div><div class="vm-scroll"><div class="vm-grid" style="grid-template-columns:repeat(${c1-c0+1},minmax(54px,auto));grid-template-rows:repeat(${r1-r0+1},24px)">${cells}</div></div></div>`; }
   const OTHER=/^(unclaimed|fhm|misc|training|uniforms|donation|auction|station|colton chairs|happy texas|diamond|ford|isreal|l\.gym|redo|office)/i;
   const rowN=v=>parseInt(v.row,10)||999, spotN=v=>parseInt(String(v.spot||"").replace(/\D/g,""),10)||0;
   const sortV=(a,b)=>rowN(a)-rowN(b)||spotN(a)-spotN(b)||String(a.level).localeCompare(String(b.level));
@@ -8186,7 +8208,8 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
       <div class="vt-bar"><input type="search" id="vtQ" placeholder="Search a customer, row (row 12), spot (A5) or POD (pod 004)" value="${E(q)}" autocomplete="off">
         <button type="button" class="vt-chip ${wh==="all"?"on":""}" data-vtw="all">All</button>${names.map(n=>`<button type="button" class="vt-chip ${wh===n?"on":""}" data-vtw="${E(n)}">${E(n)}</button>`).join("")}
         <button type="button" class="vt-chip vt-ec ${onlyEmpty?"on":""}" data-vte="1" title="Show only the empty vaults and PODs">Only empty</button>
-        <button type="button" class="vt-dl" id="vtXl">⬇ Download Excel</button></div>
+        <button type="button" class="vt-chip ${mapOn?"on":""}" data-vtmap="1" title="Show the spreadsheet as a map">🗺 Map</button><button type="button" class="vt-dl" id="vtXl">⬇ Download Excel</button></div>
+      ${mapOn?names.filter(n=>!isPodWh(W[n])&&(wh==="all"||wh===n)).map(n=>mapHtml(n,W[n],ql)).join(""):""}
       <div class="vt-meta">${loc?"<b>"+E(wh)+" · "+E(loc)+"</b> · ":""}${shown.length} card${shown.length===1?"":"s"} · from the warehouse spreadsheets, refreshed every morning · last read ${E(upd)}</div>
       <div class="vt-list">${shown.map(g=>`<div class="vt-card ${g.empty?"empty":g.other?"other":""}"><div class="vt-top"><b>${hl(g.name,ql)}</b><span class="vt-wh ${g.pod?"p":g.wh==="WHS B"?"b":""}">${E(g.wh)}</span></div>
         <div class="vt-n">${g.vaults.length} ${g.pod?"POD":"vault"}${g.vaults.length===1?"":"s"}${g.empty?" · open, ready to use":g.other?" · company / other":""}</div>
@@ -8202,7 +8225,7 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
   async function load(){ if(!canLive){ err="open CHIEF on the website to see the vault maps"; paint(); return; } if(!PASS){ setTimeout(load,3000); return; }
     try{ V=await api("/api/vaults"); err=""; }catch(e){ err=String((e&&e.message)||e); }
     if(sec.classList.contains("on")){ const a=document.activeElement; if(!(a&&a.id==="vtQ")) paint(); } }
-  sec.addEventListener("click",e=>{ const c=e.target.closest("[data-vtw]"); if(c){ wh=c.dataset.vtw; loc=""; paint(); return; } const l=e.target.closest("[data-vtl]"); if(l){ loc=l.dataset.vtl; paint(); return; } if(e.target.closest("[data-vte]")){ onlyEmpty=!onlyEmpty; paint(); return; } if(e.target.closest("#vtXl")) download(); });
+  sec.addEventListener("click",e=>{ if(e.target.closest("[data-vtmap]")){ mapOn=!mapOn; paint(); return; } const mv=e.target.closest("[data-vmq]"); if(mv){ q=mv.dataset.vmq===q?"":mv.dataset.vmq; onlyEmpty=!mv.dataset.vmq&&!onlyEmpty?true:onlyEmpty&&!mv.dataset.vmq?false:onlyEmpty; paint(); return; } const c=e.target.closest("[data-vtw]"); if(c){ wh=c.dataset.vtw; loc=""; paint(); return; } const l=e.target.closest("[data-vtl]"); if(l){ loc=l.dataset.vtl; paint(); return; } if(e.target.closest("[data-vte]")){ onlyEmpty=!onlyEmpty; paint(); return; } if(e.target.closest("#vtXl")) download(); });
   sec.addEventListener("input",e=>{ if(e.target.id!=="vtQ") return; q=e.target.value; const pos=e.target.selectionStart; paint(); const i=document.getElementById("vtQ"); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(x){} } });
   let wasOn=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!wasOn){ paint(); load(); } wasOn=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
   setTimeout(load,2500); setInterval(load,10*60000); if(sec.classList.contains("on")) paint();
