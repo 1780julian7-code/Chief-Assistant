@@ -11352,12 +11352,13 @@ html.lt:not(#_a1):not(#_a2):not(#_a3):not(#_a4):not(#_a5) body #pg-inspect .ix-r
 #pg-sales .sl-k .v{font-size:26px;font-weight:900;color:#16161a;margin-top:4px;font-variant-numeric:tabular-nums}
 #pg-sales .sl-k .d{font-size:12.5px;margin-top:2px;color:#6b6b76}
 #pg-sales .up{color:#15803d;font-weight:800} #pg-sales .dn{color:#c8102e;font-weight:800}
-#pg-sales .sl-k.alert{border-color:#f5c2c9;background:#fff6f7}
+#pg-sales .sl-k.slwarn{border-color:#f5c2c9!important;background:#fff6f7!important;color:#16161a!important;box-shadow:none!important}
+#pg-sales .sl-k.slwarn .v{color:#c8102e}
 #pg-sales .sl-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:14px}
 @media(max-width:1000px){#pg-sales .sl-grid{grid-template-columns:1fr}}
 #pg-sales .sl-card{background:#fff;border:1px solid #e4e4ea;border-radius:16px;padding:14px 16px;display:block!important}
-#pg-sales .sl-card h3{margin:0 0 10px;font-size:16px;font-weight:900;color:#16161a}
-#pg-sales .sl-card h3 small{font-weight:600;color:#6b6b76;font-size:12.5px;margin-left:6px}
+#pg-sales .sl-card h3{margin:0 0 10px!important;font:900 16px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif!important;color:#16161a!important;letter-spacing:0!important;text-transform:none!important}
+#pg-sales .sl-card h3 small{font-family:inherit!important;letter-spacing:0!important;font-weight:600;color:#6b6b76;font-size:12.5px;margin-left:6px}
 #pg-sales .fun{display:flex;flex-direction:column;gap:7px}
 #pg-sales .fun .r{display:grid;grid-template-columns:120px 1fr 90px;gap:8px;align-items:center;font-size:14px}
 #pg-sales .fun .b{height:24px;border-radius:7px;background:#c8102e;min-width:3px}
@@ -11393,7 +11394,7 @@ html.lt:not(#_a1):not(#_a2):not(#_a3):not(#_a4):not(#_a5) body #pg-inspect .ix-r
   const k=(l,v,d,cls)=>`<div class="sl-k ${cls||""}"><div class="l">${l}</div><div class="v">${v}</div><div class="d">${d||"&nbsp;"}</div></div>`;
   function bars(list,val,lab,fmt,cls){ const mx=Math.max(1,...list.map(val)); return `<div class="hb">${list.map(x=>`<div class="r"><div class="t" title="${E(x.name||x.reason)}">${E(x.name||x.reason)}</div><div class="bar ${cls||""}"><i style="width:${Math.max(1.5,val(x)/mx*100)}%"></i></div><div class="n">${lab(x)}</div></div>`).join("")}</div>`; }
   function monthChart(ms){ if(!ms||!ms.length) return `<p style="color:#6b6b76">No monthly numbers yet.</p>`;
-    const W=560,H=210,pl=56,pb=28,pt=10, mx=Math.max(1,...ms.map(m=>m.bookedTotal||0)); const bw=(W-pl-10)/ms.length;
+    const W=560,H=220,pl=56,pb=28,pt=24, mx=Math.max(1,...ms.map(m=>m.bookedTotal||0)); const bw=(W-pl-10)/ms.length;
     const ticks=[0,.25,.5,.75,1].map(t=>t*mx);
     return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${ticks.map(t=>{ const y=H-pb-(t/mx)*(H-pb-pt); return `<line x1="${pl}" x2="${W}" y1="${y}" y2="${y}" stroke="#eeeef2"/><text x="${pl-6}" y="${y+4}" font-size="11" text-anchor="end" fill="#6b6b76">$${t>=1000?Math.round(t/1000)+"k":Math.round(t)}</text>`; }).join("")}
       ${ms.map((m,i)=>{ const h=(m.bookedTotal||0)/mx*(H-pb-pt), x=pl+i*bw+bw*.18, w=bw*.64, cur=i===ms.length-1; return `<rect x="${x}" y="${H-pb-h}" width="${w}" height="${h}" rx="5" fill="${cur?"#c8102e":"#3f3f46"}"><title>${E(m.label)}: ${$(m.bookedTotal)} · ${N(m.booked)} booked</title></rect><text x="${x+w/2}" y="${H-pb-h-5}" font-size="11" text-anchor="middle" fill="#16161a" font-weight="700">${$(Math.round((m.bookedTotal||0)/1000))}k</text><text x="${x+w/2}" y="${H-8}" font-size="11.5" text-anchor="middle" fill="#55555f">${E(m.label)}${cur?" *":""}</text>`; }).join("")}</svg><div class="lg"><span><i style="background:#3f3f46"></i>Full month</span><span><i style="background:#c8102e"></i>This month so far *</span></div>`; }
@@ -11420,8 +11421,8 @@ html.lt:not(#_a1):not(#_a2):not(#_a3):not(#_a4):not(#_a5) body #pg-inspect .ix-r
         ${k("New leads",N(K.leads),delta(K.leads,Kp.leads))}
         ${k("Quotes sent",N(K.sent),`${P(K.leads?K.sent/K.leads:0)} of leads`)}
         ${k("Open estimates",N(K.openEst),`${$(K.openEstValue)} still on the table`)}
-        ${k("Follow-ups due",N(K.followDue),"open estimates with no contact in 3+ days",K.followDue>0?"alert":"")}
-        ${k("Time to first call",mins(K.firstContactMin),"typical (median) wait for a new lead",K.firstContactMin>60?"alert":"")}
+        ${k("Follow-ups due",N(K.followDue),"open estimates with no contact in 3+ days",K.followDue>0?"slwarn":"")}
+        ${k("Time to first call",mins(K.firstContactMin),"typical (median) wait for a new lead",K.firstContactMin>60?"slwarn":"")}
         ${k("Online bookings",N(K.online),"booked with no salesperson (online / ASH)")}
         ${k("Lost",N(K.lost),`${P(K.leads?K.lost/K.leads:0)} of leads`)}
         ${k("Cancelled",N(K.cancelled),"booked, then cancelled")}
