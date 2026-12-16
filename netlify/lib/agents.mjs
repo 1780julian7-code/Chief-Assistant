@@ -57,6 +57,9 @@ async function fleetAgent({ state, today, nowHM, site }) {
   }
   const actions = [];
   if (nowHM >= "10:00" && nowHM < "16:00") for (const m of missedCrews) { const who = crewPhone(state, m.lead); if (!who || !m.units.length) continue;
+    // skip a crew whose job is already done today: an inspection text then is just noise
+    const f = firstName(m.lead).toLowerCase(), done = (state.jobs || []).filter((j) => j.date === today && firstName(j.lead).toLowerCase() === f);
+    if (done.length && done.every((j) => j.stage === "Done")) continue;
     actions.push({ key: `act:insp:${today}:${m.lead}`, title: `Text ${firstName(m.lead)}: ${m.units.join(" & ")} not inspected yet`, why: `It's after 10 AM and the Fleet App has no inspection today for ${m.units.join(" and ")}.`,
       to: [who], body: `Hi ${firstName(m.lead)}, the Fleet App doesn't show an inspection yet today for ${m.units.join(" and ")}. Please do it as soon as you can safely stop. Thanks! - ${signOff(state)}`, link: site + "/#inspect" }); }
   // the inspection race: tell CHIEF (and you, in the next brief) whenever someone takes the lead this month
