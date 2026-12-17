@@ -4,10 +4,13 @@
 //   Fleet agent            truck/trailer problems open, fixed, out of service, missed inspections
 //   Claims & Reviews agent claims (and who did the job), low reviews, gift-card suggestions for top reviewers
 //   Crew agent             check-in texts sent / opened / answered, crews that haven't answered
+//   Paperwork agent        BOL signatures (late / too early / missed), BOLs left open, fix-it texts to crew leads
+//   Systems agent          CHIEF's own feeds: BOL reader, vault maps, agent errors
 // The agents are rule-based (no AI cost). When ANTHROPIC_API_KEY is set they can be given AI write-ups later.
 import { strongStore, dateToLocal, fetchFleet, notify, AGENTS, deskLoad, deskSave, fileReport, inspRace } from "./core.mjs";
 import { attendanceCheck } from "../functions/progress.mjs";
 import { whatStandsOut } from "./insights.mjs";
+import { check as bolCheck } from "../functions/bol.mjs";
 
 const day = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 // ---------- actions the agents get ready for your OK (texts go out from your own phone when you approve them) ----------
@@ -156,7 +159,56 @@ async function crewAgent({ state, today, nowHM, site }) {
     metrics: [["Check-ins today", todayCk.length], ["Texts sent", sentJobs.length], ["Opened", opened.length], ["Answered", answered.length], ["No answer 1 hr+", noAns.length], ["Need help / truck", help.length]], findings, actions };
 }
 
-const RUN = { dispatch: dispatchAgent, fleet: fleetAgent, claims: claimsAgent, crew: crewAgent };
+// ---------- Paperwork agent: BOL signatures on every job (read from SmartMoving by the hourly BOL reader) ----------
+async function paperworkAgent({ state, today, nowHM, site }) {
+  const st = strongStore(), d = await st.get("bol:" + today, { type: "json" }).catch(() => null);
+  const findings = [], actions = [], now = Date.now();
+  if (!d || !Array.isArray(d.jobs)) return { summary: "No BOLs read yet today", metrics: [["BOLs read", 0]], findings, actions };
+  const jobs = d.jobs.map((j) => ({ ...j, ...bolCheck(j, now, false) })), used = jobs.filter((j) => !j.unused);
+  const bad = jobs.filter((j) => j.problems), count = (s) => jobs.reduce((t, j) => t + j.checks.filter((c) => c.status === s).length, 0);
+  const done = (j) => !!(j.times && j.times.done);
+  for (const j of bad) {
+    const probs = j.checks.filter((c) => /late|early|missed/.test(c.status));
+    const sig = probs.map((c) => c.n + c.status[0]).join(",");
+    const who = (c) => (c.who === "crew" ? "crew lead " : c.who === "customer" ? "customer " : "");
+    findings.push({ key: `pw:${today}:${j.jobNumber}:${sig}`, level: "info", title: `BOL signature problems: ${j.customer || "#" + j.jobNumber}`,
+      text: `#${j.jobNumber}${(j.crew || []).length ? " · " + j.crew[0] : ""}\n` + probs.map((c) => `${c.status === "missed" ? "⛔ missed" : c.status === "early" ? "⏪ too early" : "⏰ late"}: ${who(c)}${c.name}`).join("\n"), link: site + "/#bol" });
+    // fix-it text to the crew lead while it can still be fixed: missed signatures, before they leave the customer
+    const missed = probs.filter((c) => c.status === "missed"); const lead = (j.crew || [])[0];
+    if (missed.length && lead && (!done(j) || now - j.times.done < 90 * 60e3)) {
+      const to = crewPhone(state, lead); if (to) {
+        const mine = missed.filter((c) => c.who === "crew").map((c) => c.name.replace(/^Walk-through: /, "").replace(/^Contract: read & understood/, "contract box").toLowerCase());
+        const cust = missed.filter((c) => c.who !== "crew").map((c) => c.name.replace(/^Walk-through: /, "").replace(/ \(initials\)/, " initials").toLowerCase());
+        const parts = [mine.length ? "your " + [...new Set(mine)].join(", ") : "", cust.length ? "the customer's " + [...new Set(cust)].join(", ") : ""].filter(Boolean).join(", and ");
+        actions.push({ key: `act:bol:${today}:${j.jobNumber}:${missed.map((c) => c.n).join(",")}`, title: `Text ${firstName(lead)}: BOL signatures missing on ${j.customer || "#" + j.jobNumber}`,
+          why: `#${j.jobNumber} · ${missed.length} signature${missed.length === 1 ? "" : "s"} not signed when due (CHIEF read the BOL at ${new Date(d.at).toLocaleTimeString("en-US", { timeZone: "America/Chicago", hour: "numeric", minute: "2-digit" })}).`, to: [to],
+          body: `Hi ${firstName(lead)}, the BOL for ${j.customer || "your job"} (#${j.jobNumber}) is still missing ${parts}. Please get ${missed.length === 1 ? "it" : "them"} signed in SmartMoving ${done(j) ? "before you leave" : "now"}. Thanks! - ${signOff(state)}`, link: site + "/#bol" }); } }
+  }
+  // end of day: moves done but the BOL was never completed
+  if (nowHM >= "18:00") { const open = used.filter((j) => done(j) && j.doc && !j.doc.isComplete);
+    if (open.length) findings.push({ key: `pw:open:${today}`, level: "info", title: `${plural(open.length, "BOL")} left open after the move`, text: open.slice(0, 10).map((j) => `${j.customer || "Job"} #${j.jobNumber}${(j.crew || []).length ? " · " + j.crew[0] : ""}`).join("\n"), link: site + "/#bol" }); }
+  const ago = Math.round((now - (d.at || 0)) / 60e3);
+  return { summary: `${used.length} BOLs in use · ${bad.length ? bad.length + " with problems (" + count("missed") + " missed, " + count("late") + " late, " + count("early") + " too early)" : "all on time so far"} · read ${ago < 60 ? ago + " min" : Math.round(ago / 60) + " hr"} ago`,
+    metrics: [["BOLs in use", used.length], ["Jobs with problems", bad.length], ["Missed", count("missed")], ["Late", count("late")], ["Too early", count("early")], ["Not due yet", count("waiting")]], findings, actions };
+}
+
+// ---------- Systems agent: is everything CHIEF reads still updating? ----------
+async function systemsAgent({ state, today, nowHM, site }) {
+  const st = strongStore(), now = Date.now(), findings = [], checks = [];
+  const hrs = (t) => (t ? (now - t) / 3600e3 : Infinity), age = (t) => (t ? (hrs(t) < 1 ? Math.round((now - t) / 60e3) + " min" : hrs(t).toFixed(1) + " hr") + " ago" : "never");
+  const bol = await st.get("bol:" + today, { type: "json" }).catch(() => null), bAt = bol && bol.at;
+  checks.push(["BOL reader", age(bAt)]);
+  if (nowHM >= "09:00" && nowHM <= "19:45" && hrs(bAt) > 2) findings.push({ key: `sys:bol:${today}`, level: "info", title: "BOL reader hasn't run in over 2 hours", text: `Last read: ${age(bAt)}. It runs from your Chrome every hour (scheduled task "Read BOL signatures into CHIEF"); check that your work computer is on, Chrome is open and signed in to SmartMoving, and "Require this computer" is on for the task.`, link: site + "/#bol" });
+  for (const name of ["WHS", "WHS B", "FHM POD"]) { const v = await st.get("vaults/" + name, { type: "json" }).catch(() => null), t = v && Date.parse(v.updated);
+    checks.push([name + " map", age(t)]);
+    if (hrs(t) > 14 && nowHM >= "07:00") findings.push({ key: `sys:vault:${name}:${today}`, level: "info", title: `${name} vault map hasn't refreshed since ${t ? new Date(t).toLocaleString("en-US", { timeZone: "America/Chicago", weekday: "short", hour: "numeric", minute: "2-digit" }) : "ever"}`, text: "The storage refresh runs at 5:37 AM, 11:37 AM and 4:37 PM from the SharePoint sheets.", link: site + "/#vaults" }); }
+  const desk = await deskLoad(), errs = Object.entries(desk.status || {}).filter(([id, s]) => id !== "systems" && s && s.ok === false);
+  for (const [id, s] of errs) findings.push({ key: `sys:agent:${id}:${today}:${String(s.err || "").slice(0, 40)}`, level: "info", title: `${(AGENTS[id] || {}).short || id} agent hit an error`, text: String(s.err || "unknown error"), link: site + "/#agents" });
+  const stale = findings.length;
+  return { summary: stale ? `${plural(stale, "thing")} not updating · BOL read ${age(bAt)}` : `All feeds updating · BOL read ${age(bAt)}`, metrics: checks, findings, actions: [] };
+}
+
+const RUN = { dispatch: dispatchAgent, fleet: fleetAgent, claims: claimsAgent, crew: crewAgent, paperwork: paperworkAgent, systems: systemsAgent };
 
 // ---------- run the agents (every 15 minutes from the 5-minute cron) and send CHIEF's briefings ----------
 export async function runAgents(state, now = new Date()) {

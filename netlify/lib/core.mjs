@@ -440,12 +440,15 @@ export const AGENTS = {
   fleet: { name: "Fleet agent", short: "Fleet", icon: "🔧", does: "Truck and trailer problems, fixes, out of service, inspections, fuel cards, equipment" },
   claims: { name: "Claims & Reviews agent", short: "Claims & Reviews", icon: "⭐", does: "Claims and who did the job, customer reviews, gift-card picks" },
   crew: { name: "Crew agent", short: "Crew", icon: "👷", does: "Check-in texts sent, opened and answered; crews that need help" },
+  paperwork: { name: "Paperwork agent", short: "BOL & Paperwork", icon: "✍", does: "BOL signatures on every job: late, too early or missed; BOLs left open after the move; texts to crew leads to fix them" },
+  systems: { name: "Systems agent", short: "Systems", icon: "🛰", does: "Keeps CHIEF's feeds honest: BOL reader, vault maps, the other agents; tells you when something stops updating" },
 };
 export function agentOf(kind, title) {
   const k = String(kind || ""), t = String(title || "");
   if (/^agent-(\w+)/.test(k) && AGENTS[k.slice(6)]) return k.slice(6);
   if (/^fleet|equipment|fuel|insp|vault|pod/i.test(k) || /inspect|out of service|fuel card|equipment|trailer|truck .*fixed|fleet app/i.test(t)) return "fleet";
   if (/claim|review/i.test(k) || /claim|damage|review/i.test(t)) return "claims";
+  if (/^bol/i.test(k) || /BOL signature/i.test(t)) return "paperwork";
   if (/check-in|checkin/i.test(k + " " + t) || /needs help|another truck/i.test(t)) return "crew";
   if (/job|crew|status|added|removed|moved|link/i.test(k) || /job|crew|smartmoving|out-of-town|cancel|reschedul|done|hooray/i.test(t)) return "dispatch";
   return "chief";
