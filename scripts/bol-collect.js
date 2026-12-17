@@ -19,9 +19,11 @@ async function bolCollect(date, tok) {
       let controls = [];
       if (bolDoc) {
         const doc = await get(`jobs/${j.id}/documents/${bolDoc.id}`); const b = String(doc.body || ""), cv = doc.controlValues || {};
-        controls = [...b.matchAll(/data-id="id(\d+)"/g)].map((mm, n) => { const i = mm.index, v = cv["id" + mm[1]] || {};
+        const meta = bolBoxes(b);
+        controls = [...b.matchAll(/data-id="id(\d+)"/g)].map((mm, n) => { const i = mm.index, v = cv["id" + mm[1]] || {}, m = meta["id" + mm[1]] || {};
           const kind = (b.slice(Math.max(0, i - 80), i).match(/class="([\w-]+)/) || [])[1] || "";
-          return { n: n + 1, kind: /initial/.test(kind) ? "initials" : /signature/.test(kind) ? "signature" : /text/.test(kind) ? "textbox" : kind, label: txt(b.slice(Math.max(0, i - 900), b.lastIndexOf("<", i))).slice(-240), at: v.signedAt || "" }; });
+          return { n: n + 1, kind: /initial/.test(kind) ? "initials" : /signature/.test(kind) ? "signature" : /text/.test(kind) ? "textbox" : kind, label: txt(b.slice(Math.max(0, i - 900), b.lastIndexOf("<", i))).slice(-240),
+            base: m.base || "", caption: m.caption || "", signer: m.signer || "", at: v.signedAt || "" }; });
       }
       out.push({ jobId: j.id, oppId: j.opportunityId, jobNumber: j.jobNumber, customer: (j.customer && j.customer.name) || j.jobName || "", type: j.jobTypeName || j.type || "",
         crew: [],
@@ -31,4 +33,32 @@ async function bolCollect(date, tok) {
   }
   const r = await fetch("https://chief-assistant7.netlify.app/api/bol", { method: "PUT", headers: { "content-type": "application/json", "x-import-token": tok }, body: JSON.stringify({ date, jobs: out.filter((x) => !x.error) }) });
   return { status: r.status, res: await r.json().catch(() => ({})), jobs: out.length, errors: out.filter((x) => x.error).length };
+}
+
+// Lays the BOL out off-screen (no scripts, images or handlers) to read, for each box: the caption printed under it and its color
+// (blue = crew lead / Firehouse rep, red = customer), and the paragraph the box belongs to (shared by side-by-side boxes).
+function bolBoxes(body) {
+  const doc = new DOMParser().parseFromString(body, "text/html");
+  doc.querySelectorAll("script,img,iframe,link,object,embed,video,audio").forEach((e) => e.remove());
+  doc.querySelectorAll("*").forEach((e) => [...e.attributes].forEach((a) => { if (/^on/i.test(a.name) || /^(src|href|srcset)$/i.test(a.name)) e.removeAttribute(a.name); }));
+  const host = document.createElement("div"); host.style.cssText = "position:absolute;left:-99999px;top:0;width:900px;visibility:hidden";
+  host.innerHTML = doc.body.innerHTML; document.body.appendChild(host);
+  const els = [...host.querySelectorAll("[data-id]")], texts = [], w = document.createTreeWalker(host, NodeFilter.SHOW_TEXT); let nd;
+  while ((nd = w.nextNode())) { const t = nd.textContent.replace(/\s+/g, " ").trim(); if (!t || els.some((e) => e.contains(nd))) continue; texts.push({ nd, t }); }
+  const after = (a, x) => !!(a.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING);
+  const hue = (c) => { const m = String(c).match(/(\d+),\s*(\d+),\s*(\d+)/); if (!m) return ""; const [r, g, b] = [+m[1], +m[2], +m[3]]; return b > r + 40 && b > 120 ? "blue" : r > b + 60 && r > 150 ? "red" : ""; };
+  const out = {}; let base = "", capEnd = null;
+  els.forEach((el, i) => {
+    const nx = els[i + 1];
+    const between = texts.filter((x) => (capEnd ? after(capEnd, x.nd) : true) && after(x.nd, el));
+    const ctx = between.map((x) => x.t).filter((t) => !/^(signature|\(required\)|signature \(required\))$/i.test(t)).join(" ").trim();
+    if (ctx.replace(/[^a-z]/gi, "").length >= 25) base = ctx.slice(-240);
+    const capNodes = texts.filter((x) => after(el, x.nd) && (!nx || !after(nx, x.nd)) && !/^signature|^\(required\)$|^initial \(req/i.test(x.t)).slice(0, 2);
+    const cap = capNodes.length ? [capNodes[0], ...(capNodes[1] && capNodes[1].t.length < 40 ? [capNodes[1]] : [])] : [];
+    const caption = cap.map((x) => x.t).join(" ").slice(0, 80), color = cap[0] ? hue(getComputedStyle(cap[0].nd.parentElement).color) : "";
+    const signer = /carrie\s*r|firehouse movers representative|truck number|trailer number/i.test(caption) || color === "blue" ? "crew" : /shipper|@customername|customer/i.test(caption) || color === "red" ? "customer" : "";
+    out[el.dataset.id] = { base, caption, signer };
+    if (cap.length) capEnd = cap[cap.length - 1].nd; else capEnd = el;
+  });
+  host.remove(); return out;
 }

@@ -15,24 +15,27 @@ const fmt = (t) => (t ? new Date(t).toLocaleTimeString("en-US", { timeZone: "Ame
 export function classify(controls) {
   let sawReceived = false;
   return controls.map((c) => {
-    const k = c.kind, t = String(c.label || "").replace(/<[^>]*$/, "").replace(/\s+/g, " ").trim().slice(-120);
+    const k = c.kind, raw = String(c.label || "").replace(/<[^>]*$/, "").replace(/\s+/g, " ").trim().slice(-120);
+    const t = c.base ? String(c.base).replace(/\s+/g, " ").trim().slice(-160) : raw, cap = String(c.caption || "");
     let phase = "unknown", name = "Signature #" + c.n;
     const set = (p, n) => { phase = p; name = n; };
     if (k === "textbox") set("skip", "Text box");
+    else if (/truck number/i.test(cap)) set("walk", "Walk-through: truck number");
+    else if (/trailer number/i.test(cap)) set("walk", "Walk-through: trailer number");
     else if (/furniture given away/i.test(t)) set("optional", "Furniture given away");
-    else if (/firehouse movers representative\s*$/i.test(t) && !/@CustomerName/i.test(t.slice(-45))) set(sawReceived ? "end" : "start", sawReceived ? "Firehouse rep (end of move)" : "Firehouse rep (start)");
+    else if (k === "initials" && /@EndTime\s*$/i.test(raw)) set("end", "End time (initials)");
+    else if (k === "initials" && /@StartTime\s*$/i.test(raw)) set("start", "Start time (initials)");
+    else if (!c.base && /firehouse movers representative\s*$/i.test(t) && !/@CustomerName/i.test(t.slice(-45))) set(sawReceived ? "end" : "start", sawReceived ? "Firehouse rep (end of move)" : "Firehouse rep (start)");
     else if (/pamphlet|rights\s*&?\s*responsibilities/i.test(t)) set("start", "Rights & Responsibilities received");
-    else if (/valuation/i.test(t)) set("start", "Valuation / coverage");
-    else if (k === "initials" && /@EndTime\s*$/i.test(t)) set("end", "End time (initials)");
-    else if (k === "initials" && /@StartTime\s*$/i.test(t)) set("start", "Start time (initials)");
     else if (/taken to the other location|been loaded or/i.test(t)) set("end", "Everything unloaded (initials)");
     else if (/accept delivery|delivery of my shipment/i.test(t)) set("end", "Accepts delivery");
     else if (/received all of my belongings/i.test(t)) { set("end", "Received all belongings"); sawReceived = true; }
     else if (/pre-?existing|descovered|discovered during moving/i.test(t)) set("walk", "Walk-through: pre-existing damage");
-    else if (/truck number/i.test(t)) set("walk", "Walk-through: truck number");
-    else if (/trailer number/i.test(t)) set("walk", "Walk-through: trailer number");
+    else if (!c.base && /truck number/i.test(t)) set("walk", "Walk-through: truck number");
+    else if (!c.base && /trailer number/i.test(t)) set("walk", "Walk-through: trailer number");
     else if (/read\s*&\s*understand|not written in this contract/i.test(t)) set("start", "Contract: read & understood");
-    return { ...c, phase, name };
+    else if (/valuation/i.test(t)) set("start", "Valuation / coverage");
+    return { ...c, phase, name, who: c.signer === "crew" ? "crew" : c.signer === "customer" ? "customer" : "" };
   });
 }
 
@@ -57,7 +60,7 @@ export function check(job, now = Date.now(), dayOver = false) {
         else if (dayOver || T(job.completedAt)) { status = "missed"; why = "not signed (BOL was started but this was skipped)"; }
         else { status = "waiting"; why = "not signed yet"; } }
       else status = at ? "ok" : "na";
-      out.push({ n: c.n, kind: c.kind, phase: c.phase, name: c.name, at: c.at || "", status, why }); }
+      out.push({ n: c.n, kind: c.kind, phase: c.phase, name: c.name, who: c.who, at: c.at || "", status, why }); }
     return { checks: out, times: { arrived, loading, finLoad, unloading, done }, noTimeline: true, unused: !signed, problems: out.filter((c) => /late|early|missed/.test(c.status)).length };
   }
   for (const c of cls) {
@@ -75,7 +78,7 @@ export function check(job, now = Date.now(), dayOver = false) {
       else if (!at) { status = "waiting"; why = endFrom ? "due when the move is done" : "due at the end of the move"; }
     } else if (c.phase === "optional") { status = at ? "ok" : "na"; }
     else { status = at ? "ok" : "na"; }
-    out.push({ n: c.n, kind: c.kind, phase: c.phase, name: c.name, at: c.at || "", status, why });
+    out.push({ n: c.n, kind: c.kind, phase: c.phase, name: c.name, who: c.who, at: c.at || "", status, why });
   }
   return { checks: out, times: { arrived, loading, finLoad, unloading, done }, problems: out.filter((c) => /late|early|missed/.test(c.status)).length };
 }
@@ -92,7 +95,7 @@ export default async (req) => {
     const jobs = b.jobs.slice(0, 80).map((j) => ({ jobId: s(j.jobId, 40), oppId: s(j.oppId, 40), jobNumber: s(j.jobNumber, 20), customer: s(j.customer, 80), type: s(j.type, 40),
       crew: (j.crew || []).slice(0, 12).map((x) => s(x, 40)), completedAt: s(j.completedAt, 40), activity: (j.activity || []).slice(0, 30).map((a) => ({ d: s(a.d, 40), at: s(a.at, 40), by: s(a.by, 40) })),
       doc: j.doc ? { id: s(j.doc.id, 40), title: s(j.doc.title, 120), completedAt: s(j.doc.completedAt, 40), isComplete: !!j.doc.isComplete } : null,
-      controls: (j.controls || []).slice(0, 40).map((c, i) => ({ n: +c.n || i + 1, kind: s(c.kind, 20), label: s(c.label, 240), at: s(c.at, 40) })) }));
+      controls: (j.controls || []).slice(0, 40).map((c, i) => ({ n: +c.n || i + 1, kind: s(c.kind, 20), label: s(c.label, 240), base: s(c.base, 240), caption: s(c.caption, 80), signer: /^(crew|customer)$/.test(c.signer) ? c.signer : "", at: s(c.at, 40) })) }));
     // crew from CHIEF's own board (SmartMoving only gives crew ids here)
     try { const { state } = await loadState(); for (const j of jobs) { if (j.crew.length) continue; const js = (state.jobs || []).filter((x) => x.smNum === j.jobNumber);
       j.crew = [...new Set(js.flatMap((x) => [x.lead, x.lead2, ...((x.more || []).map((m) => m && m.lead))]).filter(Boolean))].slice(0, 6); } } catch (e) {}
@@ -104,7 +107,7 @@ export default async (req) => {
     if (b.date === today || b.date === yday) {
       const sent = (await st.get("bol-alerted", { type: "json" }).catch(() => null)) || {}, site = process.env.URL || "", lines = [];
       for (const j of jobs) { const r = check(j, Date.now(), b.date < dateToLocal(new Date()).slice(0, 10)); for (const c of r.checks.filter((x) => /late|early|missed/.test(x.status))) { const k = `${j.jobNumber}:${c.n}:${c.status}`; if (sent[k]) continue; sent[k] = Date.now();
-        lines.push(`${c.status === "missed" ? "⛔ Missed" : c.status === "early" ? "⏪ Too early" : "⏰ Late"} · #${j.jobNumber} ${j.customer}${j.crew.length ? " (" + j.crew[0] + ")" : ""}: ${c.name}, ${c.why}`); } }
+        lines.push(`${c.status === "missed" ? "⛔ Missed" : c.status === "early" ? "⏪ Too early" : "⏰ Late"} · #${j.jobNumber} ${j.customer}${j.crew.length ? " (" + j.crew[0] + ")" : ""}: ${c.who === "crew" ? "crew lead " : c.who === "customer" ? "customer " : ""}${c.name}, ${c.why}`); } }
       for (const k of Object.keys(sent)) if (Date.now() - sent[k] > 20 * 864e5) delete sent[k];
       await st.setJSON("bol-alerted", sent);
       if (lines.length) { alerts = lines.length; await notify({ kind: "bol", title: lines.length === 1 ? "✍ BOL signature problem" : `✍ ${lines.length} BOL signature problems`, message: lines.slice(0, 12).join("\n") + (lines.length > 12 ? `\n…and ${lines.length - 12} more` : ""), click: site + "/#bol", clickLabel: "Open BOL signatures" }).catch(() => {}); }
