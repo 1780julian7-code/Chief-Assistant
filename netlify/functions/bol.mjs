@@ -28,6 +28,7 @@ export function classify(controls) {
     else if (!c.base && /firehouse movers representative\s*$/i.test(t) && !/@CustomerName/i.test(t.slice(-45))) set(sawReceived ? "end" : "start", sawReceived ? "Firehouse rep (end of move)" : "Firehouse rep (start)");
     else if (/pamphlet|rights\s*&?\s*responsibilities/i.test(t)) set("start", "Rights & Responsibilities received");
     else if (/taken to the other location|been loaded or/i.test(t)) set("end", "Everything unloaded (initials)");
+    else if (/will not be present|not be present at/i.test(t)) set("optional", "Won't be at delivery: authorizes delivery");
     else if (/accept delivery|delivery of my shipment/i.test(t)) set("end", "Accepts delivery");
     else if (/received all of my belongings/i.test(t)) { set("end", "Received all belongings"); sawReceived = true; }
     else if (/pre-?existing|descovered|discovered during moving/i.test(t)) set("walk", "Walk-through: pre-existing damage");
