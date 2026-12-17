@@ -36,7 +36,7 @@ export function classify(controls) {
     else if (!c.base && /trailer number/i.test(t)) set("walk", "Walk-through: trailer number");
     else if (/read\s*&\s*understand|not written in this contract/i.test(t)) set("start", "Contract: read & understood");
     else if (/valuation/i.test(t)) set("start", "Valuation / coverage");
-    return { ...c, phase, name, who: c.signer === "crew" ? "crew" : c.signer === "customer" ? "customer" : "" };
+    return { ...c, phase, name, who: c.signer === "crew" ? "crew" : c.signer === "customer" || k === "initials" ? "customer" : "" }; // start/end time initials are the customer's
   });
 }
 
@@ -96,7 +96,7 @@ export default async (req) => {
     const jobs = b.jobs.slice(0, 80).map((j) => ({ jobId: s(j.jobId, 40), oppId: s(j.oppId, 40), jobNumber: s(j.jobNumber, 20), customer: s(j.customer, 80), type: s(j.type, 40),
       crew: (j.crew || []).slice(0, 12).map((x) => s(x, 40)), completedAt: s(j.completedAt, 40), activity: (j.activity || []).slice(0, 30).map((a) => ({ d: s(a.d, 40), at: s(a.at, 40), by: s(a.by, 40) })),
       doc: j.doc ? { id: s(j.doc.id, 40), title: s(j.doc.title, 120), completedAt: s(j.doc.completedAt, 40), isComplete: !!j.doc.isComplete } : null,
-      controls: (j.controls || []).slice(0, 40).map((c, i) => ({ n: +c.n || i + 1, kind: s(c.kind, 20), label: s(c.label, 240), base: s(c.base, 240), caption: s(c.caption, 80), signer: /^(crew|customer)$/.test(c.signer) ? c.signer : "", at: s(c.at, 40) })) }));
+      controls: (j.controls || []).slice(0, 40).map((c, i) => ({ n: +c.n || i + 1, kind: s(c.kind, 20), label: s(c.label, 240), mark: !!c.mark, base: s(c.base, 240), caption: s(c.caption, 80), signer: /^(crew|customer)$/.test(c.signer) ? c.signer : "", at: s(c.at, 40) })) }));
     // crew from CHIEF's own board (SmartMoving only gives crew ids here)
     try { const { state } = await loadState(); for (const j of jobs) { if (j.crew.length) continue; const js = (state.jobs || []).filter((x) => x.smNum === j.jobNumber);
       j.crew = [...new Set(js.flatMap((x) => [x.lead, x.lead2, ...((x.more || []).map((m) => m && m.lead))]).filter(Boolean))].slice(0, 6); } } catch (e) {}
