@@ -1,12 +1,13 @@
 // Endpoints used by the CHIEF web app itself (signed in with CHIEF_PASSWORD).
-import { json, isAppUser, loadState, updateState, mergeStates, dedupeCrew, CORS, fetchEquipment, fetchFleet, fleetEvents, jobChanges, announceJobChanges, rememberCrews, driveData, driveForJob, dateToLocal, OUT_OF_TOWN_MINS, updateDriveTimes, strongStore, syncInspIssues, fleetPush, recordInspections, inspRace } from "../lib/core.mjs";
+import { json, isAppUser, isApiClient, loadState, updateState, mergeStates, dedupeCrew, CORS, fetchEquipment, fetchFleet, fleetEvents, jobChanges, announceJobChanges, rememberCrews, driveData, driveForJob, dateToLocal, OUT_OF_TOWN_MINS, updateDriveTimes, strongStore, syncInspIssues, fleetPush, recordInspections, inspRace } from "../lib/core.mjs";
 
 export default async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   const path = new URL(req.url).pathname.replace(/\/+$/, "");
 
   if (!process.env.CHIEF_PASSWORD) return json({ error: "Set CHIEF_PASSWORD in Netlify environment variables, then redeploy." }, 500);
-  if (!isAppUser(req)) return json({ error: "wrong password" }, 401);
+  // the API key may read inspections (GET /api/insp) for the scheduled CHIEF watch; everything else here needs the app login
+  if (!isAppUser(req) && !(req.method === "GET" && path === "/api/insp" && isApiClient(req))) return json({ error: "wrong password" }, 401);
 
   // GET /api/state → everything.  PUT /api/state {state} → merge and save, returns the merged state.
   if (path === "/api/state") {
