@@ -98,7 +98,7 @@ async function fleetAgent({ state, today, nowHM, site }) {
     findings.push({ key: `fleet:lead:${c.month}:${c.to}:${c.count}`, level: "info", title: `🏆 ${c.to} took the lead in inspections (${c.count} this month)`, text: c.from ? `Passed ${c.from}. Ahead by ${c.margin}.` : `First on the board for ${c.month}.`, link: site + "/#leader" }); }
   if (old.length) findings.push({ key: `fleet:old:${today}`, level: "info", title: `${plural(old.length, "problem")} open more than a week`, text: old.slice(0, 8).map((i) => `${i.unit} · ${i.item}`).join("\n"), link: site + "/#inspect" });
   return { summary: `${plural(open.length, "open problem")}${oos.length ? " · out of service: " + oos.join(", ") : ""} · ${fixedToday.length} fixed today${crews ? ` · ${crews - missed.length}/${crews} crews inspected` : ""}`,
-    metrics: [["Open problems", open.length], ["Out of service", oos.length], ["Fixed today", fixedToday.length], ["Open over a week", old.length], ["Crews not inspected", missed.length], ["Inspection leader", race && race.standings.month[0] ? `${race.standings.month[0].name} (${race.standings.month[0].count})` : "–"]], findings, actions };
+    metrics: [["Not inspected now", missedCrews.length ? missedCrews.map((m) => `${firstName(m.lead)} (${m.units.join(" & ")})`).join(", ") : "none"], ["Open problems", open.length], ["Out of service", oos.length], ["Fixed today", fixedToday.length], ["Open over a week", old.length], ["Crews not inspected", missed.length], ["Inspection leader", race && race.standings.month[0] ? `${race.standings.month[0].name} (${race.standings.month[0].count})` : "–"]], findings, actions };
 }
 
 async function claimsAgent({ state, today, site }) {
@@ -235,6 +235,9 @@ export async function runAgents(state, now = new Date()) {
           desk.actions.unshift(act);
           try { await notify({ kind: "agent-" + id, title: "✋ Ready for your OK: " + a.title, message: a.body + "\n\nOpen the Agent Desk to send it from your phone, change it, or skip it.", click: site + "/#agents", clickLabel: "Review", once: "act:" + a.key }); } catch (e) {}
         }
+        // inspection texts: once the crew has inspected (or their job is done), the ready text closes by itself
+        if (id === "fleet" && desk.actions) { const live = new Set((r.actions || []).map((a) => a.key));
+          for (const x of desk.actions) if (x.status === "ready" && String(x.key).startsWith("act:insp:" + today) && !live.has(x.key)) { x.status = "resolved"; x.note = "Inspected or job done"; x.doneAt = Date.now(); } }
         // ready actions expire at the end of the day
         if (desk.actions) { for (const x of desk.actions) if (x.status === "ready" && dateToLocal(new Date(x.at)).slice(0, 10) !== today) x.status = "expired"; desk.actions = desk.actions.slice(0, 200); }
         out.ran.push(id);
