@@ -11736,5 +11736,27 @@ html.lt:not(#_a1):not(#_a2):not(#_a3):not(#_a4):not(#_a5) body #pg-inspect .ix-r
 })();
 </script>
 
+<style id="toastFix">
+/* Notifications at the bottom of the screen: dark card, white text, big enough to read, above everything */
+html body #toast, html.lt:not(#_l1):not(#_l2):not(#_l3) body #toast, html body.pro #toast{
+  position:fixed!important;left:50%!important;right:auto!important;bottom:24px!important;transform:translateX(-50%)!important;z-index:2147483000!important;
+  max-width:min(560px,calc(100vw - 32px))!important;width:max-content!important;
+  background:#16161a!important;background-image:none!important;color:#fff!important;opacity:1!important;visibility:visible!important;
+  border:none!important;border-left:6px solid #e10600!important;border-radius:12px!important;box-shadow:0 12px 32px rgba(0,0,0,.35)!important;
+  padding:12px 44px 12px 16px!important;font:700 15.5px/1.35 Arial,sans-serif!important;text-shadow:none!important;filter:none!important}
+html body #toast *{color:#fff!important}
+html body #toast .tx-x{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;color:#bbb!important;font-size:20px;cursor:pointer;padding:4px 6px}
+html body #toast button:not(.tx-x){background:#e10600!important;color:#fff!important;border:none!important;border-radius:8px!important;padding:4px 10px!important;margin-left:10px!important;font-weight:800!important;cursor:pointer}
+@media (max-width:760px){html body #toast{bottom:84px!important}}
+</style>
+<script id="toastFixJs">
+(()=>{ const t=document.getElementById("toast"); if(!t||typeof toast!=="function") return; const orig=toast;
+  window.toast=toast=function(m, undoFn){ orig(m, undoFn); clearTimeout(toast.h); clearTimeout(window.__tH);
+    if(!t.querySelector(".tx-x")){ const x=document.createElement("button"); x.type="button"; x.className="tx-x"; x.setAttribute("aria-label","Close"); x.textContent="×"; x.onclick=()=>{ t.style.display="none"; }; t.appendChild(x); }
+    const ms=Math.max(undoFn?7000:4500, Math.min(10000, String(m||"").length*70));
+    window.__tH=setTimeout(()=>{ t.style.display="none"; }, ms); };
+  t.addEventListener("mouseenter",()=>clearTimeout(window.__tH)); t.addEventListener("mouseleave",()=>{ window.__tH=setTimeout(()=>{ t.style.display="none"; },2500); });
+})();
+</script>
 </body>
 </html>
