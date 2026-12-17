@@ -23,7 +23,7 @@ async function bolCollect(date, tok) {
         controls = [...b.matchAll(/data-id="id(\d+)"/g)].map((mm, n) => { const i = mm.index, v = cv["id" + mm[1]] || {}, m = meta["id" + mm[1]] || {};
           const kind = (b.slice(Math.max(0, i - 80), i).match(/class="([\w-]+)/) || [])[1] || "";
           return { n: n + 1, kind: /initial/.test(kind) ? "initials" : /signature/.test(kind) ? "signature" : /text/.test(kind) ? "textbox" : kind, label: txt(b.slice(Math.max(0, i - 900), b.lastIndexOf("<", i))).slice(-240),
-            base: m.base || "", caption: m.caption || "", signer: m.signer || "", at: v.signedAt || "" }; });
+            base: m.base || "", caption: m.caption || "", signer: m.signer || "", at: v.signedAt || ((v.signatureImage || v.initialsImage || v.value) ? (doc.lastUpdatedAtUtc || doc.completedAtUtc || new Date().toISOString()) : ""), mark: !!(v.signatureImage || v.initialsImage) }; });
       }
       out.push({ jobId: j.id, oppId: j.opportunityId, jobNumber: j.jobNumber, customer: (j.customer && j.customer.name) || j.jobName || "", type: j.jobTypeName || j.type || "",
         crew: [],
