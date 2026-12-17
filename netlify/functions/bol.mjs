@@ -27,7 +27,7 @@ export function classify(controls) {
     else if (k === "initials" && /@StartTime\s*$/i.test(raw)) set("start", "Start time (initials)");
     else if (!c.base && /firehouse movers representative\s*$/i.test(t) && !/@CustomerName/i.test(t.slice(-45))) set(sawReceived ? "end" : "start", sawReceived ? "Firehouse rep (end of move)" : "Firehouse rep (start)");
     else if (/pamphlet|rights\s*&?\s*responsibilities/i.test(t)) set("start", "Rights & Responsibilities received");
-    else if (/taken to the other location|been loaded or/i.test(t)) set("end", "Everything unloaded (initials)");
+    else if (/taken to the other location|been loaded or/i.test(t)) set("origin", "Final walk-through at origin: everything loaded (initials)");
     else if (/will not be present|not be present at/i.test(t)) set("optional", "Won't be at delivery: authorizes delivery");
     else if (/accept delivery|delivery of my shipment/i.test(t)) set("end", "Accepts delivery");
     else if (/received all of my belongings/i.test(t)) { set("end", "Received all belongings"); sawReceived = true; }
@@ -53,9 +53,9 @@ export function check(job, now = Date.now(), dayOver = false) {
   const out = [], cls = classify(job.controls || []);
   // no crew timeline in SmartMoving (crew never tapped En Route / Loading): times can't be checked
   if (!act.length) {
-    const req = cls.filter((c) => /start|walk|end/.test(c.phase)), signed = req.filter((c) => T(c.at)).length;
+    const req = cls.filter((c) => /start|walk|origin|end/.test(c.phase)), signed = req.filter((c) => T(c.at)).length;
     for (const c of cls) { if (c.phase === "skip") continue; const at = T(c.at); let status = "na", why = "";
-      if (/start|walk|end/.test(c.phase)) {
+      if (/start|walk|origin|end/.test(c.phase)) {
         if (!signed) { status = "na"; why = dayOver ? "BOL never started on this job" : "crew hasn't started yet"; }
         else if (at) { status = "ok"; why = "no crew timeline to check the time against"; }
         else if (dayOver || T(job.completedAt)) { status = "missed"; why = "not signed (BOL was started but this was skipped)"; }
@@ -72,6 +72,13 @@ export function check(job, now = Date.now(), dayOver = false) {
       else if (at && at > startAt + START_GRACE) { status = "late"; why = `signed ${fmt(at)}, ${Math.round((at - startAt) / MIN)} min after ${unloadOnly ? "unloading" : "loading"} started (${fmt(startAt)})`; }
       else if (!at && now > startAt + START_GRACE) { status = "missed"; why = `not signed; due by ${fmt(startAt + START_GRACE)} (${unloadOnly ? "unloading" : "loading"} started ${fmt(startAt)})`; }
       else if (!at) { status = "waiting"; why = `due by ${fmt(startAt + START_GRACE)}`; }
+    } else if (c.phase === "origin") {
+      // final walk-through at the pickup: signed when loading is finished, before the truck leaves
+      if (at && finLoad && at < finLoad - 15 * MIN) { status = "early"; why = `signed ${fmt(at)}, before loading finished (${fmt(finLoad)})`; }
+      else if (at && !finLoad && loading && at < loading + 15 * MIN) { status = "early"; why = `signed ${fmt(at)}, right when loading started (${fmt(loading)})`; }
+      else if (at && finLoad && at > finLoad + END_GRACE) { status = "late"; why = `signed ${fmt(at)}, ${Math.round((at - finLoad) / MIN)} min after loading finished (${fmt(finLoad)})`; }
+      else if (!at && finLoad && now > finLoad + END_GRACE) { status = "missed"; why = `not signed; loading finished ${fmt(finLoad)}, due by ${fmt(finLoad + END_GRACE)}`; }
+      else if (!at) { status = "waiting"; why = finLoad ? `due by ${fmt(finLoad + END_GRACE)}` : "due when loading is finished"; }
     } else if (c.phase === "end") {
       if (at && endFrom && at < endFrom - 5 * MIN) { status = "early"; why = `signed ${fmt(at)}, before ${loadOnly ? "loading finished" : "unloading started"} (${fmt(endFrom)})`; }
       else if (at && !endFrom && startAt && at < startAt + 60 * MIN && !done) { status = "early"; why = `signed ${fmt(at)}, at the start of the job (end-of-move signature)`; }
