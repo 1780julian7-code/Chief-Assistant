@@ -15,7 +15,7 @@ const fmt = (t) => (t ? new Date(t).toLocaleTimeString("en-US", { timeZone: "Ame
 export function classify(controls) {
   let sawReceived = false;
   return controls.map((c) => {
-    const k = c.kind, t = String(c.label || "").replace(/\s+/g, " ").trim().slice(-120);
+    const k = c.kind, t = String(c.label || "").replace(/<[^>]*$/, "").replace(/\s+/g, " ").trim().slice(-120);
     let phase = "unknown", name = "Signature #" + c.n;
     const set = (p, n) => { phase = p; name = n; };
     if (k === "textbox") set("skip", "Text box");
@@ -37,7 +37,7 @@ export function classify(controls) {
 }
 
 // the windows each kind of signature belongs in, from the crew's timeline
-export function check(job, now = Date.now()) {
+export function check(job, now = Date.now(), dayOver = false) {
   const act = (job.activity || []).map((a) => ({ d: String(a.d || ""), t: T(a.at) })).filter((a) => a.t).sort((a, b) => a.t - b.t);
   const first = (re) => (act.find((a) => re.test(a.d)) || {}).t || null, last = (re) => { const xs = act.filter((a) => re.test(a.d)); return xs.length ? xs[xs.length - 1].t : null; };
   const arrived = first(/^arrived/i), loading = first(/^loading/i), finLoad = last(/finished loading/i), unloading = first(/^unloading/i);
@@ -46,8 +46,21 @@ export function check(job, now = Date.now()) {
   const startAt = unloadOnly ? (unloading || arrived) : (loading || arrived);
   const endFrom = loadOnly ? (finLoad || null) : (unloading || null);
   const endBy = done ? done + END_GRACE : null;
-  const out = [];
-  for (const c of classify(job.controls || [])) {
+  const out = [], cls = classify(job.controls || []);
+  // no crew timeline in SmartMoving (crew never tapped En Route / Loading): times can't be checked
+  if (!act.length) {
+    const req = cls.filter((c) => /start|walk|end/.test(c.phase)), signed = req.filter((c) => T(c.at)).length;
+    for (const c of cls) { if (c.phase === "skip") continue; const at = T(c.at); let status = "na", why = "";
+      if (/start|walk|end/.test(c.phase)) {
+        if (!signed) { status = "na"; why = dayOver ? "BOL never started on this job" : "crew hasn't started yet"; }
+        else if (at) { status = "ok"; why = "no crew timeline to check the time against"; }
+        else if (dayOver || T(job.completedAt)) { status = "missed"; why = "not signed (BOL was started but this was skipped)"; }
+        else { status = "waiting"; why = "not signed yet"; } }
+      else status = at ? "ok" : "na";
+      out.push({ n: c.n, kind: c.kind, phase: c.phase, name: c.name, at: c.at || "", status, why }); }
+    return { checks: out, times: { arrived, loading, finLoad, unloading, done }, noTimeline: true, unused: !signed, problems: out.filter((c) => /late|early|missed/.test(c.status)).length };
+  }
+  for (const c of cls) {
     if (c.phase === "skip") continue;
     const at = T(c.at); let status = "ok", why = "";
     if (c.phase === "start" || c.phase === "walk") {
@@ -90,7 +103,7 @@ export default async (req) => {
     let alerts = 0;
     if (b.date === today || b.date === yday) {
       const sent = (await st.get("bol-alerted", { type: "json" }).catch(() => null)) || {}, site = process.env.URL || "", lines = [];
-      for (const j of jobs) { const r = check(j); for (const c of r.checks.filter((x) => /late|early|missed/.test(x.status))) { const k = `${j.jobNumber}:${c.n}:${c.status}`; if (sent[k]) continue; sent[k] = Date.now();
+      for (const j of jobs) { const r = check(j, Date.now(), b.date < dateToLocal(new Date()).slice(0, 10)); for (const c of r.checks.filter((x) => /late|early|missed/.test(x.status))) { const k = `${j.jobNumber}:${c.n}:${c.status}`; if (sent[k]) continue; sent[k] = Date.now();
         lines.push(`${c.status === "missed" ? "⛔ Missed" : c.status === "early" ? "⏪ Too early" : "⏰ Late"} · #${j.jobNumber} ${j.customer}${j.crew.length ? " (" + j.crew[0] + ")" : ""}: ${c.name}, ${c.why}`); } }
       for (const k of Object.keys(sent)) if (Date.now() - sent[k] > 20 * 864e5) delete sent[k];
       await st.setJSON("bol-alerted", sent);
@@ -100,6 +113,6 @@ export default async (req) => {
   }
   const date = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get("date") || "") ? url.searchParams.get("date") : dateToLocal(new Date()).slice(0, 10);
   const d = (await st.get("bol:" + date, { type: "json" }).catch(() => null)) || { date, at: null, jobs: [] };
-  return json({ date, at: d.at, jobs: d.jobs.map((j) => ({ ...j, controls: undefined, ...check(j) })) });
+  return json({ date, at: d.at, jobs: d.jobs.map((j) => ({ ...j, controls: undefined, ...check(j, Date.now(), date < dateToLocal(new Date()).slice(0, 10)) })) });
 };
 export const config = { path: ["/api/bol"] };

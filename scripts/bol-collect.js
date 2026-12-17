@@ -21,7 +21,7 @@ async function bolCollect(date, tok) {
         const doc = await get(`jobs/${j.id}/documents/${bolDoc.id}`); const b = String(doc.body || ""), cv = doc.controlValues || {};
         controls = [...b.matchAll(/data-id="id(\d+)"/g)].map((mm, n) => { const i = mm.index, v = cv["id" + mm[1]] || {};
           const kind = (b.slice(Math.max(0, i - 80), i).match(/class="([\w-]+)/) || [])[1] || "";
-          return { n: n + 1, kind: /initial/.test(kind) ? "initials" : /signature/.test(kind) ? "signature" : /text/.test(kind) ? "textbox" : kind, label: txt(b.slice(Math.max(0, i - 900), i)).replace(/div class.*$/, "").slice(-240), at: v.signedAt || "" }; });
+          return { n: n + 1, kind: /initial/.test(kind) ? "initials" : /signature/.test(kind) ? "signature" : /text/.test(kind) ? "textbox" : kind, label: txt(b.slice(Math.max(0, i - 900), b.lastIndexOf("<", i))).slice(-240), at: v.signedAt || "" }; });
       }
       out.push({ jobId: j.id, oppId: j.opportunityId, jobNumber: j.jobNumber, customer: (j.customer && j.customer.name) || j.jobName || "", type: j.jobTypeName || j.type || "",
         crew: [],
