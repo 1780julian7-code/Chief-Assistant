@@ -7,7 +7,7 @@ async function bolCollect(date, tok) {
   const get = async (p) => { const r = await fetch(API + p, { headers: H }); if (!r.ok) throw new Error(p.split("/")[0] + " " + r.status); return r.json(); };
   const [y, m, d] = date.split("-"), body = JSON.stringify({ branchIds: ["e84a8636-7161-453f-bf70-a9f800a5813d"] });
   const post = async (p) => (await fetch(API + p + `/${y}/${m}/${d}`, { method: "POST", headers: H, body })).json();
-  const jobs = [...(await post("dispatch/jobs")), ...(await post("dispatch/multi-day-jobs"))].filter((j, i, a) => j && j.id && a.findIndex((x) => x.id === j.id) === i && !/cancel/i.test(j.opportunityStatus || ""));
+  const jobs = [...(await post("dispatch/jobs")), ...(await post("dispatch/multi-day-jobs"))].filter((j, i, a) => j && j.id && a.findIndex((x) => x.id === j.id) === i && !/cancel|lost/i.test(j.opportunityStatus || ""));
   const txt = (h) => h.replace(/<[^>]+>/g, " ").replace(/&[a-z#0-9]+;/gi, " ").replace(/\s+/g, " ").trim();
   const sums = {}, out = [];
   for (const j of jobs) {
