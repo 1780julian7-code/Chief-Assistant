@@ -5,7 +5,7 @@
 //   GET  /api/bol?date=YYYY-MM-DD   → { date, at, jobs:[{…, checks:[…], problems:n}] }
 //   POST /api/bol                   → one-time import key (20 min), for the SmartMoving page that collects the BOLs
 //   PUT  /api/bol {date, jobs:[…]}  → saves a day (x-import-token, API key, or app login)
-import { json, CORS, isAppUser, isApiClient, strongStore, notify, dateToLocal } from "../lib/core.mjs";
+import { json, CORS, isAppUser, isApiClient, strongStore, notify, dateToLocal, loadState } from "../lib/core.mjs";
 const s = (v, n = 160) => String(v == null ? "" : v).replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
 const T = (v) => { const t = Date.parse(v || ""); return isNaN(t) ? null : t; };
 const MIN = 60e3, START_GRACE = 45 * MIN, END_GRACE = 45 * MIN;
@@ -80,6 +80,9 @@ export default async (req) => {
       crew: (j.crew || []).slice(0, 12).map((x) => s(x, 40)), completedAt: s(j.completedAt, 40), activity: (j.activity || []).slice(0, 30).map((a) => ({ d: s(a.d, 40), at: s(a.at, 40), by: s(a.by, 40) })),
       doc: j.doc ? { id: s(j.doc.id, 40), title: s(j.doc.title, 120), completedAt: s(j.doc.completedAt, 40), isComplete: !!j.doc.isComplete } : null,
       controls: (j.controls || []).slice(0, 40).map((c, i) => ({ n: +c.n || i + 1, kind: s(c.kind, 20), label: s(c.label, 240), at: s(c.at, 40) })) }));
+    // crew from CHIEF's own board (SmartMoving only gives crew ids here)
+    try { const { state } = await loadState(); for (const j of jobs) { if (j.crew.length) continue; const js = (state.jobs || []).filter((x) => x.smNum === j.jobNumber);
+      j.crew = [...new Set(js.flatMap((x) => [x.lead, x.lead2, ...((x.more || []).map((m) => m && m.lead))]).filter(Boolean))].slice(0, 6); } } catch (e) {}
     const key = "bol:" + b.date, prev = (await st.get(key, { type: "json" }).catch(() => null)) || {};
     await st.setJSON(key, { date: b.date, at: Date.now(), jobs });
     // alert once per problem (only for today and yesterday, so an old day re-read doesn't ring the phone)

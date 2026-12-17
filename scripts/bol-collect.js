@@ -23,8 +23,8 @@ async function bolCollect(date, tok) {
           const kind = (b.slice(Math.max(0, i - 80), i).match(/class="([\w-]+)/) || [])[1] || "";
           return { n: n + 1, kind: /initial/.test(kind) ? "initials" : /signature/.test(kind) ? "signature" : /text/.test(kind) ? "textbox" : kind, label: txt(b.slice(Math.max(0, i - 900), i)).replace(/div class.*$/, "").slice(-240), at: v.signedAt || "" }; });
       }
-      out.push({ jobId: j.id, oppId: j.opportunityId, jobNumber: j.jobNumber, customer: (j.customer && (j.customer.name || j.customer.fullName)) || j.jobName || "", type: j.jobTypeName || j.type || "",
-        crew: (j.jobCrewMembers || []).map((c) => c.name || c.displayName || [c.firstName, c.lastName].filter(Boolean).join(" ")).filter(Boolean),
+      out.push({ jobId: j.id, oppId: j.opportunityId, jobNumber: j.jobNumber, customer: (j.customer && j.customer.name) || j.jobName || "", type: j.jobTypeName || j.type || "",
+        crew: [],
         completedAt: j.completedAtUtc || "", activity: (act || []).map((a) => ({ d: a.description, at: a.createdAtUtc, by: a.addedByUserDisplayName })),
         doc: bolDoc ? { id: bolDoc.id, title: bolDoc.title, completedAt: bolDoc.completedAtUtc || "", isComplete: !!bolDoc.isComplete } : null, controls });
     } catch (e) { out.push({ jobId: j.id, jobNumber: j.jobNumber, customer: "", error: String(e.message || e) }); }
