@@ -228,13 +228,15 @@ export async function runAgents(state, now = new Date()) {
           fileReport(desk, id, f);
           if (f.level === "urgent" && cfg.urgent) { try { await notify({ kind: "agent-" + id, title: f.title, message: f.text, click: f.link, clickLabel: "Open CHIEF", once: "agent:" + f.key }); } catch (e) {} }
         }
+        const fresh = [];
         for (const a of r.actions || []) {
           desk.actions = desk.actions || [];
           if (desk.actions.some((x) => x.key === a.key)) continue;
           const act = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), agent: id, status: "ready", ...a };
-          desk.actions.unshift(act);
-          try { await notify({ kind: "agent-" + id, title: "✋ Ready for your OK: " + a.title, message: a.body + "\n\nOpen the Agent Desk to send it from your phone, change it, or skip it.", click: site + "/#agents", clickLabel: "Review", once: "act:" + a.key }); } catch (e) {}
+          desk.actions.unshift(act); fresh.push(act);
         }
+        if (fresh.length) { const one = fresh.length === 1;
+          try { await notify({ kind: "agent-" + id, title: one ? "✋ Ready for your OK: " + fresh[0].title : `✋ ${fresh.length} texts ready for your OK · ${[...new Set(fresh.map((x) => String(x.title).replace(/^Text [^:]+:\s*/, "").replace(/^(TRL|TRK) \d+( & (TRL|TRK) \d+)* /, "crews ").replace(/ on .*$/, "")))].slice(0, 3).join(", ")}`, message: one ? fresh[0].body + "\n\nOpen the Agent Desk to send it from your phone, change it, or skip it." : fresh.map((x) => "• " + x.title).join("\n") + "\n\nOpen the Agent Desk to send them from your phone.", click: site + "/#agents", clickLabel: "Review", once: "acts:" + fresh.map((x) => x.key).join("|").slice(0, 300) }); } catch (e) {} }
         // inspection texts: once the crew has inspected (or their job is done), the ready text closes by itself
         if (id === "fleet" && desk.actions) { const live = new Set((r.actions || []).map((a) => a.key));
           for (const x of desk.actions) if (x.status === "ready" && String(x.key).startsWith("act:insp:" + today) && !live.has(x.key)) { x.status = "resolved"; x.note = "Inspected or job done"; x.doneAt = Date.now(); } }
@@ -273,7 +275,7 @@ export async function runAgents(state, now = new Date()) {
   const hr = nowHM.slice(0, 2);
   if (cfg.hourly && hr >= "08" && hr <= "17" && nowHM >= cfg.amAt && nowHM < cfg.eodAt) {
     if (!desk.lastDigest) desk.lastDigest = Date.now();
-    const lastH = desk.lastDigest, fresh = since(lastH).filter((r) => r.agent !== "chief");
+    const lastH = desk.lastDigest, fresh = since(lastH).filter((r) => r.agent !== "chief" && r.level !== "sent");
     if (fresh.length && !desk.sent["hr:" + today + ":" + hr] && Date.now() - lastH > 50 * 60e3) { desk.lastDigest = Date.now(); await brief("hr:" + today + ":" + hr, `🕐 CHIEF hourly: ${fresh.length} update${fresh.length === 1 ? "" : "s"}`, list(fresh)); }
   }
   for (const [k, t] of Object.entries(desk.sent)) if (Date.now() - t > 3 * 864e5) delete desk.sent[k];

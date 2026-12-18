@@ -12039,5 +12039,37 @@ html:not(#_t1):not(#_t2):not(#_t3) body.pro.look-purple #proPages{padding-top:8p
 .ach-empty{color:#6b6b74;font-size:13px}
 .ach-view{position:fixed;inset:0;z-index:2147483000;background:rgba(5,4,10,.85);display:grid;place-items:center;padding:24px}.ach-vb{max-width:min(1000px,95vw);text-align:center}.ach-vb img{max-width:100%;max-height:78vh;border-radius:12px;display:block;margin:0 auto 12px}.ach-vc{color:#fff;margin-bottom:12px}.ach-vc b{display:block;font-size:16px}.ach-vc small{color:#bbb}
 </style>
+<style id="apCss">
+#apCard{margin:0 0 20px;border:1px solid #e3e3e8;border-radius:16px;padding:18px 20px;background:#fff}
+#apCard h3{margin:0 0 4px;font:700 18px Inter,system-ui,sans-serif!important;letter-spacing:0!important;text-transform:none!important}
+#apCard>p{margin:0 0 14px;color:#6b6b74;font-size:13.5px}
+#apCard .ap-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;padding:11px 0;border-top:1px solid #ececf1}
+#apCard .ap-row b{display:block;font-size:14px}#apCard .ap-row small{display:block;color:#6b6b74;font-size:12.5px;margin-top:2px}
+#apCard .ap-seg{display:inline-flex;border:1px solid #d9d9e0;border-radius:10px;overflow:hidden}
+#apCard .ap-seg button{border:0;background:none;padding:7px 12px;font:600 12.5px Inter,system-ui,sans-serif;cursor:pointer;color:#55555f;white-space:nowrap}
+#apCard .ap-seg button+button{border-left:1px solid #d9d9e0}
+#apCard .ap-seg button.on[data-m="ring"]{background:#7c3aed;color:#fff}#apCard .ap-seg button.on[data-m="quiet"]{background:#2563eb;color:#fff}#apCard .ap-seg button.on[data-m="off"]{background:#6b7280;color:#fff}
+#apCard .ap-top{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 6px}#apCard .ap-top button{border:1px solid #d9d9e0;background:none;border-radius:9px;padding:7px 12px;font:600 12.5px Inter,system-ui,sans-serif;cursor:pointer}
+#apCard .ap-key{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:#55555f;margin:0 0 10px}
+@media(max-width:640px){#apCard .ap-row{grid-template-columns:1fr}}
+</style>
+<script id="apJs">
+/* Settings › Notifications & alerts: choose, per kind of alert, whether it rings your phone, waits for the hourly brief, or is off */
+(()=>{ const sec=document.getElementById("pg-settings"); if(!sec||typeof api!=="function") return;
+  const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const card=document.createElement("div"); card.id="apCard"; const head=sec.querySelector(".pg-head"); if(head) head.after(card); else sec.prepend(card);
+  let C=[], P={}, sms=false, tries=0;
+  const M=[["ring","🔔 Phone"],["quiet","🕐 Hourly brief"],["off","Off"]];
+  function paint(){ card.innerHTML=`<h3>🔔 Notifications &amp; alerts</h3><p>Choose what rings your phone. <b>Phone</b> = alert right away. <b>Hourly brief</b> = no ring, it's in the next hourly brief and on the Alerts page. <b>Off</b> = only kept on the Alerts page. The same issue only alerts once.${sms?" Phone alerts also go out as a text message.":""}</p>
+      <div class="ap-top"><button data-apall="default">Reset to recommended</button><button data-apall="quiet">Everything to the hourly brief</button><button data-aptest>Send a test alert</button></div>
+      ${C.length?C.map(([k,l,d,def])=>{ const m=P[k]||def; return `<div class="ap-row"><div><b>${E(l)}</b><small>${E(d)}${m!==def?` · recommended: ${def==="ring"?"Phone":def==="quiet"?"Hourly brief":"Off"}`:""}</small></div><div class="ap-seg" data-apk="${k}">${M.map(([v,t])=>`<button data-m="${v}" class="${m===v?"on":""}">${t}</button>`).join("")}</div></div>`; }).join(""):`<p>Loading…</p>`}`; }
+  async function save(next){ const before=P; P=next; paint(); try{ const r=await api("/api/notifications",{method:"POST",body:{prefs:P}}); P=r.prefs||P; toast("Notification settings saved"); }catch(e){ P=before; paint(); toast("Couldn't save, try again"); } }
+  card.addEventListener("click",e=>{ const b=e.target.closest(".ap-seg button"); if(b){ const k=b.closest("[data-apk]").dataset.apk; save({...P,[k]:b.dataset.m}); return; }
+    const a=e.target.closest("[data-apall]"); if(a){ save(a.dataset.apall==="default"?{}:Object.fromEntries(C.map(c=>[c[0],c[0]==="help"||c[0]==="mine"?"ring":"quiet"]))); return; }
+    if(e.target.closest("[data-aptest]")) api("/api/notifications",{method:"POST",body:{test:1}}).then(()=>toast("Test alert sent — check your phone")).catch(()=>toast("Couldn't send the test")); });
+  async function load(){ if(typeof PASS!=="undefined"&&!PASS){ if(tries++<30) setTimeout(load,2500); return; } try{ const r=await api("/api/notifications"); C=r.cats||[]; P=r.prefs||{}; sms=!!r.sms; }catch(e){ if(tries++<10) setTimeout(load,3000); } paint(); }
+  paint(); load();
+})();
+</script>
 </body>
 </html>

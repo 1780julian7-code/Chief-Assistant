@@ -485,21 +485,65 @@ export function inBackground(context, work) {
 // Which alerts ring your phone. The rest still land on the Alerts page and the Agent Desk, and come to you in the hourly brief.
 //   ring: job status changes, a crew asking for help / another truck, new claims, crews not inspected (10 AM on),
 //         crews not en route, a finished job with BOL signatures missing, the briefs themselves, the test alert
-export function ringsPhone(kind, title) {
+// ===== Alert categories & your settings (Settings › Notifications & alerts) =====
+// mode per category: "ring" = phone alert now · "quiet" = Alerts page + hourly brief only · "off" = Alerts page only
+export const ALERT_CATS = [
+  ["job", "Job status changes", "En route, arrived, loading, unloading, done, cancelled or rescheduled", "ring"],
+  ["help", "Crew needs help", "A crew asking for help or another truck in a check-in", "ring"],
+  ["claim", "New claims", "A new damage claim comes in", "ring"],
+  ["insp", "Crews not inspected / not en route", "Ready-to-send texts for crews that haven't inspected (10 AM on) or left yet", "ring"],
+  ["boldone", "Finished job missing BOL signatures", "A move is done but signatures are still missing", "ring"],
+  ["bol", "Late or early BOL signatures", "Signatures done at the wrong time while the move is still going", "quiet"],
+  ["texts", "Other ready-to-send texts", "Thank-you texts, tomorrow's reminders, BOL fix-it texts", "quiet"],
+  ["fleet", "Fleet App updates", "Inspection problems, repairs and notes (out of service always rings)", "quiet"],
+  ["oos", "Truck or trailer out of service", "A unit is marked out of service", "ring"],
+  ["mine", "Your reminders & calendar", "Your call reminders, daily duties, events and emails to send", "ring"],
+  ["confirm", "Customer confirmations", "A customer confirms their move", "quiet"],
+  ["reviews", "Reviews", "New customer reviews (low ones and 5-stars)", "quiet"],
+  ["vault", "Vault & POD moves", "Storage changes from the warehouse sheets", "quiet"],
+  ["equip", "Equipment", "Equipment overdue or needing repair", "quiet"],
+  ["brief", "Briefs", "Morning, hourly and end-of-day briefs", "ring"],
+  ["other", "Everything else", "Anything not listed above", "quiet"],
+];
+export function alertCat(kind, title) {
   const k = String(kind || ""), t = String(title || "");
-  if (process.env.ALERTS_RING_ALL === "1") return true;
-  if (/^(brief|job|claim|bol-done|status)$/.test(k)) return true;
-  if (/test alert|^Tap to text|out of service/i.test(t)) return true;
-  // your own reminders, duties, calendar, emails to send; cancels, reschedules and out-of-town moves
-  if (/^(Reminder|Daily duty|Coming up|Tomorrow -|Time to send an email)\b/i.test(t) || /cancelled|rescheduled|off SmartMoving's board|out-of-town/i.test(t)) return true;
-  if (k === "agent-fleet" && /not inspected/i.test(t)) return true;
-  if (k === "agent-dispatch" && /not en route/i.test(t)) return true;
-  if (/needs help|another truck|extra truck|⚠ Check-in|🚨/i.test(t)) return true;
-  if (!k && /\b(en route|arrived|loading|unloading|is done|done with|finished|job status|job update)\b/i.test(t)) return true;
-  return false;
+  if (/test alert|^Tap to text/i.test(t)) return "always";
+  if (/out of service/i.test(t)) return "oos";
+  if (k === "brief") return "brief";
+  if (k === "claim") return "claim";
+  if (k === "bol-done") return "boldone";
+  if (k === "bol") return "bol";
+  if (/needs help|another truck|extra truck|⚠ Check-in|🚨/i.test(t)) return "help";
+  if (/^(Reminder|Daily duty|Coming up|Tomorrow -|Time to send an email)\b/i.test(t)) return "mine";
+  if ((k === "agent-fleet" && /not inspected/i.test(t)) || (k === "agent-dispatch" && /not en route/i.test(t))) return "insp";
+  if (/^agent-/.test(k) && /ready for your OK/i.test(t)) return "texts";
+  if (k === "job" || k === "status" || /cancelled|rescheduled|off SmartMoving's board|out-of-town/i.test(t) || (!k && /\b(en route|arrived|loading|unloading|is done|done with|finished|job status|job update)\b/i.test(t))) return "job";
+  if (/^fleet/.test(k) || k === "agent-fleet") return "fleet";
+  if (k === "review" || /review/i.test(t)) return "reviews";
+  if (k === "vault" || k === "pod") return "vault";
+  if (k === "equipment" || /^Equipment/i.test(t)) return "equip";
+  if (/confirm/i.test(t)) return "confirm";
+  return "other";
 }
+let prefsCache = null;
+export async function alertPrefs(fresh) {
+  if (!fresh && prefsCache && Date.now() - prefsCache.at < 60e3) return prefsCache.v;
+  let v = {}; try { v = (await strongStore().get("alert-prefs", { type: "json" })) || {}; } catch (e) {}
+  prefsCache = { at: Date.now(), v }; return v;
+}
+export async function saveAlertPrefs(p) { const ok = new Set(["ring", "quiet", "off"]), keys = new Set(ALERT_CATS.map((c) => c[0])), out = {};
+  for (const [k, v] of Object.entries(p || {})) if (keys.has(k) && ok.has(v)) out[k] = v;
+  await strongStore().setJSON("alert-prefs", out); prefsCache = { at: Date.now(), v: out }; return out; }
+export function alertMode(kind, title, prefs = {}) {
+  if (process.env.ALERTS_RING_ALL === "1") return "ring";
+  const c = alertCat(kind, title); if (c === "always") return "ring";
+  const def = (ALERT_CATS.find((x) => x[0] === c) || [, , , "quiet"])[3];
+  return prefs[c] || def;
+}
+export function ringsPhone(kind, title, prefs) { return alertMode(kind, title, prefs) === "ring"; }
 export async function notify({ title, message, callName, callPhone, click, clickLabel, kind, once }) {
-  const sent = [], ring = ringsPhone(kind, title);
+  let prefs = {}; try { prefs = await alertPrefs(); } catch (e) {}
+  const mode = alertMode(kind, title, prefs), sent = [], ring = mode === "ring";
   try {
     const c = await claimAlert(title, message, once);
     if (!c.send) return ["duplicate-skipped"];
@@ -526,9 +570,9 @@ export async function notify({ title, message, callName, callPhone, click, click
   }
   // keep a copy of every alert so CHIEF's Alerts page (🔔) can list them
   const at = Date.now(); let entry = null;
-  try { entry = await logAlert({ title, message, click: click || "", at, kind: kind || "", ok: ring ? sent.some((x) => /:2\d\d$/.test(x)) : true, quiet: !ring }); } catch (e) {}
+  try { entry = await logAlert({ title, message, click: click || "", at, kind: kind || "", ok: ring ? sent.some((x) => /:2\d\d$/.test(x)) : true, quiet: !ring, off: mode === "off", cat: alertCat(kind, title) }); } catch (e) {}
   // every alert is also filed on the Agent Desk under the agent that covers it (briefs and agent findings file themselves)
-  if (!/^(brief|agent-)/.test(String(kind || ""))) { try { const d = await deskLoad(); fileReport(d, agentOf(kind, title), { level: "sent", title, text: message, link: click || "" }); await deskSave(d); } catch (e) {} }
+  if (!/^(brief|agent-)/.test(String(kind || ""))) { try { const d = await deskLoad(); if (mode !== "off") fileReport(d, agentOf(kind, title), { level: ring ? "sent" : "quiet", title, text: message, link: click || "" }); await deskSave(d); } catch (e) {} }
   // job changes already reach the Fleet App as jobs.changed, so their phone alert isn't pushed again as an alert
   // alerts that came from the Fleet App are not sent back to it (that echo was a second alert on your phone)
   if (forFleet(title) && kind !== "job" && kind !== "claim" && !String(kind || "").startsWith("fleet")) { try { await fleetPush("alert", { alert: { id: entry ? entry.id : at.toString(36), at: new Date(at).toISOString(), title, message, link: click || "" } }); } catch (e) {} }
@@ -553,7 +597,7 @@ export const forFleet = (title) => !/^(tap to text|.*chief test alert)/i.test(St
 export async function logAlert(a) {
   let st; try { st = getStore({ name: "chief", consistency: "strong" }); } catch (e) { st = getStore("chief"); }
   const list = (await st.get("alert-log", { type: "json" })) || [];
-  const entry = { id: a.at.toString(36) + Math.random().toString(36).slice(2, 6), title: String(a.title || "").slice(0, 160), message: String(a.message || "").slice(0, 1200), click: String(a.click || "").slice(0, 300), at: a.at, quiet: !!a.quiet, kind: String(a.kind || ""), ok: !!a.ok };
+  const entry = { id: a.at.toString(36) + Math.random().toString(36).slice(2, 6), title: String(a.title || "").slice(0, 160), message: String(a.message || "").slice(0, 1200), click: String(a.click || "").slice(0, 300), at: a.at, quiet: !!a.quiet, off: !!a.off, cat: String(a.cat || "").slice(0, 12), kind: String(a.kind || ""), ok: !!a.ok };
   list.push(entry);
   await st.setJSON("alert-log", list.slice(-300));
   return entry;
