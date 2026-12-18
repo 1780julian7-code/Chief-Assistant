@@ -4204,35 +4204,35 @@ body.pro .mnav button.on,body.pro .mnav button.on span{color:#ff6b70!important}
   const kc=k=>KC[k]||"#94a3b8";
   const PAGES=[
     {id:"overview", title:"Overview", sub:"Today at a glance, what's coming up, and your assistant."},
-    {id:"jobs", title:"Customer Confirmation", sub:"Every booked SmartMoving move: confirmation calls and the checklist."},
-    {id:"crewjobs", title:"Crew Jobs", sub:"Each crew's jobs for the day: 1st job, 2nd job, trailer, lead and movers."},
-    {id:"outoftown", title:"Out-of-Town Jobs", sub:"Moves with a 2 hour or longer drive, up to 3 weeks ahead, so you can plan them early. Only Firehouse crews get fuel cards; LLC crews pay for their own fuel."},
-    {id:"custconf", title:"Customer Confirmations", sub:"SmartMoving's customer confirmations for today and the next 3 days: who's confirmed, who still needs a text or a call, and what you've done so far. Checked every 5 minutes."},
-    {id:"jobtrack", title:"Job Tracker", sub:"Every SmartMoving move for the day: the truck & crew board, times, and where each job stands."},
     {id:"alerts", title:"Alerts", sub:"Every alert CHIEF has sent to your phone, newest first: job status, crews, customer confirmations, equipment and reminders. New ones chime and pop up here too."},
-    {id:"claims", title:"Claims", sub:"Open claims from SmartMoving (Customer Service › Claims) with their items and the job and crew each one came from, plus claims from Peter's Fleet App."},
-    {id:"vaults", title:"Vaults", sub:"Every customer's storage in WHS, WHS B and the FHM PODs: where each vault and POD sits. Search, filter, or download it as Excel."},
+    {id:"agents", title:"Agent Desk", sub:"CHIEF's sub-agents — Dispatch, Fleet, Claims & Reviews, Crew, BOL & Paperwork and Systems — report everything here, and CHIEF briefs you from it."},
+    {id:"crewjobs", title:"Crew Jobs", sub:"Each crew's jobs for the day: 1st job, 2nd job, trailer, lead and movers."},
+    {id:"jobtrack", title:"Job Tracker", sub:"Every SmartMoving move for the day: the truck & crew board, times, and where each job stands."},
+    {id:"custconf", title:"Customer Confirmations", sub:"SmartMoving's customer confirmations for today and the next 3 days: who's confirmed, who still needs a text or a call, and what you've done so far. Checked every 5 minutes."},
+    {id:"jobs", title:"Customer Confirmation", sub:"Every booked SmartMoving move: confirmation calls and the checklist."},
+    {id:"bol", title:"BOL Signatures", sub:"Every signature on each job's Bill of Lading, and whether it was signed at the right time: start and walk-through at loading, end of move after unloading."},
+    {id:"outoftown", title:"Out-of-Town Jobs", sub:"Moves with a 2 hour or longer drive, up to 3 weeks ahead, so you can plan them early. Only Firehouse crews get fuel cards; LLC crews pay for their own fuel."},
+    {id:"inspect", title:"Inspections", sub:"Truck and trailer inspections, units out of service, equipment and alerts from the Firehouse Fleet App."},
+    {id:"equipment", title:"Equipment", sub:"Live from the equipment app: what's checked out, who has it, which trailer, and every check in and check out.", panel:"p-equip"},
     {id:"fuelcards", title:"Fuel Cards", sub:"QT Fleet Plus (WEX) fuel cards: in the office, out in a truck and with who, or back in the red box after a crew returns them. Crews scan them in and out with the equipment app. No card numbers are kept here."},
     {id:"devices", title:"iPads", sub:"Your Field iPads from SimpleMDM: iPadOS updates, where they are, battery and phone numbers. Kept current on its own."},
-    {id:"equipment", title:"Equipment", sub:"Live from the equipment app: what's checked out, who has it, which trailer, and every check in and check out.", panel:"p-equip"},
-    {id:"inspect", title:"Inspections", sub:"Truck and trailer inspections, units out of service, equipment and alerts from the Firehouse Fleet App."},
+    {id:"vaults", title:"Vaults", sub:"Every customer's storage in WHS, WHS B and the FHM PODs: where each vault and POD sits. Search, filter, or download it as Excel."},
+    {id:"claims", title:"Claims", sub:"Open claims from SmartMoving (Customer Service › Claims) with their items and the job and crew each one came from, plus claims from Peter's Fleet App."},
+    {id:"documents", title:"Documents", sub:"Files and links (estimates, contracts, claims forms, photos), kept with each job."},
+    {id:"forms", title:"Forms", sub:"Firehouse-branded documents: memos to crews, customer acknowledgments, incident reports, write-ups and sign-off sheets. Print, save as PDF, or keep as a template."},
+    {id:"tips", title:"Moving Tips", sub:"Firehouse Movers' own tips to share with customers and crews."},
     {id:"schedule", title:"Schedule", sub:"Your week on a calendar, plus every upcoming job, estimate and event.", panel:"p-events"},
     {id:"calls", title:"Calls & reminders", sub:"Who you need to call and when. Overdue calls are highlighted.", panel:"p-reminders"},
     {id:"duties", title:"Daily duties", sub:"Today's SmartMoving jobs and your daily checklist.", panel:"p-duties"},
-    {id:"sales", title:"Sales", sub:"Real SmartMoving numbers: booked dollars, booking rate, the sales team, where leads come from and why we lose them."},
-    {id:"leader", title:"Leaderboard", sub:"Top crew on the Mover Score, inspections, reviews and training. Only the top 10 show. Print it as a poster for the warehouse."},
-    {id:"files", title:"Employee files", sub:"Every crew member's file: photo, certifications, last training and score, grouped by their highest Firehouse certification."},
-    {id:"forms", title:"Forms", sub:"Firehouse-branded documents: memos to crews, customer acknowledgments, incident reports, write-ups and sign-off sheets. Print, save as PDF, or keep as a template."},
-    {id:"certs", title:"Certificates", sub:"Recognize a crew member or a whole crew: inspections, 5-star reviews, claim-free work, safety or anything else. Print it or save it as a PDF."},
-    {id:"agents", title:"Agent Desk", sub:"CHIEF's sub-agents — Dispatch, Fleet, Claims & Reviews, Crew, BOL & Paperwork and Systems — report everything here, and CHIEF briefs you from it."},
-    {id:"weekly", title:"Weekly Report", sub:"One printable page per week: customer reviews, claims and who did the job, inspections and repairs, and crew progression."},
-    {id:"progress", title:"Crew Progress", sub:"Each mover's path to crew lead: performance, jobs worked, claims tied to them, customer reviews and notes."},
     {id:"inbox", title:"Inbox", sub:"Your Outlook email. Tap a message to read it and reply.", panel:"p-inbox"},
     {id:"notes", title:"Notes", sub:"Notes you've written down.", panel:"p-notes"},
-    {id:"bol", title:"BOL Signatures", sub:"Every signature on each job's Bill of Lading, and whether it was signed at the right time: start and walk-through at loading, end of move after unloading."},
-    {id:"documents", title:"Documents", sub:"Files and links (estimates, contracts, claims forms, photos), kept with each job."},
-    {id:"tips", title:"Moving Tips", sub:"Firehouse Movers' own tips to share with customers and crews."},
+    {id:"files", title:"Employee files", sub:"Every crew member's file: photo, certifications, last training and score, grouped by their highest Firehouse certification."},
+    {id:"progress", title:"Crew Progress", sub:"Each mover's path to crew lead: performance, jobs worked, claims tied to them, customer reviews and notes."},
+    {id:"leader", title:"Leaderboard", sub:"Top crew on the Mover Score, inspections, reviews and training. Only the top 10 show. Print it as a poster for the warehouse."},
+    {id:"certs", title:"Certificates", sub:"Recognize a crew member or a whole crew: inspections, 5-star reviews, claim-free work, safety or anything else. Print it or save it as a PDF."},
     {id:"motivation", title:"Daily Motivation", sub:"A quote, a verse, a safety tip and a customer-service tip for the crew, new every day."},
+    {id:"sales", title:"Sales", sub:"Real SmartMoving numbers: booked dollars, booking rate, the sales team, where leads come from and why we lose them."},
+    {id:"weekly", title:"Weekly Report", sub:"One printable page per week: customer reviews, claims and who did the job, inspections and repairs, and crew progression."},
     {id:"music", title:"Music", sub:"Spotify: what's playing, search and moods.", panel:"p-music"},
     {id:"settings", title:"Settings", sub:"How CHIEF talks to you, what it's connected to, and your account."}
   ].filter(p=>!p.panel || $(p.panel));
@@ -4254,7 +4254,7 @@ body.pro .mnav button.on,body.pro .mnav button.on span{color:#ff6b70!important}
   const nav=document.querySelector("#proSide .ps-nav");
   const ICON={bol:"✍",leader:"🏆",sales:"💰",files:"🗂",forms:"📝",certs:"🏅",agents:"🤖",jobs:"✅",crewjobs:"🚚",outoftown:"🛣",progress:"📈",weekly:"🖨",jobtrack:"📡",custconf:"✅",alerts:"🔔",claims:"🧾",fuelcards:"⛽",vaults:"🔐",inspect:"🛡",devices:"📱",motivation:"🔥",tips:"💡",documents:"📄",overview:"◧",schedule:"▦",calls:"☎",duties:"☑",team:"👷",inbox:"✉",equipment:"⌁",notes:"✍",music:"♫"};
   const TILE={schedule:"p-events",calls:"p-reminders",duties:"p-duties",team:"p-crew",inbox:"p-inbox",equipment:"p-equip",notes:"p-notes",music:"p-music"};
-  const GRP={crewjobs:"Dispatch",schedule:"Day planner",sales:"People & sales",tips:"Crew corner"};
+  const GRP={crewjobs:"Today's moves",inspect:"Fleet & storage",claims:"Customers",schedule:"My day",files:"Crews",sales:"Reports",music:"More"};
   if(nav) nav.innerHTML=PAGES.map(p=>`${GRP[p.id]?`<div class="ps-grp">${GRP[p.id]}</div>`:""}<button class="ps-item" data-pg="${p.id}"><span class="ic">${ICON[p.id]||"•"}</span>${E(p.id==="duties"?"Daily duties":p.id==="calls"?"Calls":p.title)}${TILE[p.id]?`<span class="ct" data-ct="${TILE[p.id]}"></span>`:""}</button>`).join("");
   // routing (#overview, #schedule …)
   let cur="";
@@ -11758,5 +11758,24 @@ html body #toast button:not(.tx-x){background:#e10600!important;color:#fff!impor
   t.addEventListener("mouseenter",()=>clearTimeout(window.__tH)); t.addEventListener("mouseleave",()=>{ window.__tH=setTimeout(()=>{ t.style.display="none"; },2500); });
 })();
 </script>
+<style id="polish2">
+/* ===== Look & layout polish (Dec 18) ===== */
+/* the decorative truck/effects layer never draws over the sidebar buttons */
+#an2Fx{clip-path:inset(0 0 0 250px)!important;pointer-events:none!important}
+/* sidebar: readable menu, clear sections */
+html body.pro #proSide .ps-nav{padding-bottom:10px}
+html body.pro #proSide .ps-grp{margin:18px 0 6px!important;padding:0 12px!important;font:800 10.5px/1 Inter,system-ui,sans-serif!important;letter-spacing:.14em!important;text-transform:uppercase}
+html.lt body.pro #proSide .ps-grp{color:#9a9aa6!important}
+html body.pro #proSide .ps-item{font:600 14px/1.2 Inter,system-ui,sans-serif!important;letter-spacing:0!important;text-transform:none!important;border-radius:10px!important;min-height:38px!important;padding:8px 12px!important;transition:background .15s,color .15s}
+html.lt body.pro #proSide .ps-item{color:#2b2b33!important}
+html.lt body.pro #proSide .ps-item:not(.on):hover{background:#f3f3f6!important}
+html body.pro #proSide .ps-item.on{background:#e10600!important;color:#fff!important;box-shadow:0 6px 14px rgba(225,6,0,.22)!important}
+html body.pro #proSide .ps-item .ic{width:22px;text-align:center;flex:none;font-size:15px}
+html body.pro #proSide .ps-foot{padding-top:10px;border-top:1px solid rgba(0,0,0,.06)}
+/* overview tiles: all in one even row on a wide screen, no empty gap */
+html body.bubble-mode #bubbles{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))!important;gap:12px!important}
+/* page headings a touch calmer */
+html.lt body.pro .pg-head p{color:#5b5b66;max-width:900px}
+</style>
 </body>
 </html>
