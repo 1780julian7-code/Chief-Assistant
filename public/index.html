@@ -11836,7 +11836,9 @@ html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-new #proSide .ps-bran
 html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-new #proSide .ps-grp{color:#6b7385!important;font-size:10.5px!important;letter-spacing:.08em!important}
 html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-new #proSide .ps-item{color:#c9cfdb!important;background:transparent!important;border-radius:9px!important;box-shadow:none!important}
 html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-new #proSide .ps-item:not(.on):hover{background:#252b37!important}
-html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-new #proSide .ps-item.on{background:#5b5ff0!important;color:#fff!important}
+html:not(#_s1):not(#_s2):not(#_s3):not(#_s4):not(#_s5):not(#_s6) body.pro.look-new #proSide .ps-item.on, html:not(#_s1):not(#_s2):not(#_s3):not(#_s4):not(#_s5):not(#_s6) body.pro.look-new #proSide .ps-item.on *{background:#5b6cf0!important;background-image:none!important;color:#fff!important;border-color:#5b6cf0!important;box-shadow:none!important}
+html:not(#_s1):not(#_s2):not(#_s3):not(#_s4):not(#_s5):not(#_s6) body.pro.look-new #proSide .ps-item.on .ic{background:none!important}
+html:not(#_s1):not(#_s2):not(#_s3):not(#_s4):not(#_s5):not(#_s6) body.pro.look-new #proSide .ps-item:not(.on){color:#c9cfdb!important}
 html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-new #proSide .ps-foot{border-top-color:#2a303d!important}
 html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-new #proSide .ps-foot :is(button,a){background:#252b37!important;color:#e8ebf1!important;border:1px solid #2f3644!important;box-shadow:none!important}
 html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-new #proSide .ps-foot .primary{background:#5b5ff0!important;border-color:#5b5ff0!important}
@@ -11893,7 +11895,7 @@ body.pro.look-new #proSide .ps-agents em{margin-left:auto;font-style:normal;font
       ${ks.map((k,i)=>{ const x=i*gw+gw/2, h1=mv[i]/top*H, h2=r5[i]/top*H; return `<rect x="${x-bw-1}" y="${H-h1}" width="${bw}" height="${h1}" rx="3" fill="#6366f1"><title>${k}: ${mv[i]} moves</title></rect><rect x="${x+1}" y="${H-h2}" width="${bw}" height="${h2}" rx="3" fill="#a7f3e1"><title>${k}: ${r5[i]} five-star reviews</title></rect>${i%Math.ceil(span/7)===0||i===span-1?`<text x="${x}" y="${H+20}" text-anchor="middle" fill="#8a93a6" font-size="11" font-family="Inter,system-ui">${i===span-1?"Today":new Date(k+"T12:00:00").toLocaleDateString([], {month:"short",day:"numeric"})}</text>`:""}`; }).join("")}</svg>`;
     // live crews
     const P={done:100,unload:80,"finished load":65,load:45,arriv:25,route:12};
-    const live=by.prog.concat(by.sched,by.nocrew).slice(0,5);
+    const live=by.prog.concat(by.sched,by.nocrew).slice(0,4);
     document.getElementById("dRunN").textContent=by.prog.length+" on the road";
     const stCls=j=>{ const s=stageOf(j); return s==="done"?["DONE","dx-ok"]:s==="prog"?[String(j.stage||"in progress").toUpperCase(),"dx-run"]:s==="nocrew"?["NO CREW","dx-no"]:["NOT STARTED","dx-wt"]; };
     document.getElementById("dQ").innerHTML=live.map(j=>{ const [t,c]=stCls(j); return `<div class="dx-it" data-pgo="jobtrack"><div style="min-width:0"><b>${E(j.truck||"No truck")} · ${E(j.lead||"no crew")}</b><span>${E(j.customer||"")} · ${E(j.fromCity||"")}${j.toCity?" → "+E(j.toCity):""}</span></div><span class="dx-st ${c}">${E(t)}</span></div>`; }).join("")||`<div class="dx-it"><span>No crews out yet.</span></div>`;
