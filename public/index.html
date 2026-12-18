@@ -7363,7 +7363,7 @@ html body.pro header.fhhero{min-height:0!important}
 </style>
 <script>
 /* which page is showing: the big header only on Overview, a slim bar everywhere else */
-(()=>{ const set=()=>{ const on=document.querySelector('section[id^="pg-"].on'); document.body.classList.toggle("pg-inner", !!on && on.id!=="pg-overview"); };
+(()=>{ const set=()=>{ const on=document.querySelector('section[id^="pg-"].on'); document.body.classList.toggle("pg-inner", !!on); };
   const secs=document.querySelectorAll('section[id^="pg-"]'); const mo=new MutationObserver(set); secs.forEach(x=>mo.observe(x,{attributes:true,attributeFilter:["class"]})); set(); })();
 </script>
 <style id="fleetCss">
@@ -11777,5 +11777,135 @@ html body.pro #bubbles, html body.bubble-mode #bubbles{grid-template-columns:rep
 /* page headings a touch calmer */
 html.lt body.pro .pg-head p{color:#5b5b66;max-width:900px}
 </style>
+<style id="dashCss">
+#dash{--bg:#0a1324;--pn:#101c33;--ln:#1d2b47;--tx:#e8eef8;--mu:#8fa0bb;--bl:#3b82f6;--gr:#22c55e;--pu:#8b5cf6;--or:#f59e0b;--rd:#ef4444;--lk:#5aa9ff;
+  background:radial-gradient(1200px 500px at 60% -10%,#13254a 0%,var(--bg) 60%);color:var(--tx);border-radius:20px;padding:18px;margin:0 0 20px;
+  display:grid;grid-template-columns:290px minmax(0,1fr) 310px;grid-template-areas:"hd hd hd" "l m r" "b b b";gap:14px;font-family:Inter,system-ui,sans-serif;box-shadow:0 18px 40px rgba(10,19,36,.35)}
+#dash *{box-sizing:border-box}
+#dash .d-hd{grid-area:hd;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+#dash .d-hd h2{margin:0;font:800 24px/1.1 Inter,system-ui,sans-serif;letter-spacing:-.01em;color:#fff}
+#dash .d-hd p{margin:4px 0 0;color:var(--mu);font-size:13.5px}
+#dash .d-hd .sp{flex:1}
+#dash .d-clock{text-align:right}#dash .d-clock b{display:block;font:800 22px/1 Inter,system-ui,sans-serif;color:#fff}#dash .d-clock span{color:var(--mu);font-size:12.5px}
+#dash .d-next{background:rgba(225,6,0,.16);border:1px solid rgba(225,6,0,.45);border-radius:12px;padding:8px 12px;font-size:12.5px;max-width:300px}#dash .d-next b{display:block;color:#fff;font-size:13.5px}
+#dash .d-col{display:flex;flex-direction:column;gap:14px;min-width:0}
+#dash .d-l{grid-area:l}#dash .d-m{grid-area:m}#dash .d-r{grid-area:r}
+#dash .d-b{grid-area:b;display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:14px}
+#dash .dp{background:var(--pn);border:1px solid var(--ln);border-radius:14px;padding:14px 16px;min-width:0}
+#dash .dp-h{display:flex;align-items:center;margin:0 0 12px;font:800 12px/1 Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#cfd9ea}
+#dash .dp-h a,#dash .dp-h button{margin-left:auto;background:none;border:0;color:var(--lk);font:600 12px Inter,system-ui,sans-serif;text-transform:none;letter-spacing:0;cursor:pointer;padding:0}
+#dash .kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#dash .kpi{background:#0c172b;border:1px solid var(--ln);border-radius:12px;padding:12px}
+#dash .kpi b{display:block;font:800 26px/1 Inter,system-ui,sans-serif;color:#fff}#dash .kpi span{display:block;font-size:12px;color:#c3cde0;margin-top:6px}#dash .kpi small{display:block;font-size:11.5px;color:var(--gr);margin-top:4px}#dash .kpi small.w{color:var(--or)}
+#dash .donut{display:flex;align-items:center;gap:14px}#dash .donut svg{flex:none}
+#dash .lg{list-style:none;margin:0;padding:0;flex:1;font-size:12.5px}#dash .lg li{display:flex;align-items:center;gap:8px;padding:3px 0;color:#c9d3e4}#dash .lg i{width:10px;height:10px;border-radius:3px;flex:none}#dash .lg em{margin-left:auto;font-style:normal;color:var(--mu)}
+#dash .feed{list-style:none;margin:0;padding:0}#dash .feed li{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--ln);font-size:12.5px;cursor:pointer}#dash .feed li:first-child{border-top:0;padding-top:0}
+#dash .feed .fi{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex:none;font-size:13px;background:#14284a}
+#dash .feed b{display:block;color:#fff;font-weight:700;font-size:13px;line-height:1.25}#dash .feed span{color:var(--mu);display:block;line-height:1.3;margin-top:2px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}#dash .feed time{margin-left:auto;color:var(--mu);font-size:11px;white-space:nowrap;padding-left:6px}
+#dash .mapp{position:relative;padding:0;overflow:hidden;min-height:520px;height:100%}
+#dash #dMap{position:absolute;inset:0;background:#0b1528}
+#dash .mo{position:absolute;z-index:500;left:12px;top:12px;background:rgba(16,28,51,.92);border:1px solid var(--ln);border-radius:12px;padding:12px 14px;max-width:290px;backdrop-filter:blur(6px)}
+#dash .mo h4{margin:0 0 6px;font:800 12px Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#cfd9ea}
+#dash .mo p{margin:0 0 10px;font-size:13px;color:#fff}#dash .mo p small{display:block;color:var(--mu);font-size:12px;margin-top:2px}
+#dash .btn{background:#e10600;color:#fff;border:0;border-radius:9px;padding:8px 12px;font:700 12.5px Inter,system-ui,sans-serif;cursor:pointer}#dash .btn.g{background:#1b3a6b}
+#dash .ml{position:absolute;z-index:500;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:14px;background:rgba(16,28,51,.92);border:1px solid var(--ln);border-radius:12px;padding:9px 14px;font-size:12px;color:#c9d3e4}
+#dash .ml i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+#dash .mnote{position:absolute;z-index:400;inset:0;display:grid;place-items:center;color:var(--mu);font-size:13px;text-align:center;padding:40px;pointer-events:none}
+#dash .leaflet-container{background:#0b1528;font-family:Inter,system-ui,sans-serif}
+#dash .pin{background:#0f1d38;border:2px solid var(--c,#3b82f6);color:#fff;border-radius:999px;padding:3px 8px;font:700 11.5px/1.2 Inter,system-ui,sans-serif;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.45)}
+#dash .pin small{color:#9fb0cc;font-weight:600}
+#dash .up{list-style:none;margin:0;padding:0}#dash .up li{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--ln);font-size:12.5px}#dash .up li:first-child{border-top:0;padding-top:0}
+#dash .up .n{width:22px;height:22px;border-radius:50%;background:var(--pu);display:grid;place-items:center;font:800 11px Inter,system-ui,sans-serif;flex:none;color:#fff}
+#dash .up b{display:block;color:#fff;font-size:13px}#dash .up span{display:block;color:#c3cde0;margin-top:2px}#dash .up em{margin-left:auto;align-self:flex-start;font-style:normal;font-size:11px;padding:2px 8px;border-radius:6px;background:#1c2c4a;color:#a9bad6;white-space:nowrap}
+#dash .perf{list-style:none;margin:0;padding:0}#dash .perf li{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 34px;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--ln);font-size:12.5px}#dash .perf li:first-child{border-top:0}
+#dash .perf b{display:block;color:#fff;font-size:13px}#dash .perf span{color:var(--mu);font-size:11.5px}
+#dash .bar{height:6px;border-radius:9px;background:#1b2a46;overflow:hidden}#dash .bar i{display:block;height:100%;border-radius:9px}
+#dash .perf .ok{color:var(--gr);font-weight:800;text-align:right}#dash .perf .no{color:var(--or);font-weight:800;text-align:right}
+#dash .st4{display:grid;grid-template-columns:1fr 1fr;gap:0}#dash .st4>div{padding:10px 12px;border-right:1px solid var(--ln);border-bottom:1px solid var(--ln)}#dash .st4>div:nth-child(2n){border-right:0}#dash .st4>div:nth-child(n+3){border-bottom:0}
+#dash .st4 span{display:block;color:var(--mu);font-size:12px}#dash .st4 b{display:block;font:800 22px/1.15 Inter,system-ui,sans-serif;color:#fff;margin-top:4px}#dash .st4 small{font-size:11.5px;color:var(--gr)}#dash .st4 small.w{color:var(--or)}#dash .st4 small.r{color:#ff6b6b}
+#dash .sat{display:flex;align-items:baseline;gap:10px;margin-bottom:10px}#dash .sat b{font:800 38px/1 Inter,system-ui,sans-serif;color:#fff}#dash .sat .stars{color:#fbbf24;font-size:18px;letter-spacing:2px}#dash .sat span{color:var(--mu);font-size:12px}
+#dash .dist div{display:grid;grid-template-columns:52px 1fr 40px;align-items:center;gap:10px;font-size:12px;color:#c3cde0;padding:3px 0}#dash .dist em{font-style:normal;text-align:right;color:var(--mu)}
+@media (max-width:1300px){#dash{grid-template-columns:1fr 1fr;grid-template-areas:"hd hd" "m m" "l r" "b b"}#dash .d-b{grid-template-columns:1fr}#dash .mapp{min-height:420px}}
+@media (max-width:760px){#dash{grid-template-columns:1fr;grid-template-areas:"hd" "m" "l" "r" "b";padding:12px}}
+</style>
+<script id="dashJs">
+/* ===== Overview dispatch dashboard: today's numbers, job status, live map of every move, live feed, crews, fleet & paperwork, customer reviews ===== */
+(()=>{ const ov=document.getElementById("pg-overview"); if(!ov||typeof api!=="function") return;
+  const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const tz="America/Chicago", dkey=(o=0)=>new Date(Date.now()+o*864e5).toLocaleDateString("en-CA",{timeZone:tz});
+  const ago=t=>{ const m=Math.round((Date.now()-t)/6e4); return m<1?"now":m<60?m+"m ago":m<1440?Math.round(m/60)+"h ago":Math.round(m/1440)+"d ago"; };
+  const C={done:"#22c55e",prog:"#3b82f6",sched:"#8b5cf6",nocrew:"#f59e0b"};
+  const stageOf=j=>{ const s=String(j.stage||j.smStatus||"").toLowerCase(); if(/done|complete|finished(?! load)/.test(s)) return "done"; if(/en route|arriv|load|unload|progress|on site/.test(s)) return "prog"; if(!j.lead&&!j.truck) return "nocrew"; return "sched"; };
+  let D={drive:null,alerts:[],agents:null,bol:null,reviews:[]}, map=null, layer=null, tries=0;
+  const dash=document.createElement("section"); dash.id="dash"; ov.prepend(dash);
+  dash.innerHTML=`<div class="d-hd"><div><h2>Firehouse Dispatch</h2><p>Live from SmartMoving, the Fleet App and your crews.</p></div><div class="sp"></div><div class="d-next" id="dNext"></div><div class="d-clock" id="dClock"></div></div>
+    <div class="d-col d-l"><div class="dp"><div class="dp-h">Today's overview</div><div class="kpis" id="dKpi"></div></div>
+      <div class="dp"><div class="dp-h">Job status<button data-pgo="jobtrack">Job Tracker</button></div><div class="donut" id="dDonut"></div></div>
+      <div class="dp"><div class="dp-h">Live feed<button data-pgo="alerts">View all</button></div><ul class="feed" id="dFeed"></ul></div></div>
+    <div class="d-m"><div class="dp mapp"><div id="dMap"></div><div class="mnote" id="dMapNote"></div><div class="mo" id="dMo"></div>
+      <div class="ml"><span><i style="background:${C.done}"></i>Done</span><span><i style="background:${C.prog}"></i>In progress</span><span><i style="background:${C.sched}"></i>Not started</span><span><i style="background:${C.nocrew}"></i>No crew</span><span style="margin-left:auto;color:#8fa0bb">Line = pick-up → drop-off · pin = where the crew is in the move</span></div></div></div>
+    <div class="d-col d-r"><div class="dp"><div class="dp-h">Up next<button data-pgo="crewjobs">Crew Jobs</button></div><ul class="up" id="dUp"></ul></div>
+      <div class="dp"><div class="dp-h">Live crew updates<button data-pgo="alerts">View all</button></div><ul class="feed" id="dLive"></ul></div></div>
+    <div class="d-b"><div class="dp"><div class="dp-h">Crews today<button data-pgo="leader">Leaderboard</button></div><ul class="perf" id="dPerf"></ul></div>
+      <div class="dp"><div class="dp-h">Fleet &amp; paperwork<button data-pgo="bol">BOL signatures</button></div><div class="st4" id="dFleet"></div></div>
+      <div class="dp"><div class="dp-h">Customer satisfaction<button data-pgo="leader">Reviews</button></div><div id="dSat"></div></div></div>`;
+  const todayJobs=()=>(typeof state!=="undefined"&&state.jobs||[]).filter(j=>j.date===dkey(0)&&!/cancel/i.test(String(j.status||j.stage||"")));
+  function clock(){ const n=new Date(); const c=document.getElementById("dClock"); if(c) c.innerHTML=`<b>${n.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</b><span>${n.toLocaleDateString([], {weekday:"long",month:"short",day:"numeric"})}</span>`;
+    const ev=(typeof state!=="undefined"&&state.events||[]).map(e=>({e,d:new Date(e.start)})).filter(x=>x.d>n).sort((a,b)=>a.d-b.d)[0];
+    const nx=document.getElementById("dNext"); if(nx) nx.innerHTML=ev?`<span style="color:#ffb4b0;font-weight:700;font-size:11px;letter-spacing:.06em">NEXT UP · ${E(ev.d.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}))}</span><b>${E(ev.e.title)}</b>`:`<span style="color:#ffb4b0;font-weight:700;font-size:11px">NEXT UP</span><b>Nothing else on the calendar today</b>`; }
+  function paint(){ const js=todayJobs(), by={done:[],prog:[],sched:[],nocrew:[]}; js.forEach(j=>by[stageOf(j)].push(j));
+    const leads=[...new Set(js.map(j=>j.lead).filter(Boolean))], tmr=(typeof state!=="undefined"&&state.jobs||[]).filter(j=>j.date===dkey(1)).length;
+    const cm=Object.fromEntries(((D.agents&&D.agents.status.claims||{}).metrics)||[]), fs=(D.agents&&D.agents.status.fleet||{}), fm=Object.fromEntries(fs.metrics||[]);
+    const insp=String(fs.summary||"").match(/(\d+)\/(\d+) crews inspected/);
+    document.getElementById("dKpi").innerHTML=[[js.length,"Jobs today",`${tmr} tomorrow`],[by.done.length,"Jobs done",js.length?Math.round(by.done.length/js.length*100)+"% of today":""],[leads.length,"Crews working",`${by.prog.length} in progress`],[cm["Average stars"]?cm["Average stars"]+"★":"–","Avg. review",cm["Reviews 7 days"]!=null?cm["Reviews 7 days"]+" reviews · 7 days":""]].map(([v,l,s])=>`<div class="kpi"><b>${E(v)}</b><span>${E(l)}</span><small>${E(s)}</small></div>`).join("");
+    // donut
+    const parts=[["Done",by.done.length,C.done],["In progress",by.prog.length,C.prog],["Not started",by.sched.length,C.sched],["No crew",by.nocrew.length,C.nocrew]], tot=js.length||1; let off=0; const R=44, L=2*Math.PI*R;
+    document.getElementById("dDonut").innerHTML=`<svg width="112" height="112" viewBox="0 0 112 112"><circle cx="56" cy="56" r="${R}" fill="none" stroke="#1b2a46" stroke-width="14"/>${parts.filter(p=>p[1]).map(([n,v,c])=>{ const len=v/tot*L, s=`<circle cx="56" cy="56" r="${R}" fill="none" stroke="${c}" stroke-width="14" stroke-dasharray="${len} ${L-len}" stroke-dashoffset="${-off}" transform="rotate(-90 56 56)"/>`; off+=len; return s; }).join("")}<text x="56" y="54" text-anchor="middle" fill="#fff" font-size="22" font-weight="800" font-family="Inter,system-ui">${js.length}</text><text x="56" y="70" text-anchor="middle" fill="#8fa0bb" font-size="10.5" font-family="Inter,system-ui">jobs</text></svg>
+      <ul class="lg">${parts.map(([n,v,c])=>`<li><i style="background:${c}"></i>${n}<em>${v} (${Math.round(v/tot*100)}%)</em></li>`).join("")}</ul>`;
+    // feeds
+    const icon=a=>/done|✅/i.test(a.title)?["✓","#1f4d33"]:/claim|🧾/i.test(a.title)?["🧾","#4a2a12"]:/BOL|✍|🏁/i.test(a.title)?["✍","#2d2450"]:/inspect|TRL|TRK|fleet|🔧/i.test(a.title)?["🔧","#3a2b12"]:/confirm/i.test(a.title)?["☎","#123a4a"]:["🚚","#14284a"];
+    const li=a=>{ const [i,bg]=icon(a); return `<li data-pgo="alerts"><div class="fi" style="background:${bg}">${i}</div><div style="min-width:0"><b>${E(a.title.replace(/^[^\w#]+/,""))}</b><span>${E(String(a.message||"").split("\n")[0])}</span></div><time>${E(ago(a.at))}</time></li>`; };
+    const al=D.alerts||[];
+    document.getElementById("dFeed").innerHTML=al.slice(0,5).map(li).join("")||`<li><span>No alerts yet today.</span></li>`;
+    document.getElementById("dLive").innerHTML=al.filter(a=>a.kind==="job"||/en route|arrived|loading|unloading|is done|done with/i.test(a.title+" "+a.message)).slice(0,4).map(li).join("")||`<li><span>Crew status changes show up here.</span></li>`;
+    // up next: jobs not started, earliest first
+    const up=by.sched.concat(by.nocrew).sort((a,b)=>String(a.arrive||a.time||"").localeCompare(String(b.arrive||b.time||"")));
+    document.getElementById("dUp").innerHTML=up.slice(0,4).map((j,i)=>`<li><div class="n" style="background:${j.lead?C.sched:C.nocrew}">${i+1}</div><div style="min-width:0"><b>${E(j.customer||"Job")} <small style="color:#8fa0bb;font-weight:600">#${E(j.smNum||"")}</small></b><span>${E(j.time||j.arrive||"")} · ${E(j.truck||"no truck")}${j.lead?" · "+E(j.lead):""}</span><span style="color:#8fa0bb">${E(j.fromCity||"")}${j.toCity?" → "+E(j.toCity):""}</span></div><em>${j.lead?"Not started":"No crew"}</em></li>`).join("")||`<li><span>Every crew has started. 🎉</span></li>`;
+    // crews today
+    const bolJobs=(D.bol&&D.bol.jobs)||[], REQ=c=>/^(start|walk|origin|end)$/.test(c.phase);
+    const notIn=String(fm["Not inspected now"]||"");
+    const perf=leads.map(l=>{ const mine=js.filter(j=>j.lead===l), done=mine.filter(j=>stageOf(j)==="done").length; const bj=bolJobs.filter(b=>mine.some(j=>j.smNum===b.jobNumber)); const rq=bj.reduce((t,b)=>t+(b.checks||[]).filter(REQ).length,0), sg=bj.reduce((t,b)=>t+(b.checks||[]).filter(c=>REQ(c)&&c.at).length,0);
+      const pct=rq?Math.round(sg/rq*100):null, inspected=!new RegExp("\\b"+String(l).split(" ")[0].replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\b","i").test(notIn); return {l,mine,done,pct,inspected,truck:mine[0]&&mine[0].truck}; }).sort((a,b)=>(b.pct??-1)-(a.pct??-1));
+    document.getElementById("dPerf").innerHTML=perf.slice(0,6).map(p=>`<li><div style="min-width:0"><b>${E(p.l)}</b><span>${E(p.truck||"")} · ${p.mine.length} job${p.mine.length===1?"":"s"} · ${p.done} done</span></div><div><div class="bar"><i style="width:${p.pct??0}%;background:${p.pct==null?"#334":p.pct>=90?C.done:p.pct>=50?C.prog:C.nocrew}"></i></div><span>${p.pct==null?"BOL not read yet":"BOL "+p.pct+"% signed"}</span></div><div class="${p.inspected?"ok":"no"}" title="${p.inspected?"Inspected":"Not inspected yet"}">${p.inspected?"✓":"✗"}</div></li>`).join("")||`<li><span>No crews on today's board yet.</span></li>`;
+    // fleet & paperwork
+    const doneJobs=bolJobs.filter(b=>(b.times&&b.times.done)||(b.doc&&b.doc.isComplete)), doneAll=doneJobs.filter(b=>!(b.checks||[]).some(c=>REQ(c)&&!c.at)).length;
+    document.getElementById("dFleet").innerHTML=[["Crews inspected",insp?insp[1]+"/"+insp[2]:"–",insp&&+insp[1]<+insp[2]?`<small class="w">${+insp[2]-+insp[1]} still to go</small>`:`<small>all done</small>`],["Out of service",fm["Out of service"]??"–",`<small class="${+fm["Out of service"]?"r":""}">trucks & trailers</small>`],["Done & BOL fully signed",doneJobs.length?doneAll+"/"+doneJobs.length:"–",doneJobs.length&&doneAll<doneJobs.length?`<small class="w">${doneJobs.length-doneAll} missing signatures</small>`:`<small>${D.bol&&D.bol.at?"read "+ago(D.bol.at):"not read today"}</small>`],["Open fleet problems",fm["Open problems"]??"–",`<small class="w">${E(fm["Open over a week"]??0)} open over a week</small>`]].map(([l,v,s])=>`<div><span>${l}</span><b>${E(v)}</b>${s}</div>`).join("");
+    // reviews: last 30 days
+    const since=dkey(-30), rv=(D.reviews||[]).filter(r=>r.date>=since&&r.stars), n=rv.length, avg=n?rv.reduce((t,r)=>t+ +r.stars,0)/n:0;
+    document.getElementById("dSat").innerHTML=n?`<div class="sat"><b>${avg.toFixed(1)}</b><div><div class="stars">${"★".repeat(Math.round(avg))}${"☆".repeat(5-Math.round(avg))}</div><span>${n} reviews · last 30 days</span></div></div><div class="dist">${[5,4,3,2,1].map(s=>{ const c=rv.filter(r=>Math.round(r.stars)===s).length, p=Math.round(c/n*100); return `<div><span>${s} star${s>1?"s":""}</span><div class="bar"><i style="width:${p}%;background:${s>=4?C.done:s===3?C.or||"#f59e0b":"#ef4444"}"></i></div><em>${p}%</em></div>`; }).join("")}</div>`:`<span style="color:#8fa0bb;font-size:13px">No reviews in the last 30 days yet.</span>`;
+    // map overlay card
+    document.getElementById("dMo").innerHTML=`<h4>🚚 Dispatch board</h4><p>${by.prog.length} in progress · ${by.sched.length} not started${by.nocrew.length?` · <span style="color:#f59e0b">${by.nocrew.length} no crew</span>`:""}<small>${by.done.length} done · ${leads.length} crews out today</small></p><button class="btn" data-pgo="jobtrack">Open Job Tracker</button> <button class="btn g" data-pgo="crewjobs">Crew Jobs</button>`;
+    drawMap(js); clock(); }
+  function drawMap(js){ const pts=(D.drive&&D.drive.pts)||{}; const note=document.getElementById("dMapNote");
+    const go=()=>{ if(!map){ map=L.map("dMap",{zoomControl:true,attributionControl:true,scrollWheelZoom:false}); L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",{maxZoom:18,subdomains:"abcd",attribution:"© OpenStreetMap © CARTO"}).addTo(map); map.setView([32.95,-96.95],9); }
+      if(layer) layer.remove(); layer=L.layerGroup().addTo(map); const all=[], seen={};
+      js.forEach(j=>{ const p=pts[j.id]; if(!p) return; const st=stageOf(j), c=C[st], a=p.a||p.b, b=p.b||p.a;
+        if(p.a&&p.b&&(p.a[0]!==p.b[0]||p.a[1]!==p.b[1])) L.polyline([p.a,p.b],{color:c,weight:3.5,opacity:.85,dashArray:st==="sched"||st==="nocrew"?"6 6":null}).addTo(layer);
+        [p.a,p.b].filter(Boolean).forEach(x=>{ L.circleMarker(x,{radius:4,color:c,weight:2,fillColor:"#0b1528",fillOpacity:1}).addTo(layer); all.push(x); });
+        const at=/unload|done/i.test(String(j.stage||""))?b:a, k=at.join(","); const n=seen[k]=(seen[k]||0)+1; const pos=[at[0]+(n-1)*0.018,at[1]+(n-1)*0.01];
+        L.marker(pos,{icon:L.divIcon({className:"",html:`<div class="pin" style="--c:${c}">${E(j.truck||"No truck")} · ${E(j.lead||"no crew")}<br><small>${E(j.customer||"")} · ${E(j.stage||"not started")}</small></div>`,iconAnchor:[0,14]})}).bindTooltip(`${E(j.customer||"")} #${E(j.smNum||"")}<br>${E(j.from||"")} → ${E(j.to||"")}`,{direction:"top"}).addTo(layer); });
+      note.textContent=all.length?"":"The map fills in as CHIEF looks up today's job cities (a few every few minutes).";
+      if(all.length){ const key=all.map(x=>x.join()).sort().join("|"); if(key!==drawMap.k){ drawMap.k=key; map.fitBounds(L.latLngBounds(all).pad(.18),{maxZoom:11}); } }
+      setTimeout(()=>map.invalidateSize(),60); };
+    if(window.L) go(); else if(!document.getElementById("leafletJs")){ const c=document.createElement("link"); c.rel="stylesheet"; c.href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.appendChild(c); const sc=document.createElement("script"); sc.id="leafletJs"; sc.src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"; sc.onload=go; document.head.appendChild(sc); } else document.getElementById("leafletJs").addEventListener("load",go); }
+  async function load(){ if(typeof PASS!=="undefined"&&!PASS){ if(tries++<20) setTimeout(load,2500); return; }
+    const [dr,al,ag,bo,pr]=await Promise.allSettled([api("/api/drive"),api("/api/notifications"),api("/api/agents"),api("/api/bol?date="+dkey(0)),api("/api/progress")]);
+    if(dr.value) D.drive=dr.value; if(al.value) D.alerts=al.value.alerts||[]; if(ag.value) D.agents=ag.value; if(bo.value) D.bol=bo.value; if(pr.value) D.reviews=pr.value.reviews||[];
+    if(!dr.value&&!al.value&&tries++<20){ setTimeout(load,2500); } paint(); }
+  const on=()=>ov.classList.contains("on");
+  paint(); load(); setInterval(()=>{ if(on()) load(); },60e3); setInterval(()=>{ if(on()){ clock(); } },20e3);
+  new MutationObserver(()=>{ if(on()&&map) setTimeout(()=>map.invalidateSize(),80); }).observe(ov,{attributes:true,attributeFilter:["class"]});
+})();
+</script>
 </body>
 </html>

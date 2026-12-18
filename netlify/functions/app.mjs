@@ -1,5 +1,5 @@
 // Endpoints used by the CHIEF web app itself (signed in with CHIEF_PASSWORD).
-import { json, isAppUser, isApiClient, loadState, updateState, mergeStates, dedupeCrew, CORS, fetchEquipment, fetchFleet, fleetEvents, jobChanges, announceJobChanges, rememberCrews, driveData, driveForJob, dateToLocal, OUT_OF_TOWN_MINS, updateDriveTimes, strongStore, syncInspIssues, fleetPush, recordInspections, inspRace } from "../lib/core.mjs";
+import { json, isAppUser, isApiClient, loadState, updateState, mergeStates, dedupeCrew, CORS, fetchEquipment, fetchFleet, fleetEvents, jobChanges, announceJobChanges, rememberCrews, driveData, driveForJob, jobPoints, dateToLocal, OUT_OF_TOWN_MINS, updateDriveTimes, strongStore, syncInspIssues, fleetPush, recordInspections, inspRace } from "../lib/core.mjs";
 
 export default async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
@@ -62,7 +62,8 @@ export default async (req) => {
     if (new URL(req.url).searchParams.get("run")) { const r = await updateDriveTimes(state, { today, budget: 6 }); run = { lookups: r.lookups, errors: r.errors, cities: Object.keys(r.doc.cities || {}).length, pairs: Object.keys(r.doc.pairs || {}).length }; }
     const doc = await driveData();
     for (const j of state.jobs || []) { if (!j.date || j.date < today) continue; const dv = driveForJob(doc, j); if (dv) out[j.id] = { ...dv, outOfTown: dv.mins >= OUT_OF_TOWN_MINS }; }
-    return json({ jobs: out, threshold: OUT_OF_TOWN_MINS, updated: doc.updated || null, run });
+    const pts = {}; for (const j of state.jobs || []) { if (j.date !== today) continue; const p = jobPoints(doc, j); if (p) pts[j.id] = p; }
+    return json({ jobs: out, pts, threshold: OUT_OF_TOWN_MINS, updated: doc.updated || null, run });
   }
 
   // /api/otplan → the plan-ahead checklist for out-of-town jobs (fuel card, out-of-town kit, crew told, customer, note), shared by every device

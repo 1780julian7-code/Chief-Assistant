@@ -1131,6 +1131,11 @@ export async function updateDriveTimes(state, { today, days = 21, budget = 8 } =
       await sleep(1100);
     } catch (e) { errors.push("route: " + String(e.message || e)); }
   }
+  // the dashboard map also needs the city of same-city moves (soonest first)
+  for (const j of jobs.slice().sort((x, y) => String(x.date).localeCompare(String(y.date)))) {
+    if (lookups >= budget) break;
+    for (const [ad, h] of [[j.from, j.fromCity], [j.to, j.toCity]]) { const c = ad && cityState(ad, h); if (c && !doc.cities[otKey(c)]) { await city(c); } }
+  }
   if (changed) { doc.updated = new Date().toISOString(); await strongStore().setJSON("drive-info-v3", doc); }
   return { doc, lookups, jobs, errors };
 }
@@ -1141,6 +1146,12 @@ export function driveForJob(doc, j) {
   if (!a || !b || otKey(a) === otKey(b)) return null;
   const p = (doc.pairs || {})[otKey(a) + "|" + otKey(b)];
   return p && p.mins != null ? { from: a, to: b, mins: p.mins, miles: p.miles } : null;
+}
+// map points for a job: pick-up and drop-off city centers we've already looked up ([lat, lon]), or null
+export function jobPoints(doc, j) {
+  const pt = (addr, hint) => { const c = cityState(addr, hint); const v = c && (doc.cities || {})[otKey(c)]; return v && v.lat != null ? [v.lat, v.lon] : null; };
+  if (!j) return null; const a = j.from ? pt(j.from, j.fromCity) : null, b = j.to ? pt(j.to, j.toCity) : null;
+  return a || b ? { a, b } : null;
 }
 export const fmtDrive = (m) => (m >= 60 ? `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ""}` : `${m} min`);
 
