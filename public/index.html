@@ -9881,7 +9881,12 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
         ${(f[key]||[]).slice(0,30).map(x=>`<div class="rec-i"><span><b>${E(x.type||"")}${x.title?" · "+E(x.title):""}</b>${x.rating?" "+"★".repeat(x.rating):""}<small>${E(x.date)}${x.by?" · by "+E(x.by):""}${x.note?" — "+E(x.note):""}</small></span><button data-prlogdel="${kind}|${E(x.id)}" aria-label="Delete">✕</button></div>`).join("")||`<div class="rec-e">None on file.</div>`}</div>`).join("")}`; }
   async function load(){ if(typeof PASS!=="undefined"&&!PASS){ setTimeout(load,3000); return; } try{ const [d,ix]=await Promise.all([api("/api/progress"),api("/api/insp?people=1&days=400&raw=1").catch(()=>null)]); D=d; window.__prData=d; if(ix&&ix.log) INSP=ix.log; err=""; }catch(e){ err=String(e.message||e.code||e); } paint(); if(open) detail(open); if(!ATT) attLoad(); }
   // everyone: the roster, plus anyone who shows up on a Fleet App crew or a claim
-  function people(){ if(!D) return []; const out=[]; const find=n=>out.find(p=>same(p.name,n)||p.alias.some(a=>same(a,n)));
+  // people() rebuilds every file from all jobs, claims and reviews (several seconds); keep the result until the data changes
+  let pplCache=null;
+  function people(){ const n=(typeof state!=="undefined"&&state.jobs||[]).length;
+    if(pplCache&&pplCache.D===D&&pplCache.n===n&&Date.now()-pplCache.at<30000) return pplCache.v;
+    const v=peopleBuild(); pplCache={D,n,at:Date.now(),v}; return v; }
+  function peopleBuild(){ if(!D) return []; const out=[]; const find=n=>out.find(p=>same(p.name,n)||p.alias.some(a=>same(a,n)));
     const add=(n,extra={})=>{ n=clean(n); if(!n||/^extra mover/i.test(n)) return null; let p=find(n); if(!p){ p={name:n,alias:[],role:"",company:"",days:[],led:[],claims:[],claimsLead:[],reviews:[]}; out.push(p); } else if(pWords(n).length>pWords(p.name).length){ p.alias.push(p.name); p.name=n; } else if(!p.alias.includes(n)&&n!==p.name) p.alias.push(n); Object.assign(p,Object.fromEntries(Object.entries(extra).filter(([k,v])=>v&&!p[k]))); return p; };
     (D.roster||[]).forEach(r=>{ const p=add(r.name,{role:r.role,company:r.company}); if(p&&r.short&&r.short!==r.name) p.alias.push(r.short); });
     Object.entries(D.days||{}).forEach(([d,crews])=>crews.forEach(c=>{ const l=add(c.lead,{company:c.llc?"LLC":"Firehouse"}); if(l){ l.days.push(d); l.led.push(d); } (c.members||[]).forEach(m=>{ const p=add(m,{company:c.llc?"LLC":""}); if(p) p.days.push(d); }); }));
