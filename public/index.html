@@ -11996,8 +11996,10 @@ html:not(#_t1):not(#_t2):not(#_t3) body.pro.look-purple #proPages{padding-top:8p
         if(i<list.length) Q.unshift(r); } }
     catch(e){ console.warn("theme",e); } busy=false; }
   new MutationObserver(ms=>{ if(!on()) return; for(const m of ms){
-      if(m.type==="attributes"){ const t=m.target; if(t===document.body||t===document.documentElement) continue; if(t.dataset&&t.dataset.dk&&inScope(t)){ (t.__dk||[]).forEach(pr=>t.style.removeProperty(pr)); t.__dk=[]; delete t.dataset.dk; Q.push(t); } }
-      else for(const n of m.addedNodes){ if(n.nodeType===1&&inScope(n)) Q.push(n); } } }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});
+      if(m.type==="attributes"){ const t=m.target; if(t===document.body||t===document.documentElement) continue; if(t.dataset&&t.dataset.dk&&inScope(t)){ (t.__dk||[]).forEach(pr=>t.style.removeProperty(pr)); t.__dk=[]; delete t.dataset.dk; fix(t); } }
+      else for(const n of m.addedNodes){ if(n.nodeType!==1||!inScope(n)) continue; const all=[n,...n.querySelectorAll("*")];
+        // repaint right away, before the browser draws, so nothing flashes light first
+        if(all.length<=1500) all.forEach(el=>{ if(!(el.dataset&&el.dataset.dk)) fix(el); }); else Q.push(n); } } }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});
   const tick=()=>{ run(); setTimeout(tick,Q.length?16:250); }; tick();
   addEventListener("hashchange",()=>setTimeout(queueVisible,60)); setTimeout(queueVisible,600); setTimeout(queueVisible,3000);
 })();
