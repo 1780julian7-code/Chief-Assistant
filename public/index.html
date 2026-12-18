@@ -11825,6 +11825,18 @@ html.lt body.pro .pg-head p{color:#5b5b66;max-width:900px}
 #dash .st4 span{display:block;color:var(--mu);font-size:12px}#dash .st4 b{display:block;font:800 22px/1.15 Inter,system-ui,sans-serif;color:#fff;margin-top:4px}#dash .st4 small{font-size:11.5px;color:var(--gr)}#dash .st4 small.w{color:var(--or)}#dash .st4 small.r{color:#ff6b6b}
 #dash .sat{display:flex;align-items:baseline;gap:10px;margin-bottom:10px}#dash .sat b{font:800 38px/1 Inter,system-ui,sans-serif;color:#fff}#dash .sat .stars{color:#fbbf24;font-size:18px;letter-spacing:2px}#dash .sat span{color:var(--mu);font-size:12px}
 #dash .dist div{display:grid;grid-template-columns:52px 1fr 40px;align-items:center;gap:10px;font-size:12px;color:#c3cde0;padding:3px 0}#dash .dist em{font-style:normal;text-align:right;color:var(--mu)}
+
+html body.pro #dash h2{font:800 24px/1.1 Inter,system-ui,sans-serif!important;color:#fff!important;letter-spacing:-.01em!important;text-transform:none!important;background:none!important;-webkit-text-fill-color:#fff!important}
+html body.pro #dash b,html body.pro #dash h4,html body.pro #dash .mo p{color:#fff!important;-webkit-text-fill-color:currentColor}
+html body.pro #dash span,html body.pro #dash p,html body.pro #dash li,html body.pro #dash em,html body.pro #dash time,html body.pro #dash small{-webkit-text-fill-color:currentColor}
+html body.pro #dash .d-hd p,html body.pro #dash .feed span,html body.pro #dash .feed time,html body.pro #dash .perf span,html body.pro #dash .st4 span,html body.pro #dash .sat span,html body.pro #dash .dist em,html body.pro #dash .lg em,html body.pro #dash .d-clock span,html body.pro #dash .mo p small{color:#8fa0bb!important}
+html body.pro #dash .kpi span,html body.pro #dash .up span,html body.pro #dash .lg li,html body.pro #dash .dist div,html body.pro #dash .ml{color:#c3cde0!important}
+html body.pro #dash .kpi small,html body.pro #dash .st4 small{color:#22c55e!important}html body.pro #dash .st4 small.w,html body.pro #dash .kpi small.w{color:#f59e0b!important}html body.pro #dash .st4 small.r{color:#ff6b6b!important}
+html body.pro #dash .dp-h{color:#cfd9ea!important}html body.pro #dash .dp-h button{color:#5aa9ff!important}
+html body.pro #dash .up em{color:#a9bad6!important}html body.pro #dash .perf .ok{color:#22c55e!important}html body.pro #dash .perf .no{color:#f59e0b!important}
+html body.pro #dash .pin,html body.pro #dash .pin *{color:#fff!important}html body.pro #dash .pin small{color:#9fb0cc!important;margin-left:4px}
+html body.pro #dash .leaflet-control-attribution{background:rgba(10,19,36,.7)!important;color:#8fa0bb!important}html body.pro #dash .leaflet-control-attribution a{color:#8fa0bb!important}
+html body.pro #dash .leaflet-bar a{background:#101c33!important;color:#e8eef8!important;border-color:#1d2b47!important}
 @media (max-width:1300px){#dash{grid-template-columns:1fr 1fr;grid-template-areas:"hd hd" "m m" "l r" "b b"}#dash .d-b{grid-template-columns:1fr}#dash .mapp{min-height:420px}}
 @media (max-width:760px){#dash{grid-template-columns:1fr;grid-template-areas:"hd" "m" "l" "r" "b";padding:12px}}
 </style>
@@ -11887,16 +11899,16 @@ html.lt body.pro .pg-head p{color:#5b5b66;max-width:900px}
     document.getElementById("dMo").innerHTML=`<h4>🚚 Dispatch board</h4><p>${by.prog.length} in progress · ${by.sched.length} not started${by.nocrew.length?` · <span style="color:#f59e0b">${by.nocrew.length} no crew</span>`:""}<small>${by.done.length} done · ${leads.length} crews out today</small></p><button class="btn" data-pgo="jobtrack">Open Job Tracker</button> <button class="btn g" data-pgo="crewjobs">Crew Jobs</button>`;
     drawMap(js); clock(); }
   function drawMap(js){ const pts=(D.drive&&D.drive.pts)||{}; const note=document.getElementById("dMapNote");
-    const go=()=>{ if(!map){ map=L.map("dMap",{zoomControl:true,attributionControl:true,scrollWheelZoom:false}); L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",{maxZoom:18,subdomains:"abcd",attribution:"© OpenStreetMap © CARTO"}).addTo(map); map.setView([32.95,-96.95],9); }
+    const go=()=>{ if(!map){ map=L.map("dMap",{zoomControl:false,attributionControl:true,scrollWheelZoom:false}); L.control.zoom({position:"topright"}).addTo(map); L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",{maxZoom:16,attribution:"Tiles © Esri"}).addTo(map); L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",{maxZoom:16,opacity:.9}).addTo(map); map.setView([32.95,-96.95],9); }
       if(layer) layer.remove(); layer=L.layerGroup().addTo(map); const all=[], seen={};
       js.forEach(j=>{ const p=pts[j.id]; if(!p) return; const st=stageOf(j), c=C[st], a=p.a||p.b, b=p.b||p.a;
         if(p.a&&p.b&&(p.a[0]!==p.b[0]||p.a[1]!==p.b[1])) L.polyline([p.a,p.b],{color:c,weight:3.5,opacity:.85,dashArray:st==="sched"||st==="nocrew"?"6 6":null}).addTo(layer);
         [p.a,p.b].filter(Boolean).forEach(x=>{ L.circleMarker(x,{radius:4,color:c,weight:2,fillColor:"#0b1528",fillOpacity:1}).addTo(layer); all.push(x); });
-        const at=/unload|done/i.test(String(j.stage||""))?b:a, k=at.join(","); const n=seen[k]=(seen[k]||0)+1; const pos=[at[0]+(n-1)*0.018,at[1]+(n-1)*0.01];
-        L.marker(pos,{icon:L.divIcon({className:"",html:`<div class="pin" style="--c:${c}">${E(j.truck||"No truck")} · ${E(j.lead||"no crew")}<br><small>${E(j.customer||"")} · ${E(j.stage||"not started")}</small></div>`,iconAnchor:[0,14]})}).bindTooltip(`${E(j.customer||"")} #${E(j.smNum||"")}<br>${E(j.from||"")} → ${E(j.to||"")}`,{direction:"top"}).addTo(layer); });
+        const at=/unload|done/i.test(String(j.stage||""))?b:a, k=at.join(","); const n=seen[k]=(seen[k]||0)+1; const pos=at;
+        L.marker(pos,{icon:L.divIcon({className:"",html:`<div class="pin" style="--c:${c}">${E(j.truck||"No truck")} · ${E(j.lead||"no crew")} <small>${E(j.stage||"not started")}</small></div>`,iconAnchor:[-6,12-(n-1)*26]})}).bindTooltip(`${E(j.customer||"")} #${E(j.smNum||"")}<br>${E(j.from||"")} → ${E(j.to||"")}`,{direction:"top"}).addTo(layer); });
       note.textContent=all.length?"":"The map fills in as CHIEF looks up today's job cities (a few every few minutes).";
-      if(all.length){ const key=all.map(x=>x.join()).sort().join("|"); if(key!==drawMap.k){ drawMap.k=key; map.fitBounds(L.latLngBounds(all).pad(.18),{maxZoom:11}); } }
-      setTimeout(()=>map.invalidateSize(),60); };
+      const fit=()=>{ map.invalidateSize(); if(all.length&&map.getSize().x>50){ const key=all.map(x=>x.join()).sort().join("|")+map.getSize().x; if(key!==drawMap.k){ drawMap.k=key; map.fitBounds(L.latLngBounds(all).pad(.15),{maxZoom:11,paddingTopLeft:[0,60],paddingBottomRight:[0,50]}); } } };
+      fit(); setTimeout(fit,300); setTimeout(fit,1200); };
     if(window.L) go(); else if(!document.getElementById("leafletJs")){ const c=document.createElement("link"); c.rel="stylesheet"; c.href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.appendChild(c); const sc=document.createElement("script"); sc.id="leafletJs"; sc.src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"; sc.onload=go; document.head.appendChild(sc); } else document.getElementById("leafletJs").addEventListener("load",go); }
   async function load(){ if(typeof PASS!=="undefined"&&!PASS){ if(tries++<20) setTimeout(load,2500); return; }
     const [dr,al,ag,bo,pr]=await Promise.allSettled([api("/api/drive"),api("/api/notifications"),api("/api/agents"),api("/api/bol?date="+dkey(0)),api("/api/progress")]);
