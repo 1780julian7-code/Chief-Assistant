@@ -572,7 +572,7 @@ export async function notify({ title, message, callName, callPhone, click, click
   }
   // keep a copy of every alert so CHIEF's Alerts page (🔔) can list them
   const at = Date.now(); let entry = null;
-  try { entry = await logAlert({ title, message, click: click || "", at, kind: kind || "", ok: ring ? sent.some((x) => /:2\d\d$/.test(x)) : true, quiet: !ring, off: mode === "off", cat: alertCat(kind, title) }); } catch (e) {}
+  try { entry = await logAlert({ title, message, click: click || "", at, kind: kind || "", ok: ring ? sent.some((x) => /:2\d\d$/.test(x)) : true, quiet: !ring, off: mode === "off", cat: alertCat(kind, title), sent: sent.join(",") }); } catch (e) {}
   // every alert is also filed on the Agent Desk under the agent that covers it (briefs and agent findings file themselves)
   if (!/^(brief|agent-)/.test(String(kind || ""))) { try { const d = await deskLoad(); if (mode !== "off") fileReport(d, agentOf(kind, title), { level: ring ? "sent" : "quiet", title, text: message, link: click || "" }); await deskSave(d); } catch (e) {} }
   // job changes already reach the Fleet App as jobs.changed, so their phone alert isn't pushed again as an alert
@@ -599,7 +599,7 @@ export const forFleet = (title) => !/^(tap to text|.*chief test alert)/i.test(St
 export async function logAlert(a) {
   let st; try { st = getStore({ name: "chief", consistency: "strong" }); } catch (e) { st = getStore("chief"); }
   const list = (await st.get("alert-log", { type: "json" })) || [];
-  const entry = { id: a.at.toString(36) + Math.random().toString(36).slice(2, 6), title: String(a.title || "").slice(0, 160), message: String(a.message || "").slice(0, 1200), click: String(a.click || "").slice(0, 300), at: a.at, quiet: !!a.quiet, off: !!a.off, cat: String(a.cat || "").slice(0, 12), kind: String(a.kind || ""), ok: !!a.ok };
+  const entry = { id: a.at.toString(36) + Math.random().toString(36).slice(2, 6), title: String(a.title || "").slice(0, 160), message: String(a.message || "").slice(0, 1200), click: String(a.click || "").slice(0, 300), at: a.at, quiet: !!a.quiet, off: !!a.off, cat: String(a.cat || "").slice(0, 12), sent: String(a.sent || "").slice(0, 60), kind: String(a.kind || ""), ok: !!a.ok };
   list.push(entry);
   await st.setJSON("alert-log", list.slice(-300));
   return entry;
