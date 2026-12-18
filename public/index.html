@@ -11779,7 +11779,9 @@ html.lt body.pro .pg-head p{color:#5b5b66;max-width:900px}
 </style>
 <style id="dashCss">
 /* ===== Overview: dark analytics command center (cyan on near-black) ===== */
-body.look-new.ov-on{background:#06090e!important}
+html:not(#_b1):not(#_b2):not(#_b3) body.pro.look-new.ov-on, html:not(#_b1):not(#_b2):not(#_b3) body.pro.look-new.ov-on :is(.wrap,#proPages,main){background:#06090e!important;background-image:none!important}
+html:has(body.look-new.ov-on){background:#06090e!important}
+html:not(#_b1):not(#_b2):not(#_b3) body.pro.look-new.ov-on #pg-overview #dash{border-color:#121b27;box-shadow:none}
 body.look-new.ov-on header.fhhero{display:none!important}
 #dash{--bg:#070b11;--pn:#0c1219;--ln:#1a2533;--tx:#e6edf5;--mu:#7d8b9c;--cy:#22d3ee;--bl:#2f6fed;--tl:#14b8a6;--am:#f59e0b;--rd:#ef4444;--gr:#22c55e;
   background:var(--bg);color:var(--tx);border:1px solid #121b27;border-radius:22px;padding:20px 22px;margin:0 0 20px;font-family:Inter,system-ui,sans-serif;
