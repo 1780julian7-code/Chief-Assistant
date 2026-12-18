@@ -11973,6 +11973,7 @@ html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dashP#dashP 
 html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dashP#dashP .pp-big span{color:#cbbff3!important}
 html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dashP#dashP .pp-btn{color:#fff!important}html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dashP#dashP .pp-more{color:#a78bfa!important}
 html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dashP#dashP .pp-av{color:#fff!important}
+html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dashP#dashP .pp-tasks .pp-tg{color:var(--c)!important}
 /* sidebar */
 html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-purple #proSide{background:#0d0a15!important;border-right:1px solid #1f1a2d!important}
 html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-purple #proSide .ps-brand{border-bottom-color:#1f1a2d!important}
@@ -12034,7 +12035,7 @@ html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-purple #proSide .ps-f
     // jobs list
     const ord={prog:0,sched:1,nocrew:2,done:3};
     document.getElementById("pUp").innerHTML=js.slice().sort((a,b)=>ord[stageOf(a)]-ord[stageOf(b)]).slice(0,7).map(j=>{ const st=stageOf(j), c=COL[st], lbl=st==="prog"?String(j.stage||"In progress"):LBL[st];
-      return `<li data-pgo="crewjobs"><div class="pp-ck ${st==="done"?"pp-on":""}">${st==="done"?svg(IC.check,11):""}</div><div style="min-width:0"><b>${E(j.customer||"Job")}</b><span>#${E(j.smNum||"")} · ${E(j.fromCity||"")}${j.toCity&&j.toCity!==j.fromCity?" → "+E(j.toCity):""}</span></div><span>${E(j.time||j.arrive||"")} · ${E(j.truck||"no truck")}</span><div class="pp-av" style="background:${avc(j.lead||"?")}" title="${E(j.lead||"No crew")}">${E((j.lead||"?").slice(0,2).toUpperCase())}</div><span class="pp-tg" style="color:${c};background:${c}22">${E(lbl)}</span></li>`; }).join("")||`<li><span>No jobs on today's board.</span></li>`;
+      return `<li data-pgo="crewjobs"><div class="pp-ck ${st==="done"?"pp-on":""}">${st==="done"?svg(IC.check,11):""}</div><div style="min-width:0"><b>${E(j.customer||"Job")}</b><span>#${E(j.smNum||"")} · ${E(j.fromCity||"")}${j.toCity&&j.toCity!==j.fromCity?" → "+E(j.toCity):""}</span></div><span>${E(j.time||j.arrive||"")} · ${E(j.truck||"no truck")}</span><div class="pp-av" style="background:${avc(j.lead||"?")}" title="${E(j.lead||"No crew")}">${E((j.lead||"?").slice(0,2).toUpperCase())}</div><span class="pp-tg" style="--c:${c};background:${c}22">${E(lbl)}</span></li>`; }).join("")||`<li><span>No jobs on today's board.</span></li>`;
     // crew progress
     const P={done:100,unload:80,"finished load":65,load:45,arriv:25,route:12}, leads=[...new Set(js.map(j=>j.lead).filter(Boolean))];
     const rows=leads.map(l=>{ const mine=js.filter(j=>j.lead===l); const p=Math.round(mine.reduce((t,j)=>{ const s=String(j.stage||j.smStatus||"").toLowerCase(); const k=Object.keys(P).find(x=>s.includes(x)); return t+(k?P[k]:0); },0)/mine.length); return {l,p,st:mine.map(j=>j.stage||"Not started")[0]}; }).sort((a,b)=>b.p-a.p);
