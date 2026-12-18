@@ -7363,7 +7363,7 @@ html body.pro header.fhhero{min-height:0!important}
 </style>
 <script>
 /* which page is showing: the big header only on Overview, a slim bar everywhere else */
-(()=>{ const set=()=>{ const on=document.querySelector('section[id^="pg-"].on'); document.body.classList.toggle("pg-inner", !!on); };
+(()=>{ const set=()=>{ const on=document.querySelector('section[id^="pg-"].on'); document.body.classList.toggle("pg-inner", !!on && on.id!=="pg-overview"); };
   const secs=document.querySelectorAll('section[id^="pg-"]'); const mo=new MutationObserver(set); secs.forEach(x=>mo.observe(x,{attributes:true,attributeFilter:["class"]})); set(); })();
 </script>
 <style id="fleetCss">
@@ -11778,147 +11778,159 @@ html body.pro #bubbles, html body.bubble-mode #bubbles{grid-template-columns:rep
 html.lt body.pro .pg-head p{color:#5b5b66;max-width:900px}
 </style>
 <style id="dashCss">
-#dash{--bg:#0a1324;--pn:#101c33;--ln:#1d2b47;--tx:#e8eef8;--mu:#8fa0bb;--bl:#3b82f6;--gr:#22c55e;--pu:#8b5cf6;--or:#f59e0b;--rd:#ef4444;--lk:#5aa9ff;
-  background:radial-gradient(1200px 500px at 60% -10%,#13254a 0%,var(--bg) 60%);color:var(--tx);border-radius:20px;padding:18px;margin:0 0 20px;
-  display:grid;grid-template-columns:290px minmax(0,1fr) 310px;grid-template-areas:"hd hd hd" "l m r" "b b b";gap:14px;font-family:Inter,system-ui,sans-serif;box-shadow:0 18px 40px rgba(10,19,36,.35)}
+/* ===== Overview: dark analytics command center (cyan on near-black) ===== */
+body.look-new.ov-on{background:#06090e!important}
+body.look-new.ov-on header.fhhero{display:none!important}
+#dash{--bg:#070b11;--pn:#0c1219;--ln:#1a2533;--tx:#e6edf5;--mu:#7d8b9c;--cy:#22d3ee;--bl:#2f6fed;--tl:#14b8a6;--am:#f59e0b;--rd:#ef4444;--gr:#22c55e;
+  background:var(--bg);color:var(--tx);border:1px solid #121b27;border-radius:22px;padding:20px 22px;margin:0 0 20px;font-family:Inter,system-ui,sans-serif;
+  display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px;box-shadow:0 30px 60px rgba(0,0,0,.45)}
 #dash *{box-sizing:border-box}
-#dash .d-hd{grid-area:hd;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-#dash .d-hd h2{margin:0;font:800 24px/1.1 Inter,system-ui,sans-serif;letter-spacing:-.01em;color:#fff}
-#dash .d-hd p{margin:4px 0 0;color:var(--mu);font-size:13.5px}
-#dash .d-hd .sp{flex:1}
-#dash .d-clock{text-align:right}#dash .d-clock b{display:block;font:800 22px/1 Inter,system-ui,sans-serif;color:#fff}#dash .d-clock span{color:var(--mu);font-size:12.5px}
-#dash .d-next{background:rgba(225,6,0,.16);border:1px solid rgba(225,6,0,.45);border-radius:12px;padding:8px 12px;font-size:12.5px;max-width:300px}#dash .d-next b{display:block;color:#fff;font-size:13.5px}
-#dash .d-col{display:flex;flex-direction:column;gap:14px;min-width:0}
-#dash .d-l{grid-area:l}#dash .d-m{grid-area:m}#dash .d-r{grid-area:r}
-#dash .d-b{grid-area:b;display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:14px}
-#dash .dp{background:var(--pn);border:1px solid var(--ln);border-radius:14px;padding:14px 16px;min-width:0}
-#dash .dp-h{display:flex;align-items:center;margin:0 0 12px;font:800 12px/1 Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#cfd9ea}
-#dash .dp-h a,#dash .dp-h button{margin-left:auto;background:none;border:0;color:var(--lk);font:600 12px Inter,system-ui,sans-serif;text-transform:none;letter-spacing:0;cursor:pointer;padding:0}
-#dash .kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#dash .kpi{background:#0c172b;border:1px solid var(--ln);border-radius:12px;padding:12px}
-#dash .kpi b{display:block;font:800 26px/1 Inter,system-ui,sans-serif;color:#fff}#dash .kpi span{display:block;font-size:12px;color:#c3cde0;margin-top:6px}#dash .kpi small{display:block;font-size:11.5px;color:var(--gr);margin-top:4px}#dash .kpi small.w{color:var(--or)}
-#dash .donut{display:flex;align-items:center;gap:14px}#dash .donut svg{flex:none}
-#dash .lg{list-style:none;margin:0;padding:0;flex:1;font-size:12.5px}#dash .lg li{display:flex;align-items:center;gap:8px;padding:3px 0;color:#c9d3e4}#dash .lg i{width:10px;height:10px;border-radius:3px;flex:none}#dash .lg em{margin-left:auto;font-style:normal;color:var(--mu)}
-#dash .feed{list-style:none;margin:0;padding:0}#dash .feed li{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--ln);font-size:12.5px;cursor:pointer}#dash .feed li:first-child{border-top:0;padding-top:0}
-#dash .feed .fi{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex:none;font-size:13px;background:#14284a}
-#dash .feed b{display:block;color:#fff;font-weight:700;font-size:13px;line-height:1.25}#dash .feed span{color:var(--mu);display:block;line-height:1.3;margin-top:2px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}#dash .feed time{margin-left:auto;color:var(--mu);font-size:11px;white-space:nowrap;padding-left:6px}
-#dash .mapp{position:relative;padding:0;overflow:hidden;min-height:520px;height:100%}
-#dash #dMap{position:absolute;inset:0;background:#0b1528}
-#dash .mo{position:absolute;z-index:500;left:12px;top:12px;background:rgba(16,28,51,.92);border:1px solid var(--ln);border-radius:12px;padding:12px 14px;max-width:290px;backdrop-filter:blur(6px)}
-#dash .mo h4{margin:0 0 6px;font:800 12px Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#cfd9ea}
-#dash .mo p{margin:0 0 10px;font-size:13px;color:#fff}#dash .mo p small{display:block;color:var(--mu);font-size:12px;margin-top:2px}
-#dash .btn{background:#e10600;color:#fff;border:0;border-radius:9px;padding:8px 12px;font:700 12.5px Inter,system-ui,sans-serif;cursor:pointer}#dash .btn.g{background:#1b3a6b}
-#dash .ml{position:absolute;z-index:500;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:14px;background:rgba(16,28,51,.92);border:1px solid var(--ln);border-radius:12px;padding:9px 14px;font-size:12px;color:#c9d3e4}
-#dash .ml i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-#dash .mnote{position:absolute;z-index:450;left:0;right:0;bottom:58px;display:grid;place-items:center;font-size:12px!important;color:var(--mu);font-size:13px;text-align:center;padding:40px;pointer-events:none}
-#dash .leaflet-container{background:#0b1528;font-family:Inter,system-ui,sans-serif}
-#dash .pin{background:#0f1d38;border:2px solid var(--c,#3b82f6);color:#fff;border-radius:999px;padding:3px 8px;font:700 11.5px/1.2 Inter,system-ui,sans-serif;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.45)}
-#dash .pin small{color:#9fb0cc;font-weight:600}
-#dash .up{list-style:none;margin:0;padding:0}#dash .up li{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--ln);font-size:12.5px}#dash .up li:first-child{border-top:0;padding-top:0}
-#dash .up .n{width:22px;height:22px;border-radius:50%;background:var(--pu);display:grid;place-items:center;font:800 11px Inter,system-ui,sans-serif;flex:none;color:#fff}
-#dash .up b{display:block;color:#fff;font-size:13px}#dash .up span{display:block;color:#c3cde0;margin-top:2px}#dash .up em{margin-left:auto;align-self:flex-start;font-style:normal;font-size:11px;padding:2px 8px;border-radius:6px;background:#1c2c4a;color:#a9bad6;white-space:nowrap}
-#dash .perf{list-style:none;margin:0;padding:0}#dash .perf li{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 34px;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--ln);font-size:12.5px}#dash .perf li:first-child{border-top:0}
-#dash .perf b{display:block;color:#fff;font-size:13px}#dash .perf span{color:var(--mu);font-size:11.5px}
-#dash .bar{height:6px;border-radius:9px;background:#1b2a46;overflow:hidden}#dash .bar i{display:block;height:100%;border-radius:9px}
-#dash .perf .ok{color:var(--gr);font-weight:800;text-align:right}#dash .perf .no{color:var(--or);font-weight:800;text-align:right}
-#dash .st4{display:grid;grid-template-columns:1fr 1fr;gap:0}#dash .st4>div{padding:10px 12px;border-right:1px solid var(--ln);border-bottom:1px solid var(--ln)}#dash .st4>div:nth-child(2n){border-right:0}#dash .st4>div:nth-child(n+3){border-bottom:0}
-#dash .st4 span{display:block;color:var(--mu);font-size:12px}#dash .st4 b{display:block;font:800 22px/1.15 Inter,system-ui,sans-serif;color:#fff;margin-top:4px}#dash .st4 small{font-size:11.5px;color:var(--gr)}#dash .st4 small.w{color:var(--or)}#dash .st4 small.r{color:#ff6b6b}
-#dash .sat{display:flex;align-items:baseline;gap:10px;margin-bottom:10px}#dash .sat b{font:800 38px/1 Inter,system-ui,sans-serif;color:#fff}#dash .sat .stars{color:#fbbf24;font-size:18px;letter-spacing:2px}#dash .sat span{color:var(--mu);font-size:12px}
-#dash .dist div{display:grid;grid-template-columns:52px 1fr 40px;align-items:center;gap:10px;font-size:12px;color:#c3cde0;padding:3px 0}#dash .dist em{font-style:normal;text-align:right;color:var(--mu)}
-
-html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash h2{font:800 24px/1.1 Inter,system-ui,sans-serif!important;color:#fff!important;letter-spacing:-.01em!important;text-transform:none!important;background:none!important;-webkit-text-fill-color:#fff!important}
-html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash b,html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash h4,html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .mo p{color:#fff!important;-webkit-text-fill-color:currentColor}
-html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash span,html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash p,html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash li,html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash em,html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash time,html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash small{-webkit-text-fill-color:currentColor}
-html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .d-hd p,html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .feed span,html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .feed time,html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .perf span,html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .st4 span,html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .sat span,html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .dist em,html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .lg em,html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .d-clock span,html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .mo p small{color:#8fa0bb!important}
-html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .kpi span,html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .up span,html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .lg li,html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .dist div,html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .ml{color:#c3cde0!important}
-html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .kpi small,html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .st4 small{color:#22c55e!important}html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .st4 small.w,html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .kpi small.w{color:#f59e0b!important}html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .st4 small.r{color:#ff6b6b!important}
-html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .dp-h{color:#cfd9ea!important}html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .dp-h button{color:#5aa9ff!important}
-html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .up em{color:#a9bad6!important}html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .perf .ok{color:#22c55e!important}html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .perf .no{color:#f59e0b!important}
-html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .pin,html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .pin *{color:#fff!important}html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .pin small{color:#9fb0cc!important;margin-left:4px}
-html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .leaflet-control-attribution{background:rgba(10,19,36,.7)!important;color:#8fa0bb!important}html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .leaflet-control-attribution a{color:#8fa0bb!important}
-html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .leaflet-bar a{background:#101c33!important;color:#e8eef8!important;border-color:#1d2b47!important}
-@media (max-width:1300px){#dash{grid-template-columns:1fr 1fr;grid-template-areas:"hd hd" "m m" "l r" "b b"}#dash .d-b{grid-template-columns:1fr}#dash .mapp{min-height:420px}}
-@media (max-width:760px){#dash{grid-template-columns:1fr;grid-template-areas:"hd" "m" "l" "r" "b";padding:12px}}
+#dash .hd{grid-column:1/-1;display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:2px 2px 6px}
+#dash .logo{width:40px;height:40px;border-radius:50%;border:2px solid var(--cy);display:grid;place-items:center;box-shadow:0 0 18px rgba(34,211,238,.35);font-size:18px}
+#dash .ttl b{display:block;font:700 23px/1.1 Inter,system-ui,sans-serif;letter-spacing:-.01em}#dash .ttl span{color:var(--mu);font-size:13px}
+#dash .srch{flex:0 1 320px;margin-left:24px;background:#0f1620;border:1px solid var(--ln);border-radius:10px;padding:9px 12px;color:var(--mu);font-size:13px}
+#dash .sp{flex:1}
+#dash .live{display:flex;align-items:center;gap:8px;color:var(--cy);font-weight:700;font-size:13px}#dash .live i{width:9px;height:9px;border-radius:50%;background:var(--cy);box-shadow:0 0 10px var(--cy);animation:dpulse 1.6s infinite}
+@keyframes dpulse{50%{opacity:.35}}
+#dash .clk{border:1px solid var(--ln);border-radius:10px;padding:7px 12px;text-align:right}#dash .clk b{display:block;font:700 18px/1 Inter,system-ui,sans-serif}#dash .clk span{font-size:11.5px;color:var(--mu)}
+#dash .pn{background:var(--pn);border:1px solid var(--ln);border-radius:14px;padding:14px 16px;min-width:0;position:relative}
+#dash .pn h3{margin:0 0 10px;font:600 14px/1.2 Inter,system-ui,sans-serif;color:#dfe7f1;display:flex;align-items:center;gap:8px}
+#dash .pn h3 a{margin-left:auto;font:600 12px Inter,system-ui,sans-serif;color:var(--cy);cursor:pointer}
+#dash .k{grid-column:span 2;cursor:pointer;transition:border-color .2s,box-shadow .2s}
+#dash .k.hot{border-color:rgba(34,211,238,.65);box-shadow:0 0 0 1px rgba(34,211,238,.25),0 0 22px rgba(34,211,238,.12) inset}
+#dash .k:hover{border-color:var(--cy)}
+#dash .k span{display:block;color:#c7d2df;font-size:13px}#dash .k b{display:block;font:700 30px/1.15 Inter,system-ui,sans-serif;margin:4px 0 8px;letter-spacing:-.01em}
+#dash .k .bar{height:6px;border-radius:9px;background:#18222f;overflow:hidden}#dash .k .bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--bl),var(--cy))}
+#dash .k small{display:block;margin-top:7px;font-size:12px;color:var(--cy)}#dash .k small.w{color:var(--am)}#dash .k small.r{color:#ff6b6b}
+#dash .side{grid-column:11/13;grid-row:2/5;display:flex;flex-direction:column;gap:14px;min-width:0}
+#dash .c-trend{grid-column:1/6}#dash .c-crews{grid-column:6/11}
+#dash .c-map{grid-column:1/5}#dash .c-insp{grid-column:5/9}#dash .c-ring{grid-column:9/11}
+#dash svg text{font-family:Inter,system-ui,sans-serif}
+#dash .hb{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}#dash .hb .r{display:grid;grid-template-columns:92px minmax(0,1fr) 46px;align-items:center;gap:10px;font-size:12px;color:#c7d2df}
+#dash .hb .r b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#dfe7f1}#dash .hb .t{height:12px;border-radius:3px;background:#141d29;overflow:hidden;display:flex}
+#dash .hb .t i{display:block;height:100%}#dash .hb em{font-style:normal;text-align:right;color:var(--mu)}
+#dash .heat{display:grid;grid-template-columns:34px repeat(12,1fr);gap:4px;font-size:10.5px;color:var(--mu)}#dash .heat i{aspect-ratio:1;border-radius:3px;background:#122030;display:block}
+#dash .heat span{align-self:center}
+#dash .feed{list-style:none;margin:0;padding:0;font-size:12px}#dash .feed li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;padding:6px 0;border-top:1px solid var(--ln);cursor:pointer}#dash .feed li:first-child{border-top:0}
+#dash .feed time{color:var(--mu)}#dash .feed b{display:block;color:#dfe7f1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#dash .feed span{color:var(--mu);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dash .feed .tag{display:inline-block;font-size:10.5px;padding:1px 6px;border-radius:4px;margin-right:5px;font-weight:700}
+#dash .donuts{display:flex;justify-content:space-around;gap:8px;text-align:center;font-size:12px;color:#c7d2df}
+#dash .mapbox{position:relative;height:250px;border-radius:10px;overflow:hidden;background:#0a1018}#dash #dMap{position:absolute;inset:0}
+#dash .leaflet-container{background:#0a1018}#dash .leaflet-control-attribution{background:rgba(7,11,17,.7)!important;color:#5d6b7c!important;font-size:9px}#dash .leaflet-control-attribution a{color:#5d6b7c!important}
+#dash .dot{width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c),0 0 2px #fff}
+#dash .foot{grid-column:1/-1;display:flex;justify-content:space-between;color:var(--mu);font-size:12px;padding:2px 4px 0}
+html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash :is(b,span,small,em,time,li,p,h3,a,div){-webkit-text-fill-color:currentColor}
+html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash :is(b,h3,.ttl b,.clk b,.k b){color:#e6edf5!important}
+html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash :is(.ttl span,.clk span,.feed time,.feed span,.hb em,.heat span,.foot,.srch){color:#7d8b9c!important}
+html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash :is(.k span,.hb .r,.donuts,.donuts div){color:#c7d2df!important}
+html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash :is(.k small,.pn h3 a,.live){color:#22d3ee!important}
+html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .k small.w{color:#f59e0b!important}
+html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .k small.r{color:#ff6b6b!important}
+html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .hb .r b{color:#dfe7f1!important}
+/* dark sidebar to match */
+html body.pro.look-new #proSide{background:#0a0f16!important;border-right:1px solid #16202c!important}
+html body.pro.look-new #proSide .ps-brand{border-bottom-color:#16202c!important}html body.pro.look-new #proSide .ps-brand b{color:#e6edf5!important}html body.pro.look-new #proSide .ps-brand span{color:#7d8b9c!important}
+html body.pro.look-new #proSide .ps-grp{color:#5d6b7c!important}
+html body.pro.look-new #proSide .ps-item{color:#c7d2df!important;background:transparent!important}
+html body.pro.look-new #proSide .ps-item:not(.on):hover{background:#121b27!important}
+html body.pro.look-new #proSide .ps-item.on{background:rgba(34,211,238,.1)!important;color:#22d3ee!important;box-shadow:inset 0 0 0 1px rgba(34,211,238,.55)!important}
+html body.pro.look-new #proSide .ps-foot{border-top-color:#16202c!important}
+@media (max-width:1350px){#dash .k{grid-column:span 4}#dash .k:nth-child(n+5){grid-column:span 6}#dash .side{grid-column:1/-1;grid-row:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#dash .c-trend,#dash .c-crews,#dash .c-map,#dash .c-insp{grid-column:span 6}#dash .c-ring{grid-column:1/-1}}
+@media (max-width:760px){#dash{padding:12px}#dash .k,#dash .k:nth-child(n+5),#dash .c-trend,#dash .c-crews,#dash .c-map,#dash .c-insp{grid-column:1/-1}#dash .side{grid-template-columns:1fr}#dash .srch{display:none}}
 </style>
 <script id="dashJs">
-/* ===== Overview dispatch dashboard: today's numbers, job status, live map of every move, live feed, crews, fleet & paperwork, customer reviews ===== */
+/* ===== Overview command center: KPIs, moves per day, crews today, alerts heat map, map, inspections, live feed ===== */
 (()=>{ const ov=document.getElementById("pg-overview"); if(!ov||typeof api!=="function") return;
+  let pv=false; try{ const q=new URLSearchParams(location.search).get("look"); if(q==="new") sessionStorage.setItem("chiefLook","new"); if(q==="old") sessionStorage.removeItem("chiefLook"); pv=sessionStorage.getItem("chiefLook")==="new"; }catch(e){} if(!pv) return; document.body.classList.add("look-new");
   const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const tz="America/Chicago", dkey=(o=0)=>new Date(Date.now()+o*864e5).toLocaleDateString("en-CA",{timeZone:tz});
-  const ago=t=>{ const m=Math.round((Date.now()-t)/6e4); return m<1?"now":m<60?m+"m ago":m<1440?Math.round(m/60)+"h ago":Math.round(m/1440)+"d ago"; };
-  const C={done:"#22c55e",prog:"#3b82f6",sched:"#8b5cf6",nocrew:"#f59e0b"};
+  const ago=t=>{ const m=Math.round((Date.now()-t)/6e4); return m<1?"now":m<60?m+"m":m<1440?Math.round(m/60)+"h":Math.round(m/1440)+"d"; };
+  const CY="#22d3ee", BL="#2f6fed", TL="#14b8a6", AM="#f59e0b", RD="#ef4444", GR="#22c55e";
   const stageOf=j=>{ const s=String(j.stage||j.smStatus||"").toLowerCase(); if(/done|complete|finished(?! load)/.test(s)) return "done"; if(/en route|arriv|load|unload|progress|on site/.test(s)) return "prog"; if(!j.lead&&!j.truck) return "nocrew"; return "sched"; };
-  let D={drive:null,alerts:[],agents:null,bol:null,reviews:[]}, map=null, layer=null, tries=0;
+  let D={drive:null,alerts:[],agents:null,bol:null,reviews:[],insp:null}, map=null, layer=null, tries=0;
   const dash=document.createElement("section"); dash.id="dash"; ov.prepend(dash);
-  dash.innerHTML=`<div class="d-hd"><div><h2>Firehouse Dispatch</h2><p>Live from SmartMoving, the Fleet App and your crews.</p></div><div class="sp"></div><div class="d-next" id="dNext"></div><div class="d-clock" id="dClock"></div></div>
-    <div class="d-col d-l"><div class="dp"><div class="dp-h">Today's overview</div><div class="kpis" id="dKpi"></div></div>
-      <div class="dp"><div class="dp-h">Job status<button data-pgo="jobtrack">Job Tracker</button></div><div class="donut" id="dDonut"></div></div>
-      <div class="dp"><div class="dp-h">Live feed<button data-pgo="alerts">View all</button></div><ul class="feed" id="dFeed"></ul></div></div>
-    <div class="d-m"><div class="dp mapp"><div id="dMap"></div><div class="mnote" id="dMapNote"></div><div class="mo" id="dMo"></div>
-      <div class="ml"><span><i style="background:${C.done}"></i>Done</span><span><i style="background:${C.prog}"></i>In progress</span><span><i style="background:${C.sched}"></i>Not started</span><span><i style="background:${C.nocrew}"></i>No crew</span><span style="margin-left:auto;color:#8fa0bb">Line = pick-up → drop-off · pin = where the crew is in the move</span></div></div></div>
-    <div class="d-col d-r"><div class="dp"><div class="dp-h">Up next<button data-pgo="crewjobs">Crew Jobs</button></div><ul class="up" id="dUp"></ul></div>
-      <div class="dp"><div class="dp-h">Live crew updates<button data-pgo="alerts">View all</button></div><ul class="feed" id="dLive"></ul></div></div>
-    <div class="d-b"><div class="dp"><div class="dp-h">Crews today<button data-pgo="leader">Leaderboard</button></div><ul class="perf" id="dPerf"></ul></div>
-      <div class="dp"><div class="dp-h">Fleet &amp; paperwork<button data-pgo="bol">BOL signatures</button></div><div class="st4" id="dFleet"></div></div>
-      <div class="dp"><div class="dp-h">Customer satisfaction<button data-pgo="leader">Reviews</button></div><div id="dSat"></div></div></div>`;
-  const todayJobs=()=>(typeof state!=="undefined"&&state.jobs||[]).filter(j=>j.date===dkey(0)&&!/cancel/i.test(String(j.status||j.stage||"")));
-  function clock(){ const n=new Date(); const c=document.getElementById("dClock"); if(c) c.innerHTML=`<b>${n.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</b><span>${n.toLocaleDateString([], {weekday:"long",month:"short",day:"numeric"})}</span>`;
-    const ev=(typeof state!=="undefined"&&state.events||[]).map(e=>({e,d:new Date(e.start)})).filter(x=>x.d>n).sort((a,b)=>a.d-b.d)[0];
-    const nx=document.getElementById("dNext"); if(nx) nx.innerHTML=ev?`<span style="color:#ffb4b0;font-weight:700;font-size:11px;letter-spacing:.06em">NEXT UP · ${E(ev.d.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}))}</span><b>${E(ev.e.title)}</b>`:`<span style="color:#ffb4b0;font-weight:700;font-size:11px">NEXT UP</span><b>Nothing else on the calendar today</b>`; }
-  function paint(){ const js=todayJobs(), by={done:[],prog:[],sched:[],nocrew:[]}; js.forEach(j=>by[stageOf(j)].push(j));
-    const leads=[...new Set(js.map(j=>j.lead).filter(Boolean))], tmr=(typeof state!=="undefined"&&state.jobs||[]).filter(j=>j.date===dkey(1)).length;
-    const cm=Object.fromEntries(((D.agents&&D.agents.status.claims||{}).metrics)||[]), fs=(D.agents&&D.agents.status.fleet||{}), fm=Object.fromEntries(fs.metrics||[]);
-    const insp=String(fs.summary||"").match(/(\d+)\/(\d+) crews inspected/);
-    document.getElementById("dKpi").innerHTML=[[js.length,"Jobs today",`${tmr} tomorrow`],[by.done.length,"Jobs done",js.length?Math.round(by.done.length/js.length*100)+"% of today":""],[leads.length,"Crews working",`${by.prog.length} in progress`],[cm["Average stars"]?cm["Average stars"]+"★":"–","Avg. review",cm["Reviews 7 days"]!=null?cm["Reviews 7 days"]+" reviews · 7 days":""]].map(([v,l,s])=>`<div class="kpi"><b>${E(v)}</b><span>${E(l)}</span><small>${E(s)}</small></div>`).join("");
-    // donut
-    const parts=[["Done",by.done.length,C.done],["In progress",by.prog.length,C.prog],["Not started",by.sched.length,C.sched],["No crew",by.nocrew.length,C.nocrew]], tot=js.length||1; let off=0; const R=44, L=2*Math.PI*R;
-    document.getElementById("dDonut").innerHTML=`<svg width="112" height="112" viewBox="0 0 112 112"><circle cx="56" cy="56" r="${R}" fill="none" stroke="#1b2a46" stroke-width="14"/>${parts.filter(p=>p[1]).map(([n,v,c])=>{ const len=v/tot*L, s=`<circle cx="56" cy="56" r="${R}" fill="none" stroke="${c}" stroke-width="14" stroke-dasharray="${len} ${L-len}" stroke-dashoffset="${-off}" transform="rotate(-90 56 56)"/>`; off+=len; return s; }).join("")}<text x="56" y="54" text-anchor="middle" fill="#fff" font-size="22" font-weight="800" font-family="Inter,system-ui">${js.length}</text><text x="56" y="70" text-anchor="middle" fill="#8fa0bb" font-size="10.5" font-family="Inter,system-ui">jobs</text></svg>
-      <ul class="lg">${parts.map(([n,v,c])=>`<li><i style="background:${c}"></i>${n}<em>${v} (${Math.round(v/tot*100)}%)</em></li>`).join("")}</ul>`;
-    // feeds
-    const icon=a=>/done|✅/i.test(a.title)?["✓","#1f4d33"]:/claim|🧾/i.test(a.title)?["🧾","#4a2a12"]:/BOL|✍|🏁/i.test(a.title)?["✍","#2d2450"]:/inspect|TRL|TRK|fleet|🔧/i.test(a.title)?["🔧","#3a2b12"]:/confirm/i.test(a.title)?["☎","#123a4a"]:["🚚","#14284a"];
-    const li=a=>{ const [i,bg]=icon(a); return `<li data-pgo="alerts"><div class="fi" style="background:${bg}">${i}</div><div style="min-width:0"><b>${E(a.title.replace(/^[^\w#]+/,""))}</b><span>${E(String(a.message||"").split("\n")[0])}</span></div><time>${E(ago(a.at))}</time></li>`; };
-    const al=D.alerts||[];
-    document.getElementById("dFeed").innerHTML=al.slice(0,5).map(li).join("")||`<li><span>No alerts yet today.</span></li>`;
-    document.getElementById("dLive").innerHTML=al.filter(a=>a.kind==="job"||/en route|arrived|loading|unloading|is done|done with/i.test(a.title+" "+a.message)).slice(0,4).map(li).join("")||`<li><span>Crew status changes show up here.</span></li>`;
-    // up next: jobs not started, earliest first
-    const up=by.sched.concat(by.nocrew).sort((a,b)=>String(a.arrive||a.time||"").localeCompare(String(b.arrive||b.time||"")));
-    document.getElementById("dUp").innerHTML=up.slice(0,4).map((j,i)=>`<li><div class="n" style="background:${j.lead?C.sched:C.nocrew}">${i+1}</div><div style="min-width:0"><b>${E(j.customer||"Job")} <small style="color:#8fa0bb;font-weight:600">#${E(j.smNum||"")}</small></b><span>${E(j.time||j.arrive||"")} · ${E(j.truck||"no truck")}${j.lead?" · "+E(j.lead):""}</span><span style="color:#8fa0bb">${E(j.fromCity||"")}${j.toCity?" → "+E(j.toCity):""}</span></div><em>${j.lead?"Not started":"No crew"}</em></li>`).join("")||`<li><span>Every crew has started. 🎉</span></li>`;
-    // crews today
-    const bolJobs=(D.bol&&D.bol.jobs)||[], REQ=c=>/^(start|walk|origin|end)$/.test(c.phase);
-    const notIn=String(fm["Not inspected now"]||"");
-    const perf=leads.map(l=>{ const mine=js.filter(j=>j.lead===l), done=mine.filter(j=>stageOf(j)==="done").length; const bj=bolJobs.filter(b=>mine.some(j=>j.smNum===b.jobNumber)); const rq=bj.reduce((t,b)=>t+(b.checks||[]).filter(REQ).length,0), sg=bj.reduce((t,b)=>t+(b.checks||[]).filter(c=>REQ(c)&&c.at).length,0);
-      const pct=rq?Math.round(sg/rq*100):null, inspected=!new RegExp("\\b"+String(l).split(" ")[0].replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\b","i").test(notIn); return {l,mine,done,pct,inspected,truck:mine[0]&&mine[0].truck}; }).sort((a,b)=>(b.pct??-1)-(a.pct??-1));
-    document.getElementById("dPerf").innerHTML=perf.slice(0,6).map(p=>`<li><div style="min-width:0"><b>${E(p.l)}</b><span>${E(p.truck||"")} · ${p.mine.length} job${p.mine.length===1?"":"s"} · ${p.done} done</span></div><div><div class="bar"><i style="width:${p.pct??0}%;background:${p.pct==null?"#334":p.pct>=90?C.done:p.pct>=50?C.prog:C.nocrew}"></i></div><span>${p.pct==null?"BOL not read yet":"BOL "+p.pct+"% signed"}</span></div><div class="${p.inspected?"ok":"no"}" title="${p.inspected?"Inspected":"Not inspected yet"}">${p.inspected?"✓":"✗"}</div></li>`).join("")||`<li><span>No crews on today's board yet.</span></li>`;
-    // fleet & paperwork
-    const doneJobs=bolJobs.filter(b=>(b.times&&b.times.done)||(b.doc&&b.doc.isComplete)), doneAll=doneJobs.filter(b=>!(b.checks||[]).some(c=>REQ(c)&&!c.at)).length;
-    document.getElementById("dFleet").innerHTML=[["Crews inspected",insp?insp[1]+"/"+insp[2]:"–",insp&&+insp[1]<+insp[2]?`<small class="w">${+insp[2]-+insp[1]} still to go</small>`:`<small>all done</small>`],["Out of service",fm["Out of service"]??"–",`<small class="${+fm["Out of service"]?"r":""}">trucks & trailers</small>`],["Done & BOL fully signed",doneJobs.length?doneAll+"/"+doneJobs.length:"–",doneJobs.length&&doneAll<doneJobs.length?`<small class="w">${doneJobs.length-doneAll} missing signatures</small>`:`<small>${D.bol&&D.bol.at?"read "+ago(D.bol.at):"not read today"}</small>`],["Open fleet problems",fm["Open problems"]??"–",`<small class="w">${E(fm["Open over a week"]??0)} open over a week</small>`]].map(([l,v,s])=>`<div><span>${l}</span><b>${E(v)}</b>${s}</div>`).join("");
-    // reviews: last 30 days
-    const since=dkey(-30), rv=(D.reviews||[]).filter(r=>r.date>=since&&r.stars), n=rv.length, avg=n?rv.reduce((t,r)=>t+ +r.stars,0)/n:0;
-    document.getElementById("dSat").innerHTML=n?`<div class="sat"><b>${avg.toFixed(1)}</b><div><div class="stars">${"★".repeat(Math.round(avg))}${"☆".repeat(5-Math.round(avg))}</div><span>${n} reviews · last 30 days</span></div></div><div class="dist">${[5,4,3,2,1].map(s=>{ const c=rv.filter(r=>Math.round(r.stars)===s).length, p=Math.round(c/n*100); return `<div><span>${s} star${s>1?"s":""}</span><div class="bar"><i style="width:${p}%;background:${s>=4?C.done:s===3?C.or||"#f59e0b":"#ef4444"}"></i></div><em>${p}%</em></div>`; }).join("")}</div>`:`<span style="color:#8fa0bb;font-size:13px">No reviews in the last 30 days yet.</span>`;
-    // map overlay card
-    document.getElementById("dMo").innerHTML=`<h4>🚚 Dispatch board</h4><p>${by.prog.length} in progress · ${by.sched.length} not started${by.nocrew.length?` · <span style="color:#f59e0b">${by.nocrew.length} no crew</span>`:""}<small>${by.done.length} done · ${leads.length} crews out today</small></p><button class="btn" data-pgo="jobtrack">Open Job Tracker</button> <button class="btn g" data-pgo="crewjobs">Crew Jobs</button>`;
-    drawMap(js); clock(); }
-  function drawMap(js){ const pts=(D.drive&&D.drive.pts)||{}; const note=document.getElementById("dMapNote");
-    const go=()=>{ if(!map){ map=L.map("dMap",{zoomControl:false,attributionControl:true,scrollWheelZoom:false}); L.control.zoom({position:"topright"}).addTo(map); L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",{maxZoom:16,attribution:"Tiles © Esri"}).addTo(map); L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",{maxZoom:16,opacity:.9}).addTo(map); map.setView([32.95,-96.95],9); }
-      if(layer) layer.remove(); layer=L.layerGroup().addTo(map); const all=[], seen={};
-      js.forEach(j=>{ const p=pts[j.id]; if(!p) return; const st=stageOf(j), c=C[st], a=p.a||p.b, b=p.b||p.a;
-        if(p.a&&p.b&&(p.a[0]!==p.b[0]||p.a[1]!==p.b[1])) L.polyline([p.a,p.b],{color:c,weight:3.5,opacity:.85,dashArray:st==="sched"||st==="nocrew"?"6 6":null}).addTo(layer);
-        [p.a,p.b].filter(Boolean).forEach(x=>{ L.circleMarker(x,{radius:4,color:c,weight:2,fillColor:"#0b1528",fillOpacity:1}).addTo(layer); all.push(x); });
-        const at=/unload|done/i.test(String(j.stage||""))?b:a, k=at.join(","); const n=seen[k]=(seen[k]||0)+1; const pos=at;
-        L.marker(pos,{icon:L.divIcon({className:"",html:`<div class="pin" style="--c:${c}">${E(j.truck||"No truck")} · ${E(j.lead||"no crew")}</div>`,iconAnchor:[-6,12-(n-1)*26]})}).bindTooltip(`${E(j.customer||"")} #${E(j.smNum||"")}<br>${E(j.from||"")} → ${E(j.to||"")}`,{direction:"top"}).addTo(layer); });
-      note.textContent=all.length?"":"The map fills in as CHIEF looks up today's job cities (a few every few minutes).";
-      const med=(i)=>{ const v=all.map(x=>x[i]).sort((p,q)=>p-q); return v[Math.floor(v.length/2)]; }; const mL=all.length?med(0):0, mG=all.length?med(1):0, near=all.filter(x=>Math.abs(x[0]-mL)<1.6&&Math.abs(x[1]-mG)<1.9); const far=all.length-near.length;
-      note.textContent=all.length?(far?far+" stop"+(far>1?"s":"")+" outside the DFW area (out-of-town moves) are off the map edge.":""):note.textContent;
-      const fit=()=>{ map.invalidateSize(); if(near.length&&map.getSize().x>50){ const key=near.map(x=>x.join()).sort().join("|")+map.getSize().x; if(key!==drawMap.k){ drawMap.k=key; map.fitBounds(L.latLngBounds(near).pad(.12),{maxZoom:11,paddingTopLeft:[0,60],paddingBottomRight:[0,50]}); } } };
+  dash.innerHTML=`<div class="hd"><div class="logo">🚒</div><div class="ttl"><b>Dispatch Intelligence Center</b><span>Firehouse Movers · live from SmartMoving, the Fleet App and your crews</span></div>
+      <div class="srch">🔎 Today · ${new Date().toLocaleDateString([], {weekday:"long",month:"long",day:"numeric"})}</div><div class="sp"></div><div class="live"><i></i>LIVE</div><div class="clk" id="dClk"></div></div>
+    <div class="pn k hot" data-pgo="crewjobs" id="k1"></div><div class="pn k" data-pgo="jobtrack" id="k2"></div><div class="pn k" data-pgo="jobtrack" id="k3"></div><div class="pn k" data-pgo="inspect" id="k4"></div><div class="pn k" data-pgo="bol" id="k5"></div>
+    <div class="side"><div class="pn"><h3>Jobs by start time <a data-pgo="crewjobs">Crew Jobs</a></h3><div id="dHrs"></div><div class="donuts" id="dDon"></div></div>
+      <div class="pn"><h3>Alerts by day &amp; hour <a data-pgo="alerts">Alerts</a></h3><div class="heat" id="dHeat"></div></div>
+      <div class="pn"><h3>Live activity feed <a data-pgo="alerts">View all</a></h3><ul class="feed" id="dFeed"></ul></div></div>
+    <div class="pn c-trend"><h3>Moves per day · past &amp; next 2 weeks</h3><div id="dTrend"></div></div>
+    <div class="pn c-crews"><h3>Crews today · BOL signed &amp; jobs done <a data-pgo="bol">BOL signatures</a></h3><div class="hb" id="dCrews"></div></div>
+    <div class="pn c-map"><h3>Today's moves map <a data-pgo="jobtrack">Job Tracker</a></h3><div class="mapbox"><div id="dMap"></div></div></div>
+    <div class="pn c-insp"><h3>Inspections this week · fleet <a data-pgo="inspect">Inspections</a></h3><div id="dInsp"></div></div>
+    <div class="pn c-ring"><h3>In progress</h3><div id="dRing"></div></div>
+    <div class="foot"><span>CHIEF · Firehouse Movers dispatch</span><span id="dUpd"></span></div>`;
+  const allJobs=()=>(typeof state!=="undefined"&&state.jobs||[]).filter(j=>!/cancel/i.test(String(j.status||j.stage||"")));
+  const bar=(p,c)=>`<div class="bar"><i style="width:${Math.max(0,Math.min(100,p))}%;${c?"background:"+c:""}"></i></div>`;
+  const donut=(pct,label,sub,col)=>{ const R=34,L=2*Math.PI*R,len=Math.max(0,Math.min(1,pct))*L; return `<div><svg width="96" height="96" viewBox="0 0 96 96"><circle cx="48" cy="48" r="${R}" fill="none" stroke="#14202d" stroke-width="11"/><circle cx="48" cy="48" r="${R}" fill="none" stroke="${col}" stroke-width="11" stroke-linecap="round" stroke-dasharray="${len} ${L-len}" transform="rotate(-90 48 48)" style="filter:drop-shadow(0 0 6px ${col}88)"/><text x="48" y="53" text-anchor="middle" fill="#e6edf5" font-size="17" font-weight="700">${E(label)}</text></svg><div>${E(sub)}</div></div>`; };
+  function paint(){ const js=allJobs().filter(j=>j.date===dkey(0)), by={done:[],prog:[],sched:[],nocrew:[]}; js.forEach(j=>by[stageOf(j)].push(j));
+    const fs=(D.agents&&D.agents.status.fleet)||{}, fm=Object.fromEntries(fs.metrics||[]), cm=Object.fromEntries(((D.agents&&D.agents.status.claims)||{}).metrics||[]);
+    const insp=String(fs.summary||"").match(/(\d+)\/(\d+) crews inspected/), REQ=c=>/^(start|walk|origin|end)$/.test(c.phase), bj=(D.bol&&D.bol.jobs)||[];
+    const dn=bj.filter(b=>(b.times&&b.times.done)||(b.doc&&b.doc.isComplete)), dnAll=dn.filter(b=>!(b.checks||[]).some(c=>REQ(c)&&!c.at)).length;
+    const tmr=allJobs().filter(j=>j.date===dkey(1)).length, n=js.length||1;
+    const K=[["k1","Jobs today",js.length,js.length/Math.max(js.length,tmr)*100,`${tmr} tomorrow`],["k2","In progress",by.prog.length,by.prog.length/n*100,`${by.sched.length} not started${by.nocrew.length?" · "+by.nocrew.length+" no crew":""}`,by.nocrew.length?"w":""],
+      ["k3","Jobs done",by.done.length,by.done.length/n*100,`${Math.round(by.done.length/n*100)}% of today`],["k4","Crews inspected",insp?insp[1]+"/"+insp[2]:"–",insp?insp[1]/insp[2]*100:0,insp&&+insp[1]<+insp[2]?`${insp[2]-insp[1]} still to go`:"all inspected",insp&&+insp[1]<+insp[2]?"w":""],
+      ["k5","Done & BOL fully signed",dn.length?dnAll+"/"+dn.length:"–",dn.length?dnAll/dn.length*100:0,dn.length&&dnAll<dn.length?`${dn.length-dnAll} missing signatures`:D.bol&&D.bol.at?"read "+ago(D.bol.at)+" ago":"BOL not read yet",dn.length&&dnAll<dn.length?"r":(D.bol&&D.bol.at?"":"w")]];
+    K.forEach(([id,l,v,p,s,cl])=>{ document.getElementById(id).innerHTML=`<span>${l}</span><b>${E(v)}</b>${bar(p)}<small class="${cl||""}">${E(s)}</small>`; });
+    // jobs by start time (bars) + donuts
+    const hrs={}; js.forEach(j=>{ const m=String(j.time||j.arrive||"").match(/(\d{1,2})(?::\d\d)?\s*([ap])/i); if(!m) return; let h=+m[1]%12+(/p/i.test(m[2])?12:0); hrs[h]=(hrs[h]||0)+1; });
+    const hk=[6,7,8,9,10,11,12,13,14,15], mx=Math.max(1,...hk.map(h=>hrs[h]||0)), W=230,H=96,bw=W/hk.length;
+    document.getElementById("dHrs").innerHTML=`<svg width="100%" viewBox="0 0 ${W} ${H+16}" preserveAspectRatio="none">${[0,.5,1].map(t=>`<line x1="0" x2="${W}" y1="${H-t*H+.5}" y2="${H-t*H+.5}" stroke="#16202c"/>`).join("")}${hk.map((h,i)=>{ const v=hrs[h]||0, bh=v/mx*(H-8); return `<rect x="${i*bw+bw*.22}" y="${H-bh}" width="${bw*.56}" height="${bh}" rx="2" fill="${i%2?BL:CY}"/>${v?`<text x="${i*bw+bw/2}" y="${H-bh-3}" text-anchor="middle" fill="#7d8b9c" font-size="8">${v}</text>`:""}<text x="${i*bw+bw/2}" y="${H+12}" text-anchor="middle" fill="#5d6b7c" font-size="8">${h%12||12}${h<12?"a":"p"}</text>`; }).join("")}</svg>`;
+    const since=dkey(-30), rv=(D.reviews||[]).filter(r=>r.date>=since&&r.stars), avg=rv.length?rv.reduce((t,r)=>t+ +r.stars,0)/rv.length:0;
+    document.getElementById("dDon").innerHTML=donut(by.done.length/n,Math.round(by.done.length/n*100)+"%","Jobs done today",CY)+donut(avg/5,avg?avg.toFixed(1)+"★":"–",`${rv.length} reviews · 30 days`,BL);
+    // heat map: alerts by day (7) x 2-hour slot (6a..5p)
+    const slots=[6,7,8,9,10,11,12,13,14,15,16,17], days=[...Array(7)].map((_,i)=>dkey(i-6)), cnt={}; let hm=1;
+    (D.alerts||[]).forEach(a=>{ const d=new Date(a.at), k=d.toLocaleDateString("en-CA",{timeZone:tz}), h=+d.toLocaleString("en-US",{hour:"numeric",hour12:false,timeZone:tz}); if(!days.includes(k)||!slots.includes(h)) return; const kk=k+"|"+h; cnt[kk]=(cnt[kk]||0)+1; hm=Math.max(hm,cnt[kk]); });
+    document.getElementById("dHeat").innerHTML=days.map(k=>`<span>${new Date(k+"T12:00:00").toLocaleDateString([], {weekday:"short"})}</span>`+slots.map(h=>{ const v=cnt[k+"|"+h]||0, t=v/hm; return `<i title="${E(k)} ${h%12||12}${h<12?"a":"p"}: ${v} alert${v===1?"":"s"}" style="background:${v?`rgba(${t>.6?"34,211,238":"47,111,237"},${.25+t*.75})`:"#101a26"}"></i>`; }).join("")).join("")+`<span></span>${slots.map(h=>`<span style="text-align:center;font-size:9px">${h%3===0?(h%12||12)+(h<12?"a":"p"):""}</span>`).join("")}`;
+    // feed
+    const tag=a=>/claim/i.test(a.title)?["CLAIM",AM]:/BOL|✍|🏁/.test(a.title)?["BOL","#a78bfa"]:/inspect|TRL|TRK|fleet/i.test(a.title)?["FLEET",AM]:/confirm/i.test(a.title)?["CUST",TL]:a.kind==="job"||/done|route|loading|unloading/i.test(a.title)?["JOB",CY]:["CHIEF","#7d8b9c"];
+    document.getElementById("dFeed").innerHTML=(D.alerts||[]).slice(0,7).map(a=>{ const [t,c]=tag(a); return `<li data-pgo="alerts"><time>${E(ago(a.at))} ago</time><div style="min-width:0"><b><span class="tag" style="background:${c}22;color:${c}">${t}</span>${E(a.title.replace(/^[^\w#]+/,""))}</b><span>${E(String(a.message||"").split("\n")[0])}</span></div></li>`; }).join("")||`<li><time></time><span>No alerts yet.</span></li>`;
+    // trend: moves per day, past 14 & next 14 (weekdays + Sat)
+    const tk=[...Array(29)].map((_,i)=>dkey(i-14)), cnts=tk.map(k=>allJobs().filter(j=>j.date===k).length), tmx=Math.max(5,...cnts), TW=520, TH=150, sx=TW/(tk.length-1);
+    const ptsP=cnts.slice(0,15).map((v,i)=>[i*sx,TH-v/tmx*(TH-10)]), ptsN=cnts.slice(14).map((v,i)=>[(i+14)*sx,TH-v/tmx*(TH-10)]);
+    const path=ps=>ps.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+","+p[1].toFixed(1)).join("");
+    document.getElementById("dTrend").innerHTML=`<svg width="100%" viewBox="-24 -6 ${TW+34} ${TH+26}"><defs><linearGradient id="dtg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${CY}" stop-opacity=".45"/><stop offset="1" stop-color="${CY}" stop-opacity="0"/></linearGradient></defs>
+      ${[0,.25,.5,.75,1].map(t=>`<line x1="0" x2="${TW}" y1="${TH-t*(TH-10)}" y2="${TH-t*(TH-10)}" stroke="#16202c"/><text x="-6" y="${TH-t*(TH-10)+3}" text-anchor="end" fill="#5d6b7c" font-size="9">${Math.round(t*tmx)}</text>`).join("")}
+      <path d="${path(ptsP)}L${ptsP[ptsP.length-1][0]},${TH}L0,${TH}Z" fill="url(#dtg)"/><path d="${path(ptsP)}" fill="none" stroke="${CY}" stroke-width="2.2"/><path d="${path(ptsN)}" fill="none" stroke="${BL}" stroke-width="2.2" stroke-dasharray="5 4"/>
+      ${ptsP.concat(ptsN.slice(1)).map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="${i===14?5:2.6}" fill="${i<=14?CY:BL}" ${i===14?'stroke="#fff" stroke-width="1.5"':""}><title>${E(tk[i])}: ${cnts[i]} moves</title></circle>`).join("")}
+      <line x1="${14*sx}" x2="${14*sx}" y1="0" y2="${TH}" stroke="#2a3a4d" stroke-dasharray="2 3"/><text x="${14*sx}" y="${TH+16}" text-anchor="middle" fill="${CY}" font-size="10" font-weight="700">Today</text>
+      ${[0,7,21,28].map(i=>`<text x="${i*sx}" y="${TH+16}" text-anchor="middle" fill="#5d6b7c" font-size="9">${new Date(tk[i]+"T12:00:00").toLocaleDateString([], {month:"short",day:"numeric"})}</text>`).join("")}</svg>
+      <div style="display:flex;gap:16px;font-size:11.5px;color:#7d8b9c"><span><b style="color:${CY}">━</b> past 2 weeks</span><span><b style="color:${BL}">┅</b> booked ahead</span><span style="margin-left:auto">${cnts.slice(15).reduce((t,v)=>t+v,0)} moves booked next 2 weeks</span></div>`;
+    // crews today: stacked bar BOL % (cyan) + jobs done (blue)
+    const leads=[...new Set(js.map(j=>j.lead).filter(Boolean))], notIn=String(fm["Not inspected now"]||"");
+    const rows=leads.map(l=>{ const mine=js.filter(j=>j.lead===l), done=mine.filter(j=>stageOf(j)==="done").length, b=bj.filter(x=>mine.some(j=>j.smNum===x.jobNumber)); const rq=b.reduce((t,x)=>t+(x.checks||[]).filter(REQ).length,0), sg=b.reduce((t,x)=>t+(x.checks||[]).filter(c=>REQ(c)&&c.at).length,0);
+      return {l,truck:mine[0]&&mine[0].truck,pct:rq?Math.round(sg/rq*100):0,rq,done,n:mine.length,ins:!new RegExp("\\b"+String(l).split(" ")[0].replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\b","i").test(notIn)}; }).sort((a,b)=>b.pct-a.pct);
+    document.getElementById("dCrews").innerHTML=rows.slice(0,8).map(r=>`<div class="r"><b title="${E(r.truck||"")}">${E(r.l)}</b><div class="t"><i style="width:${r.pct*.75}%;background:${CY}"></i><i style="width:${r.n?r.done/r.n*25:0}%;background:${BL}"></i></div><em>${r.rq?r.pct+"%":"–"} ${r.ins?"✓":"<span style='color:#f59e0b'>✗</span>"}</em></div>`).join("")+`<div style="display:flex;gap:14px;font-size:11px;color:#7d8b9c;margin-top:4px"><span><b style="color:${CY}">■</b> BOL signed</span><span><b style="color:${BL}">■</b> jobs done</span><span>✓ inspected today</span></div>`;
+    // inspections this week: per day count + gauge
+    const daily=(D.insp&&D.insp.daily)||{}, wk=[...Array(7)].map((_,i)=>dkey(i-6)), dv=wk.map(k=>(daily[k]||[]).reduce((t,x)=>t+ +x[1],0)), dvx=Math.max(1,...dv);
+    const pctIns=insp?insp[1]/insp[2]:0, ang=Math.PI*(1-pctIns), gx=60+46*Math.cos(ang), gy=60-46*Math.sin(ang);
+    document.getElementById("dInsp").innerHTML=`<div style="display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:12px;align-items:end"><svg width="100%" viewBox="0 0 240 120">${dv.map((v,i)=>{ const h=v/dvx*92; return `<rect x="${i*34+6}" y="${100-h}" width="20" height="${h}" rx="2" fill="${i===6?CY:BL}"/><text x="${i*34+16}" y="${100-h-3}" text-anchor="middle" fill="#7d8b9c" font-size="9">${v||""}</text><text x="${i*34+16}" y="114" text-anchor="middle" fill="#5d6b7c" font-size="9">${new Date(wk[i]+"T12:00:00").toLocaleDateString([], {weekday:"short"})}</text>`; }).join("")}</svg>
+      <div style="text-align:center"><svg width="130" height="80" viewBox="0 0 120 70"><path d="M14 60 A46 46 0 0 1 106 60" fill="none" stroke="#14202d" stroke-width="9" stroke-linecap="round"/><path d="M14 60 A46 46 0 0 1 106 60" fill="none" stroke="${CY}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${pctIns*144.5} 200" style="filter:drop-shadow(0 0 5px ${CY})"/><line x1="60" y1="60" x2="${gx}" y2="${gy}" stroke="#fff" stroke-width="2"/><circle cx="60" cy="60" r="4" fill="#fff"/><text x="60" y="44" text-anchor="middle" fill="#e6edf5" font-size="15" font-weight="700">${Math.round(pctIns*100)}%</text></svg><div style="font-size:11.5px;color:#7d8b9c">crews inspected today · ${E(fm["Out of service"]??0)} out of service</div></div></div>`;
+    // ring: jobs in progress
+    const pr=by.prog.length/n, RR=46, RL=2*Math.PI*RR;
+    document.getElementById("dRing").innerHTML=`<div style="text-align:center"><svg width="130" height="130" viewBox="0 0 120 120"><circle cx="60" cy="60" r="${RR}" fill="none" stroke="#14202d" stroke-width="8"/><circle cx="60" cy="60" r="${RR}" fill="none" stroke="${CY}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${pr*RL} ${RL}" transform="rotate(-90 60 60)" style="filter:drop-shadow(0 0 8px ${CY})"/><text x="60" y="54" text-anchor="middle" fill="#7d8b9c" font-size="9" letter-spacing="1">ON THE ROAD</text><text x="60" y="78" text-anchor="middle" fill="#e6edf5" font-size="28" font-weight="700">${by.prog.length}</text></svg><div style="font-size:11.5px;color:#7d8b9c">${leads.length} crews out · ${by.done.length} done</div></div>`;
+    document.getElementById("dUpd").textContent="Updated "+new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
+    const n2=new Date(); document.getElementById("dClk").innerHTML=`<b>${n2.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</b><span>${n2.toLocaleDateString([], {weekday:"short",month:"short",day:"numeric"})}</span>`;
+    drawMap(js); }
+  function drawMap(js){ const pts=(D.drive&&D.drive.pts)||{};
+    const go=()=>{ if(!map){ map=L.map("dMap",{zoomControl:false,attributionControl:true,scrollWheelZoom:false,dragging:true}); L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",{maxZoom:16,attribution:"Esri"}).addTo(map); map.setView([32.9,-97],9); }
+      if(layer) layer.remove(); layer=L.layerGroup().addTo(map); const all=[];
+      js.forEach(j=>{ const p=pts[j.id]; if(!p) return; const st=stageOf(j), c=st==="done"?GR:st==="prog"?CY:st==="nocrew"?AM:BL, a=p.a||p.b, b=p.b||p.a;
+        if(p.a&&p.b) L.polyline([p.a,p.b],{color:c,weight:2,opacity:.55}).addTo(layer);
+        const at=/unload|done/i.test(String(j.stage||""))?b:a; all.push(a,b);
+        L.marker(at,{icon:L.divIcon({className:"",html:`<div class="dot" style="--c:${c}"></div>`,iconSize:[10,10],iconAnchor:[5,5]})}).bindTooltip(`${E(j.truck||"")} · ${E(j.lead||"no crew")}<br>${E(j.customer||"")} · ${E(j.stage||"not started")}`,{direction:"top"}).addTo(layer); });
+      const med=i=>{ const v=all.map(x=>x[i]).sort((p,q)=>p-q); return v[Math.floor(v.length/2)]; }; const near=all.length?all.filter(x=>Math.abs(x[0]-med(0))<1.6&&Math.abs(x[1]-med(1))<1.9):[];
+      const fit=()=>{ map.invalidateSize(); if(near.length&&map.getSize().x>50){ const k=near.map(x=>x.join()).sort().join("|")+map.getSize().x; if(k!==drawMap.k){ drawMap.k=k; map.fitBounds(L.latLngBounds(near).pad(.1),{maxZoom:11}); } } };
       fit(); setTimeout(fit,300); setTimeout(fit,1200); };
     if(window.L) go(); else if(!document.getElementById("leafletJs")){ const c=document.createElement("link"); c.rel="stylesheet"; c.href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.appendChild(c); const sc=document.createElement("script"); sc.id="leafletJs"; sc.src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"; sc.onload=go; document.head.appendChild(sc); } else document.getElementById("leafletJs").addEventListener("load",go); }
   async function load(){ if(typeof PASS!=="undefined"&&!PASS){ if(tries++<20) setTimeout(load,2500); return; }
-    const [dr,al,ag,bo,pr]=await Promise.allSettled([api("/api/drive"),api("/api/notifications"),api("/api/agents"),api("/api/bol?date="+dkey(0)),api("/api/progress")]);
-    if(dr.value) D.drive=dr.value; if(al.value) D.alerts=al.value.alerts||[]; if(ag.value) D.agents=ag.value; if(bo.value) D.bol=bo.value; if(pr.value) D.reviews=pr.value.reviews||[];
-    if(!dr.value&&!al.value&&tries++<20){ setTimeout(load,2500); } paint(); }
-  const on=()=>ov.classList.contains("on");
-  paint(); load(); setInterval(()=>{ if(on()) load(); },60e3); setInterval(()=>{ if(on()){ clock(); } },20e3);
-  new MutationObserver(()=>{ if(on()&&map) setTimeout(()=>map.invalidateSize(),80); }).observe(ov,{attributes:true,attributeFilter:["class"]});
+    const [dr,al,ag,bo,pr,ins]=await Promise.allSettled([api("/api/drive"),api("/api/notifications"),api("/api/agents"),api("/api/bol?date="+dkey(0)),api("/api/progress"),api("/api/insp?race=1")]);
+    if(dr.value) D.drive=dr.value; if(al.value) D.alerts=al.value.alerts||[]; if(ag.value) D.agents=ag.value; if(bo.value) D.bol=bo.value; if(pr.value) D.reviews=pr.value.reviews||[]; if(ins.value) D.insp=ins.value;
+    if(!dr.value&&!al.value&&tries++<20) setTimeout(load,2500); try{ paint(); }catch(e){ console.warn("dash",e); } }
+  const on=()=>ov.classList.contains("on"); const mark=()=>document.body.classList.toggle("ov-on",on());
+  try{ paint(); }catch(e){} load(); mark(); setInterval(()=>{ if(on()) load(); },60e3);
+  new MutationObserver(()=>{ mark(); if(on()&&map) setTimeout(()=>map.invalidateSize(),80); }).observe(ov,{attributes:true,attributeFilter:["class"]});
 })();
 </script>
 </body>
