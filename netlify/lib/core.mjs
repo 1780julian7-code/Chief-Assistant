@@ -488,7 +488,8 @@ export function inBackground(context, work) {
 // ===== Alert categories & your settings (Settings › Notifications & alerts) =====
 // mode per category: "ring" = phone alert now · "quiet" = Alerts page + hourly brief only · "off" = Alerts page only
 export const ALERT_CATS = [
-  ["job", "Job status changes", "En route, arrived, loading, unloading, done, cancelled or rescheduled", "ring"],
+  ["job", "Job status changes", "Crew en route, crew done, jobs added, cancelled or rescheduled", "ring"],
+  ["jobstep", "Job steps in between", "Arrived, loading and unloading (so you don't get unloading and then done for the same job)", "off"],
   ["help", "Crew needs help", "A crew asking for help or another truck in a check-in", "ring"],
   ["claim", "New claims", "A new damage claim comes in", "ring"],
   ["insp", "Crews not inspected / not en route", "Ready-to-send texts for crews that haven't inspected (10 AM on) or left yet", "ring"],
@@ -513,6 +514,7 @@ export function alertCat(kind, title) {
   if (k === "claim") return "claim";
   if (k === "bol-done") return "boldone";
   if (k === "bol") return "bol";
+  if (k === "jobstep") return "jobstep";
   if (/needs help|another truck|extra truck|⚠ Check-in|🚨/i.test(t)) return "help";
   if (/^(Reminder|Daily duty|Coming up|Tomorrow -|Time to send an email)\b/i.test(t)) return "mine";
   if ((k === "agent-fleet" && /not inspected/i.test(t)) || (k === "agent-dispatch" && /not en route/i.test(t))) return "insp";
@@ -782,7 +784,10 @@ export async function announceJobChanges(events, settings = {}) {
   if (!events.length) return;
   const want = (k) => (k === "status" ? settings.alertJobStatus !== false : k === "crew" ? settings.alertJobCrew !== false : settings.alertJobs !== false);
   try { const feed = await jobChangeFeed(); await setJSON("job-changes", [...events.slice().reverse(), ...feed].slice(0, 300)); } catch (e) {}
-  const mine = events.filter((e) => want(e.kind));
+  // in-between steps (arrived, loading, unloading) don't ring on their own: one alert when the crew leaves, one when they're done
+  const all = events.filter((e) => want(e.kind)), step = (e) => e.kind === "status" && /^(Arrived|Loading|Unloading|At Origin|At Destination|In Transit)$/i.test(String(e.status || "").trim());
+  const steps = all.filter(step), mine = all.filter((e) => !step(e));
+  if (steps.length && process.env.NTFY_TOPIC) { try { await notify({ kind: "jobstep", title: steps.length === 1 ? "Job step" : `${steps.length} job steps`, message: steps.slice(0, 10).map((e) => e.text).join("\n") }); } catch (e) {} }
   if (mine.length && process.env.NTFY_TOPIC) {
     const kinds = new Set(mine.map((e) => e.kind));
     const title = mine.length === 1 && mine[0].kind === "status" && mine[0].status === "Done" ? `✅ ${mine[0].lead || "Crew"} ${/&/.test(mine[0].lead || "") ? "are" : "is"} done` : mine.length === 1 ? ({ status: "Job status", crew: "Crew change", added: "New job", removed: "Job off the schedule", moved: "Job moved" }[mine[0].kind] || "Job update") : `${mine.length} job updates` + (kinds.size === 1 ? "" : "");
