@@ -116,6 +116,13 @@ export default async (req) => {
       const sent = (await st.get("bol-alerted", { type: "json" }).catch(() => null)) || {}, site = process.env.URL || "", lines = [];
       for (const j of jobs) { const r = check(j, Date.now(), b.date < dateToLocal(new Date()).slice(0, 10)); for (const c of r.checks.filter((x) => /late|early|missed/.test(x.status))) { const k = `${j.jobNumber}:${c.n}:${c.status}`; if (sent[k]) continue; sent[k] = Date.now();
         lines.push(`${c.status === "missed" ? "⛔ Missed" : c.status === "early" ? "⏪ Too early" : "⏰ Late"} · #${j.jobNumber} ${j.customer}${j.crew.length ? " (" + j.crew[0] + ")" : ""}: ${c.who === "crew" ? "crew lead " : c.who === "customer" ? "customer " : ""}${c.name}, ${c.why}`); } }
+      // the one that rings your phone: a job that's done while BOL signatures are still missing (once per job, again if it changes)
+      const doneMiss = [];
+      for (const j of jobs) { const r = check(j, Date.now(), b.date < today); const done = !!(r.times && r.times.done) || !!(j.doc && j.doc.isComplete); if (!done) continue;
+        const un = r.checks.filter((c) => /^(start|walk|origin|end)$/.test(c.phase) && !c.at); if (!un.length) continue;
+        const k = `done:${j.jobNumber}:${un.map((c) => c.n).join(",")}`; if (sent[k]) continue; sent[k] = Date.now();
+        doneMiss.push(`#${j.jobNumber} ${j.customer}${j.crew.length ? " (" + j.crew[0] + ")" : ""}: ${un.length} missing (${un.map((c) => (c.who === "crew" ? "crew lead " : c.who === "customer" ? "customer " : "") + c.name.replace(/^Walk-through: /, "")).join(", ")})`); }
+      if (doneMiss.length) await notify({ kind: "bol-done", title: doneMiss.length === 1 ? "🏁 Job done · BOL signatures missing" : `🏁 ${doneMiss.length} jobs done · BOL signatures missing`, message: doneMiss.slice(0, 10).join("\n"), click: site + "/#bol", clickLabel: "Open BOL signatures" }).catch(() => {});
       for (const k of Object.keys(sent)) if (Date.now() - sent[k] > 20 * 864e5) delete sent[k];
       await st.setJSON("bol-alerted", sent);
       if (lines.length) { alerts = lines.length; await notify({ kind: "bol", title: lines.length === 1 ? "✍ BOL signature problem" : `✍ ${lines.length} BOL signature problems`, message: lines.slice(0, 12).join("\n") + (lines.length > 12 ? `\n…and ${lines.length - 12} more` : ""), click: site + "/#bol", clickLabel: "Open BOL signatures" }).catch(() => {}); }

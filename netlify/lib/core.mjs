@@ -482,8 +482,24 @@ export function inBackground(context, work) {
   if (context && typeof context.waitUntil === "function") { context.waitUntil(p); return null; }
   return p; // no background support: the caller awaits it as before
 }
+// Which alerts ring your phone. The rest still land on the Alerts page and the Agent Desk, and come to you in the hourly brief.
+//   ring: job status changes, a crew asking for help / another truck, new claims, crews not inspected (10 AM on),
+//         crews not en route, a finished job with BOL signatures missing, the briefs themselves, the test alert
+export function ringsPhone(kind, title) {
+  const k = String(kind || ""), t = String(title || "");
+  if (process.env.ALERTS_RING_ALL === "1") return true;
+  if (/^(brief|job|claim|bol-done|status)$/.test(k)) return true;
+  if (/test alert|^Tap to text|out of service/i.test(t)) return true;
+  // your own reminders, duties, calendar, emails to send; cancels, reschedules and out-of-town moves
+  if (/^(Reminder|Daily duty|Coming up|Tomorrow -|Time to send an email)\b/i.test(t) || /cancelled|rescheduled|off SmartMoving's board|out-of-town/i.test(t)) return true;
+  if (k === "agent-fleet" && /not inspected/i.test(t)) return true;
+  if (k === "agent-dispatch" && /not en route/i.test(t)) return true;
+  if (/needs help|another truck|extra truck|⚠ Check-in|🚨/i.test(t)) return true;
+  if (!k && /\b(en route|arrived|loading|unloading|is done|done with|finished|job status|job update)\b/i.test(t)) return true;
+  return false;
+}
 export async function notify({ title, message, callName, callPhone, click, clickLabel, kind, once }) {
-  const sent = [];
+  const sent = [], ring = ringsPhone(kind, title);
   try {
     const c = await claimAlert(title, message, once);
     if (!c.send) return ["duplicate-skipped"];
@@ -496,7 +512,7 @@ export async function notify({ title, message, callName, callPhone, click, click
   } catch (e) {}
   const site = process.env.URL || "";
   const topic = process.env.NTFY_TOPIC;
-  if (topic) {
+  if (topic && ring) {
     const server = (process.env.NTFY_SERVER || "https://ntfy.sh").replace(/\/$/, "");
     const headers = { Title: asciiHeader(title), Priority: "high", Tags: "bell" };
     if (process.env.NTFY_TOKEN) headers.Authorization = `Bearer ${process.env.NTFY_TOKEN}`;
@@ -510,14 +526,14 @@ export async function notify({ title, message, callName, callPhone, click, click
   }
   // keep a copy of every alert so CHIEF's Alerts page (🔔) can list them
   const at = Date.now(); let entry = null;
-  try { entry = await logAlert({ title, message, click: click || "", at, kind: kind || "", ok: sent.some((x) => /:2\d\d$/.test(x)) }); } catch (e) {}
+  try { entry = await logAlert({ title, message, click: click || "", at, kind: kind || "", ok: ring ? sent.some((x) => /:2\d\d$/.test(x)) : true, quiet: !ring }); } catch (e) {}
   // every alert is also filed on the Agent Desk under the agent that covers it (briefs and agent findings file themselves)
   if (!/^(brief|agent-)/.test(String(kind || ""))) { try { const d = await deskLoad(); fileReport(d, agentOf(kind, title), { level: "sent", title, text: message, link: click || "" }); await deskSave(d); } catch (e) {} }
   // job changes already reach the Fleet App as jobs.changed, so their phone alert isn't pushed again as an alert
   // alerts that came from the Fleet App are not sent back to it (that echo was a second alert on your phone)
   if (forFleet(title) && kind !== "job" && kind !== "claim" && !String(kind || "").startsWith("fleet")) { try { await fleetPush("alert", { alert: { id: entry ? entry.id : at.toString(36), at: new Date(at).toISOString(), title, message, link: click || "" } }); } catch (e) {} }
   const { TWILIO_ACCOUNT_SID: sid, TWILIO_AUTH_TOKEN: tok, TWILIO_FROM: from, ALERT_PHONE: to } = process.env;
-  if (sid && tok && from && to) {
+  if (ring && sid && tok && from && to) {
     for (const num of to.split(",").map((s) => s.trim()).filter(Boolean)) {
       const body = new URLSearchParams({ To: num, From: from, Body: `${title}: ${message}`.slice(0, 600) });
       try {
@@ -537,7 +553,7 @@ export const forFleet = (title) => !/^(tap to text|.*chief test alert)/i.test(St
 export async function logAlert(a) {
   let st; try { st = getStore({ name: "chief", consistency: "strong" }); } catch (e) { st = getStore("chief"); }
   const list = (await st.get("alert-log", { type: "json" })) || [];
-  const entry = { id: a.at.toString(36) + Math.random().toString(36).slice(2, 6), title: String(a.title || "").slice(0, 160), message: String(a.message || "").slice(0, 1200), click: String(a.click || "").slice(0, 300), at: a.at, kind: String(a.kind || ""), ok: !!a.ok };
+  const entry = { id: a.at.toString(36) + Math.random().toString(36).slice(2, 6), title: String(a.title || "").slice(0, 160), message: String(a.message || "").slice(0, 1200), click: String(a.click || "").slice(0, 300), at: a.at, quiet: !!a.quiet, kind: String(a.kind || ""), ok: !!a.ok };
   list.push(entry);
   await st.setJSON("alert-log", list.slice(-300));
   return entry;

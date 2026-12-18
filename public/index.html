@@ -8379,7 +8379,7 @@ html.lt #bellPop .bp-e{color:#55555f!important;-webkit-text-fill-color:#55555f!i
   async function load(){ if(!live){ err="Open CHIEF on the website to see alerts."; return; } if(!PASS){ setTimeout(load,3000); return; }
     try{ const r=await api("/api/notifications"); A=r.alerts||[]; topic=r.topic||""; err="";
       const top=A[0]?A[0].at:0;
-      if(!first&&top>newest){ const fresh=A.filter(a=>a.at>newest&&!/^(Coming up|Tomorrow|Daily duty|Reminder)\b/i.test(a.title)&&claimOnce("al:"+(a.id||a.at))).slice(0,3); if(fresh.length) chime(); const bl=document.getElementById("chiefBell"); if(bl){ bl.classList.remove("ring"); void bl.offsetWidth; bl.classList.add("ring"); } fresh.forEach(a=>say("🔔 "+a.title));
+      if(!first&&top>newest){ const fresh=A.filter(a=>a.at>newest&&!a.quiet&&!/^(Coming up|Tomorrow|Daily duty|Reminder)\b/i.test(a.title)&&claimOnce("al:"+(a.id||a.at))).slice(0,3); if(fresh.length) chime(); const bl=document.getElementById("chiefBell"); if(bl){ bl.classList.remove("ring"); void bl.offsetWidth; bl.classList.add("ring"); } fresh.forEach(a=>say("🔔 "+a.title));
         if(typeof Notification!=="undefined"&&Notification.permission==="granted"&&document.visibilityState!=="visible") fresh.forEach(a=>{ try{ const n=new Notification(a.title,{body:a.message||"",tag:a.id}); n.onclick=()=>{ window.focus(); try{ proRoute("alerts"); }catch(x){} }; }catch(x){} }); }
       newest=Math.max(newest,top); first=false;
       if(sec.classList.contains("on")){ const a=document.activeElement; if(!(a&&a.id==="alQ")) paint(); markSeen(); } badge(); }catch(e){ err=String((e&&e.message)||e); if(sec.classList.contains("on")) paint(); } }
