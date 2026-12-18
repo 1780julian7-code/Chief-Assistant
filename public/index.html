@@ -11861,7 +11861,7 @@ body.pro.look-new #proSide .ps-agents em{margin-left:auto;font-style:normal;font
 <script id="dashJs">
 /* ===== Preview look (?look=new): Dispatch operations dashboard ===== */
 (()=>{ const ov=document.getElementById("pg-overview"); if(!ov||typeof api!=="function") return;
-  let pv=false; try{ const q=new URLSearchParams(location.search).get("look"); if(q==="new") sessionStorage.setItem("chiefLook","new"); if(q==="old") sessionStorage.removeItem("chiefLook"); pv=sessionStorage.getItem("chiefLook")==="new"; }catch(e){} if(!pv) return; document.body.classList.add("look-new");
+  let pv=false; try{ const q=new URLSearchParams(location.search).get("look"); if(q==="new"||q==="purple") sessionStorage.setItem("chiefLook",q); if(q==="old") sessionStorage.removeItem("chiefLook"); pv=sessionStorage.getItem("chiefLook")==="new"; }catch(e){} if(!pv) return; document.body.classList.add("look-new");
   const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const tz="America/Chicago", dkey=(o=0)=>new Date(Date.now()+o*864e5).toLocaleDateString("en-CA",{timeZone:tz});
   const ago=t=>{ const m=Math.round((Date.now()-t)/6e4); return m<1?"just now":m<60?m+" min ago":m<1440?Math.round(m/60)+" hr ago":Math.round(m/1440)+" d ago"; };
@@ -11921,6 +11921,133 @@ body.pro.look-new #proSide .ps-agents em{margin-left:auto;font-style:normal;font
     const [al,ag,bo,pr]=await Promise.allSettled([api("/api/notifications"),api("/api/agents"),api("/api/bol?date="+dkey(0)),api("/api/progress")]);
     if(al.value) D.alerts=al.value.alerts||[]; if(ag.value) D.agents=ag.value; if(bo.value) D.bol=bo.value; if(pr.value) D.reviews=pr.value.reviews||[];
     if(!al.value&&!ag.value&&tries++<20) setTimeout(load,2500); try{ paint(); }catch(e){ console.warn("dash",e); } }
+  const on=()=>ov.classList.contains("on"); const mark=()=>document.body.classList.toggle("ov-on",on());
+  try{ paint(); }catch(e){} load(); mark(); setInterval(()=>{ if(on()) load(); },60e3);
+  new MutationObserver(mark).observe(ov,{attributes:true,attributeFilter:["class"]});
+})();
+</script>
+<style id="dashPCss">
+/* ===== Preview look (?look=purple): dark violet task-dashboard style ===== */
+html:has(body.look-purple){background:#09070f!important}
+html:not(#_b1):not(#_b2):not(#_b3) body.pro.look-purple, html:not(#_b1):not(#_b2):not(#_b3) body.pro.look-purple :is(.wrap,#proPages,main){background:#09070f!important;background-image:radial-gradient(900px 500px at 75% -10%,rgba(124,58,237,.16),transparent 60%)!important}
+html:not(#_b1):not(#_b2):not(#_b3) body.pro.look-purple.ov-on header.fhhero{display:none!important}
+#dashP{--pn:#13101c;--pn2:#1b1727;--ln:#251f35;--tx:#f1eefb;--mu:#9b93b0;--pu:#8b5cf6;--pu2:#a78bfa;--gr:#34d399;--am:#fbbf24;--rd:#f87171;--bl:#60a5fa;
+  color:var(--tx);font-family:Inter,system-ui,-apple-system,sans-serif;margin:0 0 22px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}
+#dashP *{box-sizing:border-box}
+#dashP .pp-hd{grid-column:1/-1;display:flex;align-items:center;gap:22px;flex-wrap:wrap;margin-bottom:4px}
+#dashP .pp-ttl h1{margin:0;font:700 28px/1.1 Inter,system-ui,sans-serif;letter-spacing:-.02em}#dashP .pp-ttl p{margin:6px 0 0;color:var(--mu);font-size:13.5px}
+#dashP .pp-srch{flex:0 1 300px;display:flex;align-items:center;gap:8px;background:var(--pn);border:1px solid var(--ln);border-radius:999px;padding:9px 14px;color:var(--mu);font-size:13px;cursor:pointer}
+#dashP .pp-sp{flex:1}
+#dashP .pp-stats{display:flex;gap:26px}#dashP .pp-stat span{display:block;color:var(--mu);font-size:12px;white-space:nowrap}#dashP .pp-stat div{display:flex;align-items:baseline;gap:8px;margin-top:4px}#dashP .pp-stat b{font:700 24px/1 Inter,system-ui,sans-serif}
+#dashP .pp-chip{font:700 11px/1 Inter,system-ui;padding:4px 7px;border-radius:6px;background:rgba(52,211,153,.14);color:var(--gr)}#dashP .pp-chip.pp-r{background:rgba(248,113,113,.15);color:var(--rd)}#dashP .pp-chip.pp-a{background:rgba(251,191,36,.14);color:var(--am)}#dashP .pp-chip.pp-p{background:rgba(139,92,246,.18);color:var(--pu2)}
+#dashP .pp-ib{width:38px;height:38px;border-radius:12px;background:var(--pn);border:1px solid var(--ln);display:grid;place-items:center;cursor:pointer;position:relative;color:#d8d2ea}#dashP .pp-ib i{position:absolute;top:8px;right:9px;width:7px;height:7px;border-radius:50%;background:var(--rd)}
+#dashP .pp-btn{display:inline-flex;align-items:center;gap:7px;border-radius:12px;padding:10px 16px;font:600 13.5px Inter,system-ui,sans-serif;cursor:pointer;border:0;background:linear-gradient(135deg,#7c3aed,#9f67ff);color:#fff;box-shadow:0 8px 22px rgba(124,58,237,.4)}
+#dashP .pp-c{background:var(--pn);border:1px solid var(--ln);border-radius:18px;padding:18px;min-width:0}
+#dashP .pp-ch{display:flex;align-items:center;gap:10px;margin-bottom:14px}#dashP .pp-ch h3{margin:0;font:600 15px Inter,system-ui,sans-serif;display:flex;align-items:center;gap:8px}
+#dashP .pp-ch .pp-sel{margin-left:auto;font-size:12px;color:#d8d2ea;background:var(--pn2);border:1px solid var(--ln);border-radius:8px;padding:5px 10px;cursor:pointer}
+#dashP .pp-ov{grid-column:span 5;background:linear-gradient(160deg,#3b1d7a 0%,#24164a 45%,#17122a 100%);border-color:#3a2a66}
+#dashP .pp-big{display:flex;align-items:flex-end;gap:12px}#dashP .pp-big b{font:700 46px/1 Inter,system-ui,sans-serif;letter-spacing:-.02em}#dashP .pp-big span{color:#cbbff3;font-size:13px;margin-bottom:6px}
+#dashP .pp-don{grid-column:span 4}#dashP .pp-don .pp-dw{display:flex;align-items:center;gap:18px}
+#dashP .pp-lgd{list-style:none;margin:0;padding:0;flex:1;font-size:13px}#dashP .pp-lgd li{display:flex;align-items:center;gap:9px;padding:6px 0;color:#d8d2ea}#dashP .pp-lgd i{width:9px;height:9px;border-radius:50%;flex:none}#dashP .pp-lgd em{margin-left:auto;font-style:normal;color:var(--mu)}
+#dashP .pp-sum{grid-column:span 3;display:flex;flex-direction:column;gap:12px}
+#dashP .pp-mini{background:var(--pn2);border:1px solid var(--ln);border-radius:14px;padding:12px 14px;cursor:pointer}#dashP .pp-mini span{color:var(--mu);font-size:12px}#dashP .pp-mini b{display:block;font:700 22px/1.1 Inter,system-ui,sans-serif;margin-top:4px}#dashP .pp-mini .pp-bar{height:5px;border-radius:9px;background:#241e36;margin-top:9px;overflow:hidden}#dashP .pp-mini .pp-bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#7c3aed,#c4b5fd)}
+#dashP .pp-up{grid-column:span 7}#dashP .pp-pr{grid-column:span 5}
+#dashP .pp-tasks{list-style:none;margin:0;padding:0}#dashP .pp-tasks li{display:grid;grid-template-columns:22px minmax(0,1.6fr) minmax(0,1fr) 30px 96px;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--ln);font-size:13px;cursor:pointer}#dashP .pp-tasks li:first-child{border-top:0;padding-top:2px}
+#dashP .pp-ck{width:18px;height:18px;border-radius:50%;border:2px solid #4a4063;display:grid;place-items:center}#dashP .pp-ck.pp-on{background:var(--pu);border-color:var(--pu)}
+#dashP .pp-tasks b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#dashP .pp-tasks span{display:block;color:var(--mu);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dashP .pp-av{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:700 11px Inter,system-ui;color:#fff}
+#dashP .pp-tg{justify-self:end;font:600 11.5px Inter,system-ui;padding:5px 10px;border-radius:8px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}#dashP .pp-tg:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+#dashP .pp-time{display:flex;align-items:baseline;gap:10px;margin-bottom:14px}#dashP .pp-time b{font:700 30px/1 Inter,system-ui,sans-serif}#dashP .pp-time span{color:var(--mu);font-size:12.5px}
+#dashP .pp-hb{display:grid;gap:10px}#dashP .pp-hb div{display:grid;grid-template-columns:96px minmax(0,1fr) 64px;align-items:center;gap:10px;font-size:12.5px;color:#d8d2ea}#dashP .pp-hb em{font-style:normal;color:var(--mu);text-align:right;font-size:11.5px}
+#dashP .pp-hb .pp-t{height:14px;border-radius:5px;background:#1d1830;overflow:hidden}#dashP .pp-hb .pp-t i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#6d28d9,#a78bfa)}
+#dashP .pp-act{grid-column:1/-1}#dashP .pp-acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#dashP .pp-a{display:flex;gap:10px;align-items:flex-start;background:var(--pn2);border:1px solid var(--ln);border-radius:14px;padding:12px;cursor:pointer;min-width:0}
+#dashP .pp-a .pp-ic{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex:none}#dashP .pp-a b{display:block;font-size:13px;font-weight:600;line-height:1.3;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}#dashP .pp-a span{display:block;color:var(--mu);font-size:11.5px;margin-top:3px}
+#dashP .pp-more{margin-left:auto;color:var(--pu2);font-size:12.5px;cursor:pointer;font-weight:600}
+html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dashP#dashP :is(b,span,small,em,p,h1,h3,li,div,a,button){-webkit-text-fill-color:currentColor}
+html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dashP#dashP :is(h1,h3){font-family:Inter,system-ui,sans-serif!important;text-transform:none!important;letter-spacing:-.01em!important;color:#f1eefb!important}
+html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dashP#dashP h1{font-size:28px!important;font-weight:700!important}html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dashP#dashP h3{font-size:15px!important;font-weight:600!important}
+html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dashP#dashP :is(b,.pp-big b){color:#f1eefb!important}
+html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dashP#dashP :is(.pp-ttl p,.pp-stat span,.pp-tasks span,.pp-time span,.pp-a span,.pp-mini span,.pp-lgd em,.pp-hb em,.pp-srch){color:#9b93b0!important}
+html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dashP#dashP :is(.pp-lgd li,.pp-hb div,.pp-sel,.pp-big span){color:#d8d2ea!important}
+html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dashP#dashP .pp-big span{color:#cbbff3!important}
+html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dashP#dashP .pp-btn{color:#fff!important}html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dashP#dashP .pp-more{color:#a78bfa!important}
+html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dashP#dashP .pp-av{color:#fff!important}
+/* sidebar */
+html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-purple #proSide{background:#0d0a15!important;border-right:1px solid #1f1a2d!important}
+html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-purple #proSide .ps-brand{border-bottom-color:#1f1a2d!important}
+html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-purple #proSide :is(.ps-brand b,.ps-item,.ps-foot button){font-family:Inter,system-ui,sans-serif!important;letter-spacing:0!important;text-transform:none!important}
+html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-purple #proSide .ps-brand b{color:#f1eefb!important}html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-purple #proSide .ps-brand span{color:#9b93b0!important}
+html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-purple #proSide .ps-grp{color:#6d6585!important;font-size:10.5px!important;letter-spacing:.08em!important}
+html:not(#_s1):not(#_s2):not(#_s3):not(#_s4):not(#_s5):not(#_s6):not(#_s7) body.pro.look-purple #proSide .ps-item[data-pg]:not(.on), html:not(#_s1):not(#_s2):not(#_s3):not(#_s4):not(#_s5):not(#_s6):not(#_s7) body.pro.look-purple #proSide .ps-item[data-pg]:not(.on) :not(b){color:#cfc8e3!important;-webkit-text-fill-color:#cfc8e3!important;background:transparent!important;box-shadow:none!important;animation:none!important}
+html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-purple #proSide .ps-item:not(.on):hover{background:#1a1526!important}
+html:not(#_s1):not(#_s2):not(#_s3):not(#_s4):not(#_s5):not(#_s6) body.pro.look-purple #proSide .ps-item.on, html:not(#_s1):not(#_s2):not(#_s3):not(#_s4):not(#_s5):not(#_s6) body.pro.look-purple #proSide .ps-item.on *{background:#1f1833!important;background-image:none!important;color:#fff!important;box-shadow:inset 3px 0 0 #8b5cf6!important;border-color:transparent!important}
+html:not(#_s1):not(#_s2):not(#_s3):not(#_s4):not(#_s5):not(#_s6) body.pro.look-purple #proSide .ps-item.on *{box-shadow:none!important;background:none!important}
+html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-purple #proSide .ps-item .ic{filter:grayscale(1) brightness(1.7);opacity:.7}
+html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-purple #proSide .ps-foot{border-top-color:#1f1a2d!important}
+html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-purple #proSide .ps-foot :is(button,a){background:#1a1526!important;color:#f1eefb!important;border:1px solid #2a2240!important;box-shadow:none!important}
+html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-purple #proSide .ps-foot .primary{background:linear-gradient(135deg,#7c3aed,#9f67ff)!important;border-color:#7c3aed!important}
+@media (max-width:1250px){#dashP .pp-ov,#dashP .pp-don,#dashP .pp-up,#dashP .pp-pr{grid-column:span 6}#dashP .pp-sum{grid-column:1/-1;flex-direction:row}#dashP .pp-sum>*{flex:1}#dashP .pp-acts{grid-template-columns:repeat(2,minmax(0,1fr))}#dashP .pp-stats{flex-wrap:wrap}}
+@media (max-width:720px){#dashP .pp-ov,#dashP .pp-don,#dashP .pp-up,#dashP .pp-pr{grid-column:1/-1}#dashP .pp-sum{flex-direction:column}#dashP .pp-srch{display:none}}
+</style>
+<script id="dashPJs">
+/* ===== Preview look (?look=purple) ===== */
+(()=>{ const ov=document.getElementById("pg-overview"); if(!ov||typeof api!=="function") return;
+  let pv=false; try{ const q=new URLSearchParams(location.search).get("look"); if(q==="purple") sessionStorage.setItem("chiefLook","purple"); if(q==="old") sessionStorage.removeItem("chiefLook"); pv=sessionStorage.getItem("chiefLook")==="purple"; }catch(e){} if(!pv) return; document.body.classList.add("look-purple");
+  const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const tz="America/Chicago", dkey=(o=0)=>new Date(Date.now()+o*864e5).toLocaleDateString("en-CA",{timeZone:tz});
+  const ago=t=>{ const m=Math.round((Date.now()-t)/6e4); return m<1?"just now":m<60?m+" min ago":m<1440?Math.round(m/60)+" hr ago":Math.round(m/1440)+" d ago"; };
+  const stageOf=j=>{ const s=String(j.stage||j.smStatus||"").toLowerCase(); if(/done|complete|finished(?! load)/.test(s)) return "done"; if(/en route|arriv|load|unload|progress|on site/.test(s)) return "prog"; if(!j.lead&&!j.truck) return "nocrew"; return "sched"; };
+  const COL={done:"#34d399",prog:"#8b5cf6",sched:"#fbbf24",nocrew:"#f87171"}, LBL={done:"Done",prog:"In progress",sched:"Not started",nocrew:"No crew"};
+  const svg=(d,w=16)=>`<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const IC={bell:'<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',plus:'<path d="M12 5v14M5 12h14"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',chart:'<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>',pie:'<path d="M21.2 15.9A10 10 0 1 1 8 2.8"/><path d="M22 12A10 10 0 0 0 12 2v10z"/>',truck:'<path d="M10 17h4V5H2v12h3"/><path d="M14 9h4l4 4v4h-2"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',check:'<path d="M20 6 9 17l-5-5"/>',users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>',shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',alert:'<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>',phone:'<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>'};
+  let D={alerts:[],agents:null,bol:null}, tries=0;
+  const dash=document.createElement("section"); dash.id="dashP"; ov.prepend(dash);
+  dash.innerHTML=`<div class="pp-hd"><div class="pp-ttl"><h1>Dispatch Dashboard</h1><p>Stay on top of today's moves, crews and paperwork.</p></div><div class="pp-srch" data-pgo="crewjobs">${svg(IC.search,15)}Search jobs, crews, customers…</div><div class="pp-sp"></div><div class="pp-stats" id="pS"></div><div class="pp-ib" data-pgo="alerts">${svg(IC.bell)}<i id="pBell" style="display:none"></i></div><button class="pp-btn" data-pgo="crewjobs">${svg(IC.plus,15)}New job</button></div>
+    <div class="pp-c pp-ov"><div class="pp-ch"><h3>${svg(IC.chart)}Moves overview</h3><span class="pp-sel">Last 14 days</span></div><div id="pOv"></div></div>
+    <div class="pp-c pp-don"><div class="pp-ch"><h3>${svg(IC.pie)}Jobs by status</h3><span class="pp-sel" data-pgo="jobtrack">Today</span></div><div class="pp-dw" id="pDon"></div></div>
+    <div class="pp-sum" id="pSum"></div>
+    <div class="pp-c pp-up"><div class="pp-ch"><h3>${svg(IC.truck)}Today's jobs</h3><a class="pp-more" data-pgo="crewjobs">View all</a></div><ul class="pp-tasks" id="pUp"></ul></div>
+    <div class="pp-c pp-pr"><div class="pp-ch"><h3>${svg(IC.users)}Crew progress</h3><span class="pp-sel" data-pgo="jobtrack">Today</span></div><div id="pPr"></div></div>
+    <div class="pp-c pp-act"><div class="pp-ch"><h3>${svg(IC.alert)}Recent activity</h3><a class="pp-more" data-pgo="alerts">View all</a></div><div class="pp-acts" id="pAct"></div></div>`;
+  const all=()=>(typeof state!=="undefined"&&state.jobs||[]).filter(j=>!/cancel/i.test(String(j.status||j.stage||"")));
+  const avc=s=>["#7c3aed","#2563eb","#0d9488","#db2777","#ea580c","#4f46e5"][String(s).split("").reduce((t,c)=>t+c.charCodeAt(0),0)%6];
+  function paint(){ const js=all().filter(j=>j.date===dkey(0)), by={done:[],prog:[],sched:[],nocrew:[]}; js.forEach(j=>by[stageOf(j)].push(j)); const n=js.length||1;
+    const fs=(D.agents&&D.agents.status.fleet)||{}, insp=String(fs.summary||"").match(/(\d+)\/(\d+) crews inspected/), notIns=insp?insp[2]-insp[1]:0;
+    const lw=all().filter(j=>j.date===dkey(-7)).length, chg=lw?Math.round((js.length-lw)/lw*100):0;
+    document.getElementById("pS").innerHTML=[["Jobs today",js.length,`<span class="pp-chip ${chg<0?"pp-r":""}">${chg>=0?"+":""}${chg}%</span>`],["In progress",by.prog.length,`<span class="pp-chip pp-p">${by.sched.length} next</span>`],["Not inspected",notIns,`<span class="pp-chip ${notIns?"pp-r":""}">${notIns?"crews":"all set"}</span>`],["Completion rate",Math.round(by.done.length/n*100)+"%",`<span class="pp-chip pp-p">${by.done.length}/${js.length}</span>`]]
+      .map(([l,v,c])=>`<div class="pp-stat"><span>${l}</span><div><b>${E(v)}</b>${c}</div></div>`).join("");
+    // overview card: big number + bars (last 14 days)
+    const ks=[...Array(14)].map((_,i)=>dkey(i-13)), mv=ks.map(k=>all().filter(j=>j.date===k).length), tot=mv.reduce((t,v)=>t+v,0), prev=[...Array(14)].map((_,i)=>all().filter(j=>j.date===dkey(i-27)).length).reduce((t,v)=>t+v,0);
+    const pc=prev?Math.round((tot-prev)/prev*100):0, mx=Math.max(4,...mv), W=380, H=110, gw=W/14;
+    document.getElementById("pOv").innerHTML=`<div class="pp-big"><b>${tot}</b><span>moves · last 14 days</span><span class="pp-chip ${pc<0?"pp-r":""}" style="margin-bottom:8px">${pc>=0?"+":""}${pc}%</span></div>
+      <svg width="100%" viewBox="0 0 ${W} ${H+18}" style="margin-top:12px">${mv.map((v,i)=>{ const h=Math.max(3,v/mx*H); return `<rect x="${i*gw+gw*.2}" y="${H-h}" width="${gw*.6}" height="${h}" rx="4" fill="${i===13?"#c4b5fd":"rgba(167,139,250,"+(.35+.5*v/mx)+")"}"><title>${ks[i]}: ${v} moves</title></rect>${i%3===0||i===13?`<text x="${i*gw+gw/2}" y="${H+14}" text-anchor="middle" fill="#b9adde" font-size="10" font-family="Inter,system-ui">${i===13?"Today":new Date(ks[i]+"T12:00:00").toLocaleDateString([], {month:"short",day:"numeric"})}</text>`:""}`; }).join("")}</svg>`;
+    // donut
+    const parts=["done","prog","sched","nocrew"].map(k=>[k,by[k].length]); const R=52,L=2*Math.PI*R; let off=0;
+    document.getElementById("pDon").innerHTML=`<svg width="140" height="140" viewBox="0 0 140 140" style="flex:none"><circle cx="70" cy="70" r="${R}" fill="none" stroke="#1d1830" stroke-width="16"/>${parts.filter(p=>p[1]).map(([k,v])=>{ const len=v/n*L-2, s=`<circle cx="70" cy="70" r="${R}" fill="none" stroke="${COL[k]}" stroke-width="16" stroke-dasharray="${Math.max(0,len)} ${L}" stroke-dashoffset="${-off}" transform="rotate(-90 70 70)"/>`; off+=v/n*L; return s; }).join("")}<text x="70" y="68" text-anchor="middle" fill="#f1eefb" font-size="28" font-weight="700" font-family="Inter,system-ui">${js.length}</text><text x="70" y="88" text-anchor="middle" fill="#9b93b0" font-size="11" font-family="Inter,system-ui">Total jobs</text></svg>
+      <ul class="pp-lgd">${parts.map(([k,v])=>`<li><i style="background:${COL[k]}"></i>${LBL[k]}<em>${v} (${Math.round(v/n*100)}%)</em></li>`).join("")}</ul>`;
+    // summary minis
+    const REQ=c=>/^(start|walk|origin|end)$/.test(c.phase), bj=(D.bol&&D.bol.jobs)||[], dn=bj.filter(b=>(b.times&&b.times.done)||(b.doc&&b.doc.isComplete)), dnAll=dn.filter(b=>!(b.checks||[]).some(c=>REQ(c)&&!c.at)).length;
+    const ready=((D.agents&&D.agents.actions)||[]).filter(a=>a.status==="ready").length;
+    document.getElementById("pSum").innerHTML=[["Crews inspected",insp?insp[1]+" / "+insp[2]:"–",insp?insp[1]/insp[2]:0,"inspect"],["BOL fully signed",dn.length?dnAll+" / "+dn.length:"–",dn.length?dnAll/dn.length:0,"bol"],["Ready for your OK",ready,Math.min(1,ready/10),"agents"]]
+      .map(([l,v,p,pg])=>`<div class="pp-mini" data-pgo="${pg}"><span>${l}</span><b>${E(v)}</b><div class="pp-bar"><i style="width:${Math.round(p*100)}%"></i></div></div>`).join("");
+    // jobs list
+    const ord={prog:0,sched:1,nocrew:2,done:3};
+    document.getElementById("pUp").innerHTML=js.slice().sort((a,b)=>ord[stageOf(a)]-ord[stageOf(b)]).slice(0,7).map(j=>{ const st=stageOf(j), c=COL[st], lbl=st==="prog"?String(j.stage||"In progress"):LBL[st];
+      return `<li data-pgo="crewjobs"><div class="pp-ck ${st==="done"?"pp-on":""}">${st==="done"?svg(IC.check,11):""}</div><div style="min-width:0"><b>${E(j.customer||"Job")}</b><span>#${E(j.smNum||"")} · ${E(j.fromCity||"")}${j.toCity&&j.toCity!==j.fromCity?" → "+E(j.toCity):""}</span></div><span>${E(j.time||j.arrive||"")} · ${E(j.truck||"no truck")}</span><div class="pp-av" style="background:${avc(j.lead||"?")}" title="${E(j.lead||"No crew")}">${E((j.lead||"?").slice(0,2).toUpperCase())}</div><span class="pp-tg" style="color:${c};background:${c}22">${E(lbl)}</span></li>`; }).join("")||`<li><span>No jobs on today's board.</span></li>`;
+    // crew progress
+    const P={done:100,unload:80,"finished load":65,load:45,arriv:25,route:12}, leads=[...new Set(js.map(j=>j.lead).filter(Boolean))];
+    const rows=leads.map(l=>{ const mine=js.filter(j=>j.lead===l); const p=Math.round(mine.reduce((t,j)=>{ const s=String(j.stage||j.smStatus||"").toLowerCase(); const k=Object.keys(P).find(x=>s.includes(x)); return t+(k?P[k]:0); },0)/mine.length); return {l,p,st:mine.map(j=>j.stage||"Not started")[0]}; }).sort((a,b)=>b.p-a.p);
+    const avgp=rows.length?Math.round(rows.reduce((t,r)=>t+r.p,0)/rows.length):0;
+    document.getElementById("pPr").innerHTML=`<div class="pp-time"><b>${avgp}%</b><span>average progress · ${by.prog.length} of ${leads.length} crews working</span></div><div class="pp-hb">${rows.slice(0,7).map(r=>`<div><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${E(r.l)}</span><div class="pp-t"><i style="width:${r.p}%"></i></div><em>${E(r.st)}</em></div>`).join("")}</div>`;
+    // recent activity
+    const kind=a=>/claim/i.test(a.title)?[IC.file,"#f59e0b"]:/BOL|✍|🏁/.test(a.title)?[IC.file,"#a78bfa"]:/inspect|TRL|TRK|fleet/i.test(a.title)?[IC.shield,"#f87171"]:/confirm/i.test(a.title)?[IC.phone,"#34d399"]:[IC.truck,"#60a5fa"];
+    document.getElementById("pAct").innerHTML=(D.alerts||[]).slice(0,4).map(a=>{ const [i,c]=kind(a); return `<div class="pp-a" data-pgo="alerts"><div class="pp-ic" style="background:${c}22;color:${c}">${svg(i,16)}</div><div style="min-width:0"><b>${E(a.title.replace(/^[^\w#]+/,""))}</b><span>${E(ago(a.at))}</span></div></div>`; }).join("")||`<div class="pp-a"><span>No activity yet.</span></div>`;
+    const bell=document.getElementById("pBell"); if(bell) bell.style.display=(D.alerts||[]).some(a=>Date.now()-a.at<36e5&&!a.quiet)?"block":"none"; }
+  async function load(){ if(typeof PASS!=="undefined"&&!PASS){ if(tries++<20) setTimeout(load,2500); return; }
+    const [al,ag,bo]=await Promise.allSettled([api("/api/notifications"),api("/api/agents"),api("/api/bol?date="+dkey(0))]);
+    if(al.value) D.alerts=al.value.alerts||[]; if(ag.value) D.agents=ag.value; if(bo.value) D.bol=bo.value;
+    if(!al.value&&!ag.value&&tries++<20) setTimeout(load,2500); try{ paint(); }catch(e){ console.warn("dashP",e); } }
   const on=()=>ov.classList.contains("on"); const mark=()=>document.body.classList.toggle("ov-on",on());
   try{ paint(); }catch(e){} load(); mark(); setInterval(()=>{ if(on()) load(); },60e3);
   new MutationObserver(mark).observe(ov,{attributes:true,attributeFilter:["class"]});
