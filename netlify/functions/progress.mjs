@@ -117,6 +117,16 @@ export default async (req) => {
         const id = crypto.randomUUID().slice(0, 12); await st.setJSON("emp-doc:" + id, { data, at: Date.now() });
         p.docs.unshift({ id, at: Date.now(), name: s(b.doc.name, 100) || "Document", type: s(b.doc.type, 60), size: Math.round(data.length * 0.75), label: s(b.doc.label, 60), by: s(b.by, 40) });
       }
+      // achievement pictures (photo + caption), each image saved on its own as "ach-photo:<id>"
+      p.achievements = p.achievements || [];
+      if (b.achievement && typeof b.achievement === "object") {
+        const data = String(b.achievement.data || "");
+        if (!/^data:image\/[\w.+-]+;base64,[A-Za-z0-9+/=]+$/.test(data) || data.length > 1_500_000) return json({ error: "picture too big (1 MB max) or not an image" }, 400);
+        if (p.achievements.length >= 80) return json({ error: "80 pictures max per person" }, 400);
+        const id = crypto.randomUUID().slice(0, 12); await st.setJSON("ach-photo:" + id, { data, at: Date.now() });
+        p.achievements.unshift({ id, at: Date.now(), caption: s(b.achievement.caption, 160), date: s(b.achievement.date, 20), by: s(b.by, 40) });
+      }
+      if (b.removeAchievement) { p.achievements = p.achievements.filter((x) => x.id !== b.removeAchievement); await st.delete("ach-photo:" + b.removeAchievement).catch(() => {}); }
       if (b.removeDoc) { p.docs = p.docs.filter((x) => x.id !== b.removeDoc); await st.delete("emp-doc:" + b.removeDoc).catch(() => {}); }
       if (b.removePhoto && b.removePhoto.gift) { const g = p.gifts.find((x) => x.id === b.removePhoto.gift); if (g) { g.photos = (g.photos || []).filter((x) => x !== b.removePhoto.photo); await st.delete("gift-photo:" + b.removePhoto.photo).catch(() => {}); } }
       p.notes = p.notes.slice(0, 60); p.updatedAt = Date.now();
@@ -161,6 +171,7 @@ export default async (req) => {
   const url = new URL(req.url);
   if (url.pathname.endsWith("/face")) { const id = s(url.searchParams.get("id"), 20); const d = id ? await st.get("emp-face:" + id, { type: "json" }) : null; return d ? json({ data: d.data }) : json({ error: "not found" }, 404); }
   if (url.pathname.endsWith("/doc")) { const id = s(url.searchParams.get("id"), 20); const d = id ? await st.get("emp-doc:" + id, { type: "json" }) : null; return d ? json({ data: d.data }) : json({ error: "not found" }, 404); }
+  if (url.pathname.endsWith("/ach")) { const id = s(url.searchParams.get("id"), 20); const ph = id ? await st.get("ach-photo:" + id, { type: "json" }) : null; return ph ? new Response(JSON.stringify({ data: ph.data }), { headers: { "content-type": "application/json", "cache-control": "private, max-age=86400" } }) : json({ error: "not found" }, 404); }
   if (url.pathname.endsWith("/photo")) { const id = s(url.searchParams.get("id"), 20); const ph = id ? await st.get("gift-photo:" + id, { type: "json" }) : null; return ph ? json({ data: ph.data }) : json({ error: "not found" }, 404); }
   const [P, { days }, cd] = await Promise.all([load(), crewDays(), claimsData()]);
   let state = { jobs: [], crew: [] }; try { ({ state } = await loadState()); } catch (e) {}
@@ -190,4 +201,4 @@ export default async (req) => {
   return json({ store: P, days, claims, reviews, stages: STAGES, scoring: Object.assign({ days: 90, weights: DEF_W, tiers: { gold: 85, silver: 70, bronze: 55 } }, P.scoring || {}), roster: (state.crew || []).map((c) => ({ name: c.name, short: c.short || "", role: c.role || "", company: c.company || "" })) });
 };
 
-export const config = { path: ["/api/progress", "/api/progress/photo", "/api/progress/doc", "/api/progress/face"] };
+export const config = { path: ["/api/progress", "/api/progress/ach", "/api/progress/photo", "/api/progress/doc", "/api/progress/face"] };
