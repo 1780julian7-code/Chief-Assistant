@@ -11984,17 +11984,22 @@ html:not(#_t1):not(#_t2):not(#_t3) body.pro.look-purple #proPages{padding-top:8p
     // drop big light shadows
     if(/255, 255, 255|rgba\(2[0-9], 2[0-9], 3[0-9]/.test(cs.boxShadow)&&cs.boxShadow!=="none") st.setProperty("box-shadow","none","important");
     el.dataset.dk="1"; }
-  let busy=false, dirty=true;
-  function run(){ if(!on()||busy) return; busy=true; const t0=performance.now();
-    try{ const roots=[...document.querySelectorAll("#proPages .pg.on"), ...[...document.body.children].filter(e=>e.id!=="proPages"&&e.id!=="proSide"&&!/^(SCRIPT|STYLE|CANVAS|LINK)$/.test(e.tagName)&&getComputedStyle(e).position==="fixed")];
-      let more=false;
-      for(const r of roots){ const list=r.id==="pg-overview"?r.querySelectorAll(".pg-grid, .pg-grid *"):[r,...r.querySelectorAll("*")];
-        for(const el of list){ if(el.dataset&&el.dataset.dk) continue; if(performance.now()-t0>60){ more=true; break; } fix(el); } if(more) break; }
-      dirty=more; }
-    catch(e){ console.warn("theme",e); dirty=false; } busy=false; }
-  new MutationObserver(ms=>{ for(const m of ms){ if(m.type==="attributes"&&m.target.dataset&&m.target.dataset.dk){ delete m.target.dataset.dk; const ps=m.target.__dk||[]; ps.forEach(pr=>m.target.style.removeProperty(pr)); m.target.__dk=[]; } } dirty=true; }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});
-  const tick=()=>{ if(dirty) run(); setTimeout(tick,dirty?30:500); }; tick();
-  addEventListener("hashchange",()=>setTimeout(run,60)); setTimeout(run,800);
+  // work queue: only new or changed elements are repainted, in small time slices
+  const Q=[]; let busy=false;
+  const inScope=el=>el&&el.nodeType===1&&!el.closest("#proSide,#dashP,svg,.leaflet-container")&&(el.closest("#proPages .pg.on")||el.closest("body>*:not(#proPages):not(#proSide)"));
+  function queueVisible(){ document.querySelectorAll("#proPages .pg.on").forEach(r=>Q.push(r.id==="pg-overview"?r.querySelector(".pg-grid")||r:r));
+    [...document.body.children].forEach(e=>{ if(e.id!=="proPages"&&e.id!=="proSide"&&!/^(SCRIPT|STYLE|CANVAS|LINK)$/.test(e.tagName)&&getComputedStyle(e).position==="fixed") Q.push(e); }); }
+  function run(){ if(!on()||busy||!Q.length) return; busy=true; const t0=performance.now();
+    try{ while(Q.length&&performance.now()-t0<12){ const r=Q.shift(); if(!r||!r.isConnected) continue; if(r.id==="dashP"||r.closest&&r.closest("#dashP,#proSide")) continue;
+        const list=[r,...r.querySelectorAll("*")]; let i=0;
+        for(;i<list.length;i++){ const el=list[i]; if(el.dataset&&el.dataset.dk) continue; fix(el); if((i&31)===31&&performance.now()-t0>12) break; }
+        if(i<list.length) Q.unshift(r); } }
+    catch(e){ console.warn("theme",e); } busy=false; }
+  new MutationObserver(ms=>{ if(!on()) return; for(const m of ms){
+      if(m.type==="attributes"){ const t=m.target; if(t===document.body||t===document.documentElement) continue; if(t.dataset&&t.dataset.dk&&inScope(t)){ (t.__dk||[]).forEach(pr=>t.style.removeProperty(pr)); t.__dk=[]; delete t.dataset.dk; Q.push(t); } }
+      else for(const n of m.addedNodes){ if(n.nodeType===1&&inScope(n)) Q.push(n); } } }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});
+  const tick=()=>{ run(); setTimeout(tick,Q.length?16:250); }; tick();
+  addEventListener("hashchange",()=>setTimeout(queueVisible,60)); setTimeout(queueVisible,600); setTimeout(queueVisible,3000);
 })();
 </script>
 </body>
