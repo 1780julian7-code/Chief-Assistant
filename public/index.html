@@ -11961,8 +11961,8 @@ html:not(#_t1):not(#_t2):not(#_t3) body.pro.look-purple #proPages{padding-top:8p
   const L=c=>(0.2126*c[0]+0.7152*c[1]+0.0722*c[2])/255, sat=c=>{ const mx=Math.max(c[0],c[1],c[2]), mn=Math.min(c[0],c[1],c[2]); return mx?(mx-mn)/mx:0; };
   const css=c=>`rgb(${c.map(v=>Math.round(v)).slice(0,3).join(",")})`, mix=(a,b,t)=>a.map((v,i)=>v*(1-t)+b[i]*t);
   const SKIP="#proSide, #proSide *, #dashP, #dashP *, .leaflet-container, .leaflet-container *, svg, svg *, canvas, img, video, iframe, [data-keep-light], [data-keep-light] *, #toast, #toast *";
-  function fix(el){ if(el.matches(SKIP)) return; const cs=getComputedStyle(el); if(cs.display==="none") return;
-    const st=el.style;
+  function fix(el){ el.dataset.dk="1"; if(el.matches(SKIP)) return; const cs=getComputedStyle(el); if(cs.display==="none") return;
+    const st={ setProperty:(k,v,i)=>{ if(el.style.getPropertyValue(k)&&el.style.getPropertyPriority(k)==="important"&&!(el.__dk||[]).includes(k)) return; el.style.setProperty(k,v,i); (el.__dk=el.__dk||[]).push(k); } };
     // background
     const bg=rgb(cs.backgroundColor);
     if(bg&&bg[3]>0.25){ const l=L(bg), s=sat(bg);
@@ -11987,10 +11987,13 @@ html:not(#_t1):not(#_t2):not(#_t3) body.pro.look-purple #proPages{padding-top:8p
   let busy=false, dirty=true;
   function run(){ if(!on()||busy) return; busy=true; const t0=performance.now();
     try{ const roots=[...document.querySelectorAll("#proPages .pg.on"), ...[...document.body.children].filter(e=>e.id!=="proPages"&&e.id!=="proSide"&&!/^(SCRIPT|STYLE|CANVAS|LINK)$/.test(e.tagName)&&getComputedStyle(e).position==="fixed")];
-      for(const r of roots){ if(r.id==="pg-overview"){ r.querySelectorAll(".pg-grid, .pg-grid *").forEach(fix); continue; } fix(r); r.querySelectorAll("*").forEach(el=>{ if(performance.now()-t0<400) fix(el); }); } }
-    catch(e){ console.warn("theme",e); } busy=false; dirty=false; }
-  new MutationObserver(()=>{ dirty=true; }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});
-  setInterval(()=>{ if(dirty) run(); },700);
+      let more=false;
+      for(const r of roots){ const list=r.id==="pg-overview"?r.querySelectorAll(".pg-grid, .pg-grid *"):[r,...r.querySelectorAll("*")];
+        for(const el of list){ if(el.dataset&&el.dataset.dk) continue; if(performance.now()-t0>60){ more=true; break; } fix(el); } if(more) break; }
+      dirty=more; }
+    catch(e){ console.warn("theme",e); dirty=false; } busy=false; }
+  new MutationObserver(ms=>{ for(const m of ms){ if(m.type==="attributes"&&m.target.dataset&&m.target.dataset.dk){ delete m.target.dataset.dk; const ps=m.target.__dk||[]; ps.forEach(pr=>m.target.style.removeProperty(pr)); m.target.__dk=[]; } } dirty=true; }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});
+  const tick=()=>{ if(dirty) run(); setTimeout(tick,dirty?30:500); }; tick();
   addEventListener("hashchange",()=>setTimeout(run,60)); setTimeout(run,800);
 })();
 </script>
