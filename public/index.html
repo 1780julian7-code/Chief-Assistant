@@ -11961,8 +11961,8 @@ html:not(#_t1):not(#_t2):not(#_t3) body.pro.look-purple #proPages{padding-top:8p
   const L=c=>(0.2126*c[0]+0.7152*c[1]+0.0722*c[2])/255, sat=c=>{ const mx=Math.max(c[0],c[1],c[2]), mn=Math.min(c[0],c[1],c[2]); return mx?(mx-mn)/mx:0; };
   const css=c=>`rgb(${c.map(v=>Math.round(v)).slice(0,3).join(",")})`, mix=(a,b,t)=>a.map((v,i)=>v*(1-t)+b[i]*t);
   const SKIP="#proSide, #proSide *, #dashP, #dashP *, .leaflet-container, .leaflet-container *, svg, svg *, canvas, img, video, iframe, [data-keep-light], [data-keep-light] *, #toast, #toast *";
-  function fix(el){ el.dataset.dk="1"; if(el.matches(SKIP)) return; const cs=getComputedStyle(el); if(cs.display==="none") return;
-    const st={ setProperty:(k,v,i)=>{ if(el.style.getPropertyValue(k)&&el.style.getPropertyPriority(k)==="important"&&!(el.__dk||[]).includes(k)) return; el.style.setProperty(k,v,i); (el.__dk=el.__dk||[]).push(k); } };
+  function fix(el){ el.dataset.dk="1"; if(el.matches(SKIP)) return null; const cs=getComputedStyle(el); if(cs.display==="none") return null;
+    const W=[], st={ setProperty:(k,v)=>W.push([k,v]) };
     // background
     const bg=rgb(cs.backgroundColor);
     if(bg&&bg[3]>0.25){ const l=L(bg), s=sat(bg);
@@ -11983,7 +11983,10 @@ html:not(#_t1):not(#_t2):not(#_t3) body.pro.look-purple #proPages{padding-top:8p
     if(/rgba?\(2[0-9]{2}, [0-9]{1,2}, [0-9]{1,2}/.test(cs.boxShadow)) st.setProperty("box-shadow","none","important");
     // drop big light shadows
     if(/255, 255, 255|rgba\(2[0-9], 2[0-9], 3[0-9]/.test(cs.boxShadow)&&cs.boxShadow!=="none") st.setProperty("box-shadow","none","important");
-    el.dataset.dk="1"; }
+    return W.length?W:null; }
+  // read everything first, then write, so the browser lays the page out once instead of once per element
+  function fixMany(list){ const plans=[]; for(const el of list){ if(el.dataset&&el.dataset.dk) continue; const W=fix(el); if(W) plans.push([el,W]); }
+    for(const [el,W] of plans) for(const [k,v] of W){ if(el.style.getPropertyValue(k)&&el.style.getPropertyPriority(k)==="important"&&!(el.__dk||[]).includes(k)) continue; el.style.setProperty(k,v,"important"); (el.__dk=el.__dk||[]).push(k); } }
   // work queue: only new or changed elements are repainted, in small time slices
   const Q=[]; let busy=false;
   const inScope=el=>el&&el.nodeType===1&&!el.closest("#proSide,#dashP,svg,.leaflet-container")&&(el.closest("#proPages .pg.on")||el.closest("body>*:not(#proPages):not(#proSide)"));
@@ -11991,15 +11994,15 @@ html:not(#_t1):not(#_t2):not(#_t3) body.pro.look-purple #proPages{padding-top:8p
     [...document.body.children].forEach(e=>{ if(e.id!=="proPages"&&e.id!=="proSide"&&!/^(SCRIPT|STYLE|CANVAS|LINK)$/.test(e.tagName)&&getComputedStyle(e).position==="fixed") Q.push(e); }); }
   function run(){ if(!on()||busy||!Q.length) return; busy=true; const t0=performance.now();
     try{ while(Q.length&&performance.now()-t0<12){ const r=Q.shift(); if(!r||!r.isConnected) continue; if(r.id==="dashP"||r.closest&&r.closest("#dashP,#proSide")) continue;
-        const list=[r,...r.querySelectorAll("*")]; let i=0;
-        for(;i<list.length;i++){ const el=list[i]; if(el.dataset&&el.dataset.dk) continue; fix(el); if((i&31)===31&&performance.now()-t0>12) break; }
+        const list=[r,...r.querySelectorAll("*")].filter(el=>!(el.dataset&&el.dataset.dk)); let i=0;
+        for(;i<list.length;i+=150){ fixMany(list.slice(i,i+150)); if(performance.now()-t0>12){ i+=150; break; } }
         if(i<list.length) Q.unshift(r); } }
     catch(e){ console.warn("theme",e); } busy=false; }
   new MutationObserver(ms=>{ if(!on()) return; for(const m of ms){
-      if(m.type==="attributes"){ const t=m.target; if(t===document.body||t===document.documentElement) continue; if(t.dataset&&t.dataset.dk&&inScope(t)){ (t.__dk||[]).forEach(pr=>t.style.removeProperty(pr)); t.__dk=[]; delete t.dataset.dk; fix(t); } }
+      if(m.type==="attributes"){ const t=m.target; if(t===document.body||t===document.documentElement) continue; if(t.dataset&&t.dataset.dk&&inScope(t)){ (t.__dk||[]).forEach(pr=>t.style.removeProperty(pr)); t.__dk=[]; delete t.dataset.dk; fixMany([t]); } }
       else for(const n of m.addedNodes){ if(n.nodeType!==1||!inScope(n)) continue; const all=[n,...n.querySelectorAll("*")];
         // repaint right away, before the browser draws, so nothing flashes light first
-        if(all.length<=1500) all.forEach(el=>{ if(!(el.dataset&&el.dataset.dk)) fix(el); }); else Q.push(n); } } }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});
+        if(all.length<=1500) fixMany(all); else Q.push(n); } } }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});
   const tick=()=>{ run(); setTimeout(tick,Q.length?16:250); }; tick();
   addEventListener("hashchange",()=>setTimeout(queueVisible,60)); setTimeout(queueVisible,600); setTimeout(queueVisible,3000);
 })();
