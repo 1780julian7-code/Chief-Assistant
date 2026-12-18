@@ -11783,7 +11783,7 @@ body.look-new.ov-on{background:#06090e!important}
 body.look-new.ov-on header.fhhero{display:none!important}
 #dash{--bg:#070b11;--pn:#0c1219;--ln:#1a2533;--tx:#e6edf5;--mu:#7d8b9c;--cy:#22d3ee;--bl:#2f6fed;--tl:#14b8a6;--am:#f59e0b;--rd:#ef4444;--gr:#22c55e;
   background:var(--bg);color:var(--tx);border:1px solid #121b27;border-radius:22px;padding:20px 22px;margin:0 0 20px;font-family:Inter,system-ui,sans-serif;
-  display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px;box-shadow:0 30px 60px rgba(0,0,0,.45)}
+  display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:14px;align-items:start;box-shadow:0 30px 60px rgba(0,0,0,.45)}
 #dash *{box-sizing:border-box}
 #dash .hd{grid-column:1/-1;display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:2px 2px 6px}
 #dash .logo{width:40px;height:40px;border-radius:50%;border:2px solid var(--cy);display:grid;place-items:center;box-shadow:0 0 18px rgba(34,211,238,.35);font-size:18px}
@@ -11796,20 +11796,21 @@ body.look-new.ov-on header.fhhero{display:none!important}
 #dash .pn{background:var(--pn);border:1px solid var(--ln);border-radius:14px;padding:14px 16px;min-width:0;position:relative}
 #dash .pn h3{margin:0 0 10px;font:600 14px/1.2 Inter,system-ui,sans-serif;color:#dfe7f1;display:flex;align-items:center;gap:8px}
 #dash .pn h3 a{margin-left:auto;font:600 12px Inter,system-ui,sans-serif;color:var(--cy);cursor:pointer}
+#dash .main{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:14px;align-items:stretch;min-width:0}
 #dash .k{grid-column:span 2;cursor:pointer;transition:border-color .2s,box-shadow .2s}
 #dash .k.hot{border-color:rgba(34,211,238,.65);box-shadow:0 0 0 1px rgba(34,211,238,.25),0 0 22px rgba(34,211,238,.12) inset}
 #dash .k:hover{border-color:var(--cy)}
 #dash .k span{display:block;color:#c7d2df;font-size:13px}#dash .k b{display:block;font:700 30px/1.15 Inter,system-ui,sans-serif;margin:4px 0 8px;letter-spacing:-.01em}
 #dash .k .bar{height:6px;border-radius:9px;background:#18222f;overflow:hidden}#dash .k .bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--bl),var(--cy))}
 #dash .k small{display:block;margin-top:7px;font-size:12px;color:var(--cy)}#dash .k small.w{color:var(--am)}#dash .k small.r{color:#ff6b6b}
-#dash .side{grid-column:11/13;grid-row:2/5;display:flex;flex-direction:column;gap:14px;min-width:0}
-#dash .c-trend{grid-column:1/6}#dash .c-crews{grid-column:6/11}
-#dash .c-map{grid-column:1/5}#dash .c-insp{grid-column:5/9}#dash .c-ring{grid-column:9/11}
+#dash .side{display:flex;flex-direction:column;gap:14px;min-width:0}
+#dash .c-trend{grid-column:span 5}#dash .c-crews{grid-column:span 5}
+#dash .c-map{grid-column:span 4}#dash .c-insp{grid-column:span 4}#dash .c-ring{grid-column:span 2}
 #dash svg text{font-family:Inter,system-ui,sans-serif}
-#dash .hb{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}#dash .hb .r{display:grid;grid-template-columns:92px minmax(0,1fr) 46px;align-items:center;gap:10px;font-size:12px;color:#c7d2df}
+#dash .hb{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}#dash .hb .r{display:grid;grid-template-columns:150px minmax(0,1fr) 92px;align-items:center;gap:10px;font-size:12px;color:#c7d2df}
 #dash .hb .r b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#dfe7f1}#dash .hb .t{height:12px;border-radius:3px;background:#141d29;overflow:hidden;display:flex}
 #dash .hb .t i{display:block;height:100%}#dash .hb em{font-style:normal;text-align:right;color:var(--mu)}
-#dash .heat{display:grid;grid-template-columns:34px repeat(12,1fr);gap:4px;font-size:10.5px;color:var(--mu)}#dash .heat i{aspect-ratio:1;border-radius:3px;background:#122030;display:block}
+#dash .heat{display:grid;grid-template-columns:28px repeat(12,minmax(0,1fr));gap:3px;font-size:10.5px;color:var(--mu)}#dash .heat i{aspect-ratio:1;border-radius:3px;background:#122030;display:block}
 #dash .heat span{align-self:center}
 #dash .feed{list-style:none;margin:0;padding:0;font-size:12px}#dash .feed li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;padding:6px 0;border-top:1px solid var(--ln);cursor:pointer}#dash .feed li:first-child{border-top:0}
 #dash .feed time{color:var(--mu)}#dash .feed b{display:block;color:#dfe7f1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#dash .feed span{color:var(--mu);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -11827,16 +11828,19 @@ html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash :i
 html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .k small.w{color:#f59e0b!important}
 html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .k small.r{color:#ff6b6b!important}
 html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .hb .r b{color:#dfe7f1!important}
+html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash :is(h3,h3 a){font-family:Inter,system-ui,sans-serif!important;letter-spacing:0!important;text-transform:none!important;font-size:14px!important;font-weight:600!important}
+html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash h3 a{font-size:12px!important}
+html:not(#_d1):not(#_d2):not(#_d3) body.pro #proPages #pg-overview #dash#dash .ttl b{font:700 23px/1.1 Inter,system-ui,sans-serif!important;letter-spacing:-.01em!important;text-transform:none!important}
 /* dark sidebar to match */
-html body.pro.look-new #proSide{background:#0a0f16!important;border-right:1px solid #16202c!important}
-html body.pro.look-new #proSide .ps-brand{border-bottom-color:#16202c!important}html body.pro.look-new #proSide .ps-brand b{color:#e6edf5!important}html body.pro.look-new #proSide .ps-brand span{color:#7d8b9c!important}
-html body.pro.look-new #proSide .ps-grp{color:#5d6b7c!important}
-html body.pro.look-new #proSide .ps-item{color:#c7d2df!important;background:transparent!important}
-html body.pro.look-new #proSide .ps-item:not(.on):hover{background:#121b27!important}
-html body.pro.look-new #proSide .ps-item.on{background:rgba(34,211,238,.1)!important;color:#22d3ee!important;box-shadow:inset 0 0 0 1px rgba(34,211,238,.55)!important}
-html body.pro.look-new #proSide .ps-foot{border-top-color:#16202c!important}
-@media (max-width:1350px){#dash .k{grid-column:span 4}#dash .k:nth-child(n+5){grid-column:span 6}#dash .side{grid-column:1/-1;grid-row:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#dash .c-trend,#dash .c-crews,#dash .c-map,#dash .c-insp{grid-column:span 6}#dash .c-ring{grid-column:1/-1}}
-@media (max-width:760px){#dash{padding:12px}#dash .k,#dash .k:nth-child(n+5),#dash .c-trend,#dash .c-crews,#dash .c-map,#dash .c-insp{grid-column:1/-1}#dash .side{grid-template-columns:1fr}#dash .srch{display:none}}
+html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-new #proSide{background:#0a0f16!important;border-right:1px solid #16202c!important}
+html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-new #proSide .ps-brand{border-bottom-color:#16202c!important}html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-new #proSide .ps-brand b{color:#e6edf5!important}html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-new #proSide .ps-brand span{color:#7d8b9c!important}
+html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-new #proSide .ps-grp{color:#5d6b7c!important}
+html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-new #proSide .ps-item{color:#c7d2df!important;background:transparent!important}
+html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-new #proSide .ps-item:not(.on):hover{background:#121b27!important}
+html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-new #proSide .ps-item.on{background:rgba(34,211,238,.1)!important;color:#22d3ee!important;box-shadow:inset 0 0 0 1px rgba(34,211,238,.55)!important}
+html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-new #proSide .ps-foot{border-top-color:#16202c!important}
+@media (max-width:1350px){#dash{grid-template-columns:minmax(0,1fr)}#dash .side{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#dash .k{grid-column:span 2}#dash .c-trend,#dash .c-crews,#dash .c-map,#dash .c-insp{grid-column:span 5}#dash .c-ring{grid-column:1/-1}}
+@media (max-width:760px){#dash{padding:12px}#dash .main{grid-template-columns:1fr}#dash .k,#dash .c-trend,#dash .c-crews,#dash .c-map,#dash .c-insp{grid-column:1/-1}#dash .side{grid-template-columns:1fr}#dash .srch{display:none}}
 </style>
 <script id="dashJs">
 /* ===== Overview command center: KPIs, moves per day, crews today, alerts heat map, map, inspections, live feed ===== */
@@ -11851,15 +11855,15 @@ html body.pro.look-new #proSide .ps-foot{border-top-color:#16202c!important}
   const dash=document.createElement("section"); dash.id="dash"; ov.prepend(dash);
   dash.innerHTML=`<div class="hd"><div class="logo">🚒</div><div class="ttl"><b>Dispatch Intelligence Center</b><span>Firehouse Movers · live from SmartMoving, the Fleet App and your crews</span></div>
       <div class="srch">🔎 Today · ${new Date().toLocaleDateString([], {weekday:"long",month:"long",day:"numeric"})}</div><div class="sp"></div><div class="live"><i></i>LIVE</div><div class="clk" id="dClk"></div></div>
-    <div class="pn k hot" data-pgo="crewjobs" id="k1"></div><div class="pn k" data-pgo="jobtrack" id="k2"></div><div class="pn k" data-pgo="jobtrack" id="k3"></div><div class="pn k" data-pgo="inspect" id="k4"></div><div class="pn k" data-pgo="bol" id="k5"></div>
+    <div class="main"><div class="pn k hot" data-pgo="crewjobs" id="k1"></div><div class="pn k" data-pgo="jobtrack" id="k2"></div><div class="pn k" data-pgo="jobtrack" id="k3"></div><div class="pn k" data-pgo="inspect" id="k4"></div><div class="pn k" data-pgo="bol" id="k5"></div>
+    <div class="pn c-trend"><h3>Moves per day · past &amp; next 2 weeks</h3><div id="dTrend"></div></div>
+    <div class="pn c-crews"><h3>Crews today · progress of the move <a data-pgo="bol">BOL signatures</a></h3><div class="hb" id="dCrews"></div></div>
+    <div class="pn c-map"><h3>Today's moves map <a data-pgo="jobtrack">Job Tracker</a></h3><div class="mapbox"><div id="dMap"></div></div></div>
+    <div class="pn c-insp"><h3>Inspections this week · fleet <a data-pgo="inspect">Inspections</a></h3><div id="dInsp"></div></div>
+    <div class="pn c-ring"><h3>In progress</h3><div id="dRing"></div></div></div>
     <div class="side"><div class="pn"><h3>Jobs by start time <a data-pgo="crewjobs">Crew Jobs</a></h3><div id="dHrs"></div><div class="donuts" id="dDon"></div></div>
       <div class="pn"><h3>Alerts by day &amp; hour <a data-pgo="alerts">Alerts</a></h3><div class="heat" id="dHeat"></div></div>
       <div class="pn"><h3>Live activity feed <a data-pgo="alerts">View all</a></h3><ul class="feed" id="dFeed"></ul></div></div>
-    <div class="pn c-trend"><h3>Moves per day · past &amp; next 2 weeks</h3><div id="dTrend"></div></div>
-    <div class="pn c-crews"><h3>Crews today · BOL signed &amp; jobs done <a data-pgo="bol">BOL signatures</a></h3><div class="hb" id="dCrews"></div></div>
-    <div class="pn c-map"><h3>Today's moves map <a data-pgo="jobtrack">Job Tracker</a></h3><div class="mapbox"><div id="dMap"></div></div></div>
-    <div class="pn c-insp"><h3>Inspections this week · fleet <a data-pgo="inspect">Inspections</a></h3><div id="dInsp"></div></div>
-    <div class="pn c-ring"><h3>In progress</h3><div id="dRing"></div></div>
     <div class="foot"><span>CHIEF · Firehouse Movers dispatch</span><span id="dUpd"></span></div>`;
   const allJobs=()=>(typeof state!=="undefined"&&state.jobs||[]).filter(j=>!/cancel/i.test(String(j.status||j.stage||"")));
   const bar=(p,c)=>`<div class="bar"><i style="width:${Math.max(0,Math.min(100,p))}%;${c?"background:"+c:""}"></i></div>`;
@@ -11900,8 +11904,9 @@ html body.pro.look-new #proSide .ps-foot{border-top-color:#16202c!important}
     // crews today: stacked bar BOL % (cyan) + jobs done (blue)
     const leads=[...new Set(js.map(j=>j.lead).filter(Boolean))], notIn=String(fm["Not inspected now"]||"");
     const rows=leads.map(l=>{ const mine=js.filter(j=>j.lead===l), done=mine.filter(j=>stageOf(j)==="done").length, b=bj.filter(x=>mine.some(j=>j.smNum===x.jobNumber)); const rq=b.reduce((t,x)=>t+(x.checks||[]).filter(REQ).length,0), sg=b.reduce((t,x)=>t+(x.checks||[]).filter(c=>REQ(c)&&c.at).length,0);
-      return {l,truck:mine[0]&&mine[0].truck,pct:rq?Math.round(sg/rq*100):0,rq,done,n:mine.length,ins:!new RegExp("\\b"+String(l).split(" ")[0].replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\b","i").test(notIn)}; }).sort((a,b)=>b.pct-a.pct);
-    document.getElementById("dCrews").innerHTML=rows.slice(0,8).map(r=>`<div class="r"><b title="${E(r.truck||"")}">${E(r.l)}</b><div class="t"><i style="width:${r.pct*.75}%;background:${CY}"></i><i style="width:${r.n?r.done/r.n*25:0}%;background:${BL}"></i></div><em>${r.rq?r.pct+"%":"–"} ${r.ins?"✓":"<span style='color:#f59e0b'>✗</span>"}</em></div>`).join("")+`<div style="display:flex;gap:14px;font-size:11px;color:#7d8b9c;margin-top:4px"><span><b style="color:${CY}">■</b> BOL signed</span><span><b style="color:${BL}">■</b> jobs done</span><span>✓ inspected today</span></div>`;
+      const P={done:100,unload:80,"finished load":65,load:45,arriv:25,route:12}; const prog=Math.round(mine.reduce((t,j)=>{ const st=String(j.stage||j.smStatus||"").toLowerCase(); const k=Object.keys(P).find(x=>st.includes(x)); return t+(k?P[k]:0); },0)/mine.length);
+      return {l,truck:mine[0]&&mine[0].truck,stage:mine.map(j=>j.stage||"not started").join(", "),prog,pct:rq?Math.round(sg/rq*100):0,rq,done,n:mine.length,ins:!new RegExp("\\b"+String(l).split(" ")[0].replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\b","i").test(notIn)}; }).sort((a,b)=>b.pct-a.pct);
+    rows.sort((a,b)=>b.prog-a.prog); document.getElementById("dCrews").innerHTML=rows.slice(0,9).map(r=>`<div class="r" title="${E(r.stage)}"><b>${E(r.truck?r.truck.replace(/^(TRL|TRK)\s*/,"$1 ")+" · ":"")}${E(r.l)}</b><div class="t"><i style="width:${r.prog}%;background:linear-gradient(90deg,${BL},${CY})"></i></div><em>${r.rq?"BOL "+r.pct+"%":E(r.stage.split(",")[0])} ${r.ins?"✓":"<span style='color:#f59e0b'>✗</span>"}</em></div>`).join("")+`<div style="display:flex;gap:14px;font-size:11px;color:#7d8b9c;margin-top:4px"><span>bar = how far along the move is (en route → loading → unloading → done)</span><span style="margin-left:auto">✓ inspected today</span></div>`;
     // inspections this week: per day count + gauge
     const daily=(D.insp&&D.insp.daily)||{}, wk=[...Array(7)].map((_,i)=>dkey(i-6)), dv=wk.map(k=>(daily[k]||[]).reduce((t,x)=>t+ +x[1],0)), dvx=Math.max(1,...dv);
     const pctIns=insp?insp[1]/insp[2]:0, ang=Math.PI*(1-pctIns), gx=60+46*Math.cos(ang), gy=60-46*Math.sin(ang);
