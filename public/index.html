@@ -10031,7 +10031,7 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
     cos.forEach(co=>out.push([`🤝 LLC · ${co==="LLC"?"company not set":co}`,list.filter(p=>p.llcCo===co)])); return out; }
   function coPick(p){ const cur=p.file&&p.file.company||"", opts=[["fh","🚒 Firehouse"],...LLCS.map(([,c])=>[c,"🤝 "+c]),["LLC","🤝 Other LLC"]];
     return `<div class="copick"><span>Works for:</span>${opts.map(([k,l])=>`<button data-prco="${E(k)}" class="${(k==="fh"?!p.llcCo:p.llcCo===k)?"on":""}">${E(l)}</button>`).join("")}${cur?`<button data-prco="" title="Let CHIEF decide from the crew names again">↺ Automatic</button>`:""}</div>`; }
-  function folders(list){ return groups(list).map(([gt,ps])=>`<h3 class="pf-h">${gt} <small>(${ps.length})</small></h3><div class="pf-grid">${ps.map(p=>{ const g=((p.file&&p.file.gifts)||[]).length, d=((p.file&&p.file.docs)||[]).length;
+  function folders(list){ return groups(list).map(([gt,ps])=>`<h3 class="pf-h">${gt} <small>(${ps.length})</small></h3><div class="pf-grid">${ps.map(p=>{ const g=((p.file&&p.file.gifts)||[]).length, d=((p.file&&p.file.docs)||[]).length+((p.file&&p.file.certs)||[]).length;
       return `<button class="pf" data-pro="${E(p.key)}"><span class="pf-ic">📁</span><b>${E(p.name)}</b><small>${E(p.stage)}${p.llcCo?" · "+E(p.llcCo):""}</small><span style="margin-top:4px">${chip(p)} ${trendTxt(p)}</span>
         <span class="pf-m"><i>${p.days.length} jobs</i><i class="${p.c90?"bad":""}">${p.c90} claim${p.c90===1?"":"s"}</i><i>⭐ ${p.reviews.length} review${p.reviews.length===1?"":"s"}</i>${g?`<i>🎁 ${g}</i>`:""}${d?`<i>📄 ${d}</i>`:""}</span></button>`; }).join("")}</div>`).join("")||`<div class="pr-card">Nobody here.</div>`; }
   const TABS=[["overview","Overview"],["records","Score & records"],["claims","Claims"],["reviews","Reviews"],["gifts","Gift cards & awards"],["photos","📸 Photos"],["docs","Documents"],["notes","Notes"],["file","Full file"]];
@@ -10044,8 +10044,9 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
     bar.querySelectorAll("[data-prtab]").forEach(b=>b.classList.toggle("on",b.dataset.prtab===tab));
     box.querySelectorAll("[data-pane]").forEach(el=>{ el.style.display=el.dataset.pane===tab?"":"none"; }); }
   const kb=n=>n>=1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.round(n/1024))+" KB";
-  function docsHtml(p){ const d=(p.file&&p.file.docs)||[];
-    return `<h4>📄 Documents (${d.length})</h4>
+  function docsHtml(p){ const d=(p.file&&p.file.docs)||[], cs=((p.file&&p.file.certs)||[]).slice().sort((a,b)=>(b.at||0)-(a.at||0));
+    return `<h4>📄 Documents (${d.length+cs.length})</h4>
+      ${cs.map(c=>`<div class="pdoc"><span>🏅</span><div><b>Certificate · ${E(c.sub||c.title||"Certificate")}</b><small>${E([c.date,c.by?"given by "+c.by:"","Firehouse certificate"].filter(Boolean).join(" · "))}</small></div><button data-prcertp="${E(c.id)}">Open</button></div>`).join("")}
       <div class="pdoc-add"><input id="prDocLabel" placeholder="What is it? (write-up, certificate, license…)"><label class="nb">⬆ Add files<input type="file" multiple data-prdocadd></label></div>
       ${d.map(x=>`<div class="pdoc"><span>${/^image\//.test(x.type)?"🖼":/pdf/.test(x.type)?"📕":"📄"}</span><div><b>${E(x.label||x.name)}</b><small>${E([x.label?x.name:"",dl(new Date(x.at).toISOString()),kb(x.size||0),x.by?"by "+x.by:""].filter(Boolean).join(" · "))}</small></div><button data-prdocopen="${E(x.id)}" data-name="${E(x.name)}">Open</button><button class="del" data-prdocdel="${E(x.id)}">✕</button></div>`).join("")||`<div style="color:#55555f;font-size:12.5px">Nothing in this folder yet. Add write-ups, certificates, licenses, photos — anything you want kept with this person.</div>`}`; }
   function readFile(f){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(String(r.result)); r.onerror=()=>rej(new Error("couldn't read")); r.readAsDataURL(f); }); }
