@@ -19,7 +19,7 @@ function crewPhone(state, name) {
   const want = String(name || "").replace(/^\*/, "").replace(/^(A&H|AMG|JNM|STJ)\s+/i, "").trim().toLowerCase(); if (!want) return null;
   const [f, l] = want.replace(/\./g, "").split(/\s+/);
   const list = (state.crew || []).filter((c) => c && c.phone);
-  let hit = list.find((c) => String(c.name).toLowerCase() === want) || list.find((c) => String(c.short || "").toLowerCase() === want);
+  let hit = list.find((c) => String(c.name).toLowerCase() === want) || list.find((c) => String(c.short || "").toLowerCase() === want) || list.find((c) => (c.aka || []).some((a) => String(a).toLowerCase() === want));
   if (!hit) { let m = list.filter((c) => { const p = String(c.name).toLowerCase().replace(/\./g, "").split(/\s+/); return (p[0] === f || (f.length >= 3 && p[0].startsWith(f))) && (!l || (p[1] || "").startsWith(l[0])); });
     if (m.length > 1) { const leads = m.filter((c) => /lead/i.test(c.role || "")); if (leads.length) m = leads; } hit = m.length === 1 ? m[0] : null; }
   return hit ? { name: hit.name, phone: hit.phone } : null;
