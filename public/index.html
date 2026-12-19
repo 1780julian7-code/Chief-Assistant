@@ -11942,7 +11942,7 @@ html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-purple #proSide .ps-f
     const row=(k,v)=>v?`<div class="pc-r"><span>${k}</span><b>${v}</b></div>`:"";
     const movers=(j.movers||[]).filter(m=>!units.some(u=>u[1]&&String(m).includes(String(u[1]).split(" ")[0]))).join(", ");
     return `<div class="pc"><div class="pc-h"><i style="background:${c}"></i><b>${E(j.customer||"Job")}</b>${j.smNum?`<em>#${E(j.smNum)}</em>`:""}</div>
-      ${row("Status",E(j.stage||"Not started")+(j.stageAt?" · "+E(new Date(j.stageAt).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})):""))}
+      ${row("Status",E(j.stage||"Not started")+(j.stageAt?" · "+E(typeof j.stageAt==="number"?new Date(j.stageAt).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):String(j.stageAt)):""))}
       ${units.length?units.map((u,i)=>row(units.length>1?"Trailer "+(i+1):"Trailer",`${E(u[0]||"—")}${u[1]?" · "+E(u[1]):""}`)).join(""):row("Trailer","Not assigned")}
       ${row("Crew",E(movers))}${row("Arrive",E(j.arrive||j.time||""))}${row("Type",E(j.type||""))}
       ${row("From",E(j.from||j.fromCity||""))}${row("To",E(j.to||j.toCity||""))}
