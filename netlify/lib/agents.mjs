@@ -90,7 +90,7 @@ async function fleetAgent({ state, today, nowHM, site }) {
     // skip a crew whose job is already done today: an inspection text then is just noise
     const f = firstName(m.lead).toLowerCase(), done = (state.jobs || []).filter((j) => j.date === today && firstName(j.lead).toLowerCase() === f);
     if (done.length && done.every((j) => j.stage === "Done")) continue;
-    const mine = (state.jobs || []).filter((j) => j.date === today && [j.lead, j.lead2].some((l) => l && firstName(l).toLowerCase() === f));
+    const U = (x) => String(x || "").toUpperCase().replace(/\s+/g, " ").trim(), tl = U(m.trailer); const mine = (state.jobs || []).filter((j) => j.date === today && ((tl && [j.truck, j.truck2].some((t) => U(t) === tl)) || [j.lead, j.lead2].some((l) => l && firstName(l).toLowerCase() === f)));
     const movers = [...new Set(mine.flatMap((j) => j.movers || []))].filter((n) => firstName(n).toLowerCase() !== f).slice(0, 8);
     const crew = { lead: m.lead, truck: m.truck || "", trailer: m.trailer || "", truckOk: !!m.truckOk, trailerOk: !!m.trailerOk, movers, jobs: mine.map((j) => j.customer || "").filter(Boolean).slice(0, 3) };
     actions.push({ crew, key: `act:insp:${today}:${m.lead}`, title: `Text ${firstName(m.lead)}: ${m.units.join(" & ")} not inspected yet`, why: `It's after 10 AM and the Fleet App has no inspection today for ${m.units.join(" and ")}.`,

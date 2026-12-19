@@ -12156,7 +12156,7 @@ html:not(#_t1):not(#_t2):not(#_t3) body.pro.look-purple #proPages{padding-top:8p
           const lead=c.lead||(a.to||[]).map(t=>t.name).join(", ")||"Crew lead";
           return `<div class="ni-row" data-niid="${E(a.id)}"><div><b>👷 ${E(lead)}</b>
             <div class="ni-g"><span class="ni-k">Crew</span><span>${(c.movers||[]).length?E(c.movers.join(", ")):"—"}</span>
-            <span class="ni-k">Truck</span><span>${trk?ok(trk,c.truck?c.truckOk:!units.includes(trk)):ok("",0)}</span>
+            <span class="ni-k">Truck</span><span>${trk?ok(trk,c.truck?c.truckOk:!units.includes(trk)):`<span class="ni-u x">${c.lead||a.crew?"LLC truck (not in the Fleet App)":"—"}</span>`}</span>
             <span class="ni-k">Trailer</span><span>${trl?ok(trl,c.trailer?c.trailerOk:!units.includes(trl)):ok("",0)}</span>
             ${(c.jobs||[]).length?`<span class="ni-k">Job</span><span>${E(c.jobs.join(", "))}</span>`:""}</div>
             <small>📱 ${(a.to||[]).length?E((a.to||[]).map(t=>t.phone).join(", ")):"No phone number on file"}</small></div>
