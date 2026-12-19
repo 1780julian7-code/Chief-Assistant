@@ -1,6 +1,15 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><script>try{if(localStorage.getItem("chiefTheme")!=="dark")document.documentElement.classList.add("lt")}catch(e){document.documentElement.classList.add("lt")}</script>
+<head><script id="noRepaint">
+/* Crew Jobs / Job Tracker / Overview repaint every few seconds as SmartMoving updates come in.
+   When a box would get exactly the same content again, leave it alone (rebuilding it made empty slots and cards flash). */
+(()=>{ const d=Object.getOwnPropertyDescriptor(Element.prototype,"innerHTML"); if(!d||!d.set) return;
+  const IN="#pg-crewjobs,#pg-jobtrack,#dashP";
+  Object.defineProperty(Element.prototype,"innerHTML",{configurable:true,enumerable:d.enumerable,get(){ return d.get.call(this); },
+    set(v){ const h=String(v); if(this.__h===h && this.isConnected && this.closest && this.closest(IN)) return; this.__h=h; d.set.call(this,h); } });
+})();
+</script>
+<script>try{if(localStorage.getItem("chiefTheme")!=="dark")document.documentElement.classList.add("lt")}catch(e){document.documentElement.classList.add("lt")}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12114,5 +12123,6 @@ html:not(#_t1):not(#_t2):not(#_t3) body.pro.look-purple #proPages{padding-top:8p
 (()=>{ const d=()=>document.getElementById("dashP"); const start=()=>{ const x=d(); if(!x){ setTimeout(start,300); return; } x.classList.add("dx-intro"); setTimeout(()=>x.classList.remove("dx-intro"),2200); }; start();
   let t=0; window.addEventListener("hashchange",()=>{ document.body.classList.add("pg-enter"); clearTimeout(t); t=setTimeout(()=>document.body.classList.remove("pg-enter"),400); }); })();
 </script>
+<style id="noFlashCss">#pg-crewjobs .cj-job,#pg-crewjobs .cj-job *,#pg-crewjobs .cj-row,#pg-jobtrack .jt-blk{transition:none!important}body.fx #pg-crewjobs .cj-stp{animation-iteration-count:1!important}</style>
 </body>
 </html>
