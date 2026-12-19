@@ -6162,7 +6162,7 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
         if(!g){ g={key,date:k,cr:u.cr,truck:u.cr.map(c=>c.truck).filter(Boolean).join(" & "),lead:(u.cr.find(c=>c.lead)||{}).lead||"",movers:new Set(),ids:[],units:[]}; groups.push(g); }
         u.movers.forEach(m=>g.movers.add(m)); g.movers=new Set(oneEach([...g.movers])); g.ids.push(...u.ids); g.units.push(u); });
       groups.seen=seen;
-      return groups.sort((a,b)=>(a.truck||"~").localeCompare(b.truck||"~",undefined,{numeric:true})); };
+      return groups.sort((a,b)=>((b.cr||[]).length-(a.cr||[]).length)||(a.truck||"~").localeCompare(b.truck||"~",undefined,{numeric:true})); }; // 2- and 3-truck jobs first
     const dayK=crewDay, groups=crewsOn(dayK); shownCrews=groups;
     const days=[t,tm,dkey(addDays(new Date(),2)),dkey(addDays(new Date(),3))];
     const jobsOn=k=>{ const day=all.filter(x=>x.date===k&&(x.customer||x.smNum)); return day.filter((x,i)=>!day.slice(0,i).some(y=>isSib(x,y))).length; };
@@ -7022,7 +7022,7 @@ ${text.slice(0,40000)}`;
     rows.forEach(r=>{ r.jobs=r.units.map(u=>u.job).filter(Boolean).sort((a,b)=>(rank(a)-rank(b))||((minsOf(a.time)??999)-(minsOf(b.time)??999)));
       let prev=null; r.plan=r.jobs.map((j,i)=>{ let st=minsOf(j.time); if(st==null) st=minsOf(j.arrive); if(st==null) st=prev!=null?prev:(i?600:(r.cs!=null?r.cs+(/^meet/i.test(r.crewTime)?60:0):480)); if(i && prev!=null && st<prev) st=prev; const h=hrsOf(j); prev=st+h*60; return {j,st,h,n:i+1}; });
       r.first=r.plan.length?r.plan[0].st:(minsOf((r.units[0].fam[0]||{}).time)??480); });
-    rows.sort((a,b)=>{ const na=a.key.startsWith("none:"), nb=b.key.startsWith("none:"); if(na!==nb) return na?1:-1; return ((a.cr[0]||{}).truck||"~").localeCompare((b.cr[0]||{}).truck||"~",undefined,{numeric:true}); });
+    rows.sort((a,b)=>{ const na=a.key.startsWith("none:"), nb=b.key.startsWith("none:"); if(na!==nb) return na?1:-1; if((b.cr||[]).length!==(a.cr||[]).length) return (b.cr||[]).length-(a.cr||[]).length; return ((a.cr[0]||{}).truck||"~").localeCompare((b.cr[0]||{}).truck||"~",undefined,{numeric:true}); });
     return rows; }
   const rowLabel=r=>r.key.startsWith("none:")?"No crew yet":(r.cr.length>1?r.cr.length+" TRK - "+r.cr.map(c=>[c.truck,(c.lead||"").split(" ")[0]].filter(Boolean).join(" ")).join(" & "):[r.cr[0].truck,fullCrew([r.cr[0].lead],r.movers).leads[0]].filter(Boolean).join(" · "));
   function safety(k,rows){ const out=[];
@@ -11924,7 +11924,7 @@ html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-purple #proSide .ps-f
       .map(([l,v,p,pg])=>`<div class="pp-mini" data-pgo="${pg}"><span>${l}</span><b>${E(v)}</b><div class="pp-bar"><i style="width:${Math.round(p*100)}%"></i></div></div>`).join("");
     // jobs list
     const ord={prog:0,sched:1,nocrew:2,done:3};
-    document.getElementById("pUp").innerHTML=js.slice().sort((a,b)=>ord[stageOf(a)]-ord[stageOf(b)]).slice(0,9).map(j=>{ const st=stageOf(j), c=COL[st], lbl=st==="prog"?String(j.stage||"In progress"):LBL[st];
+    document.getElementById("pUp").innerHTML=js.slice().sort((a,b)=>{ const nt=j=>[j.truck,j.truck2,...(j.more||[]).map(m=>m&&m.truck)].filter(Boolean).length; return (nt(b)-nt(a))||(ord[stageOf(a)]-ord[stageOf(b)]); }).slice(0,9).map(j=>{ const st=stageOf(j), c=COL[st], lbl=st==="prog"?String(j.stage||"In progress"):LBL[st];
       return `<li data-pgo="crewjobs"><div class="pp-ck ${st==="done"?"pp-on":""}">${st==="done"?svg(IC.check,11):""}</div><div style="min-width:0"><b>${E(j.customer||"Job")}</b><span>#${E(j.smNum||"")} · ${E(j.fromCity||"")}${j.toCity&&j.toCity!==j.fromCity?" → "+E(j.toCity):""}</span></div><span>${E(j.time||j.arrive||"")} · ${E(j.truck||"no truck")}${(()=>{ const b=((D.bol&&D.bol.jobs)||[]).find(x=>x.jobNumber===j.smNum); if(!b) return ""; const rq=(b.checks||[]).filter(c=>/^(start|walk|origin|end)$/.test(c.phase)); return rq.length?` · BOL ${rq.filter(c=>c.at).length}/${rq.length}`:""; })()}</span><div class="pp-av" style="background:${avc(j.lead||"?")}" title="${E(j.lead||"No crew")}">${E((j.lead||"?").slice(0,2).toUpperCase())}</div><span class="pp-tg" style="--c:${c};background:${c}22">${E(lbl)}</span></li>`; }).join("")||`<li><span>No jobs on today's board.</span></li>`;
     // crew progress
     const P={done:100,unload:80,"finished load":65,load:45,arriv:25,route:12}, leads=[...new Set(js.map(j=>j.lead).filter(Boolean))];
