@@ -11937,13 +11937,25 @@ html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-purple #proSide .ps-f
     const bell=document.getElementById("pBell"); if(bell) bell.style.display=(D.alerts||[]).some(a=>Date.now()-a.at<36e5&&!a.quiet)?"block":"none";
     drawMap(js); }
   let map=null, layer=null;
+  // the card that opens when you click a dot: trailer(s), crew, job, status, addresses
+  function mapCard(j,c){ const units=[[j.truck,j.lead],[j.truck2,j.lead2],...((j.more||[]).map(m=>[m&&m.truck,m&&m.lead]))].filter(u=>u[0]||u[1]);
+    const row=(k,v)=>v?`<div class="pc-r"><span>${k}</span><b>${v}</b></div>`:"";
+    const movers=(j.movers||[]).filter(m=>!units.some(u=>u[1]&&String(m).includes(String(u[1]).split(" ")[0]))).join(", ");
+    return `<div class="pc"><div class="pc-h"><i style="background:${c}"></i><b>${E(j.customer||"Job")}</b>${j.smNum?`<em>#${E(j.smNum)}</em>`:""}</div>
+      ${row("Status",E(j.stage||"Not started")+(j.stageAt?" · "+E(new Date(j.stageAt).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})):""))}
+      ${units.length?units.map((u,i)=>row(units.length>1?"Trailer "+(i+1):"Trailer",`${E(u[0]||"—")}${u[1]?" · "+E(u[1]):""}`)).join(""):row("Trailer","Not assigned")}
+      ${row("Crew",E(movers))}${row("Arrive",E(j.arrive||j.time||""))}${row("Type",E(j.type||""))}
+      ${row("From",E(j.from||j.fromCity||""))}${row("To",E(j.to||j.toCity||""))}
+      <div class="pc-f"><a data-pgo="crewjobs">Open in Crew Jobs →</a></div></div>`; }
   function drawMap(js){ const pts=(D.drive&&D.drive.pts)||{};
     const go=()=>{ if(!map){ map=L.map("pMap",{zoomControl:false,attributionControl:true,scrollWheelZoom:false}); L.control.zoom({position:"topright"}).addTo(map); L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",{maxZoom:16,attribution:"Esri"}).addTo(map); L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",{maxZoom:16,opacity:.8}).addTo(map); map.setView([32.9,-97],9); }
+      const dk=JSON.stringify(js.map(j=>[j.id,j.stage,j.truck,j.truck2,j.lead,j.lead2,(j.movers||[]).length,!!pts[j.id]])); if(layer&&dk===drawMap.dk){ map.invalidateSize(); return; } drawMap.dk=dk; // same jobs: keep the map (and any open card) as is
+      let openId=null; if(layer) layer.eachLayer(l=>{ if(l.isPopupOpen&&l.isPopupOpen()) openId=l.__jid; });
       if(layer) layer.remove(); layer=L.layerGroup().addTo(map); const all=[];
       js.forEach(j=>{ const p=pts[j.id]; if(!p) return; const c=COL[stageOf(j)], a=p.a||p.b, b=p.b||p.a;
         if(p.a&&p.b) L.polyline([p.a,p.b],{color:c,weight:2.5,opacity:.7}).addTo(layer);
         const at=/unload|done/i.test(String(j.stage||""))?b:a; all.push(a,b);
-        L.marker(at,{icon:L.divIcon({className:"",html:`<div class="pp-dot" style="--c:${c}"></div>`,iconSize:[12,12],iconAnchor:[6,6]})}).bindTooltip(`<b>${E(j.truck||"")} · ${E(j.lead||"no crew")}</b><br>${E(j.customer||"")} · ${E(j.stage||"not started")}<br>${E(j.fromCity||"")}${j.toCity?" → "+E(j.toCity):""}`,{direction:"top"}).addTo(layer); });
+        const mk=L.marker(at,{icon:L.divIcon({className:"",html:`<div class="pp-dot" style="--c:${c}"></div>`,iconSize:[12,12],iconAnchor:[6,6]})}).bindTooltip(`${E([j.truck,j.truck2].filter(Boolean).join(" & ")||"No trailer")} · ${E(j.customer||"")}`,{direction:"top",className:"pp-tip"}).bindPopup(mapCard(j,c),{className:"pp-pop",maxWidth:320,minWidth:250,autoPanPadding:[16,16]}).addTo(layer); mk.__jid=j.id; if(openId===j.id) setTimeout(()=>mk.openPopup(),0); });
       const med=i=>{ const v=all.map(x=>x[i]).sort((p,q)=>p-q); return v[Math.floor(v.length/2)]; }; const near=all.length?all.filter(x=>Math.abs(x[0]-med(0))<1.6&&Math.abs(x[1]-med(1))<1.9):[];
       const fit=()=>{ map.invalidateSize(); if(near.length&&map.getSize().x>50){ const k=near.map(x=>x.join()).sort().join("|")+map.getSize().x; if(k!==drawMap.k){ drawMap.k=k; map.fitBounds(L.latLngBounds(near).pad(.1),{maxZoom:11}); } } };
       fit(); setTimeout(fit,300); setTimeout(fit,1200); };
@@ -12183,5 +12195,21 @@ html:not(#_t1):not(#_t2):not(#_t3) body.pro.look-purple #proPages{padding-top:8p
   load(); setInterval(()=>{ if(sec.classList.contains("on")) load(); },120e3); window.addEventListener("hashchange",()=>{ if(location.hash==="#inspect") load(); });
 })();
 </script>
+<style id="mapPopCss">
+#dashP .leaflet-popup.pp-pop .leaflet-popup-content-wrapper{background:#1b1919;border:1px solid #3a3434;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.55);color:#f0eeee}
+#dashP .leaflet-popup.pp-pop .leaflet-popup-tip{background:#1b1919;border:1px solid #3a3434}
+#dashP .leaflet-popup.pp-pop .leaflet-popup-content{margin:12px 14px;font:13px/1.4 Inter,system-ui,sans-serif}
+#dashP .leaflet-popup.pp-pop a.leaflet-popup-close-button{color:#cfc8c8!important;-webkit-text-fill-color:#cfc8c8!important}
+#dashP .pc *{color:#f0eeee!important;-webkit-text-fill-color:#f0eeee!important}
+#dashP .pc-h{display:flex;align-items:center;gap:8px;margin:0 18px 8px 0}#dashP .pc-h i{width:10px;height:10px;border-radius:50%;flex:none}
+#dashP .pc-h b{font-size:14.5px}#dashP .pc-h em{font-style:normal;font-size:12px;color:#b8b0b0!important;-webkit-text-fill-color:#b8b0b0!important}
+#dashP .pc-r{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;padding:3px 0;border-top:1px solid #2a2626}
+#dashP .pc-r span{font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:#a39b9b!important;-webkit-text-fill-color:#a39b9b!important;padding-top:1px}
+#dashP .pc-r b{font-weight:600;word-break:break-word}
+#dashP .pc-f{margin-top:8px}#dashP .pc-f a{color:#ff7a72!important;-webkit-text-fill-color:#ff7a72!important;font-weight:600;cursor:pointer;text-decoration:none}
+#dashP .leaflet-tooltip.pp-tip{background:#1b1919;border:1px solid #3a3434;color:#f0eeee;-webkit-text-fill-color:#f0eeee;font:600 12.5px Inter,system-ui,sans-serif;box-shadow:0 6px 16px rgba(0,0,0,.4)}
+#dashP .leaflet-tooltip.pp-tip:before{border-top-color:#3a3434}
+#dashP .pp-dot{cursor:pointer}
+</style>
 </body>
 </html>
