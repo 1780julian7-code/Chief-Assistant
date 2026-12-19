@@ -12003,7 +12003,7 @@ html:not(#_t1):not(#_t2):not(#_t3) body.pro.look-purple #proPages{padding-top:8p
     if(/255, 255, 255|rgba\(2[0-9], 2[0-9], 3[0-9]/.test(cs.boxShadow)&&cs.boxShadow!=="none") st.setProperty("box-shadow","none","important");
     return W.length?W:null; }
   // read everything first, then write, so the browser lays the page out once instead of once per element
-  function fixMany(list){ const plans=[]; for(const el of list){ if(el.dataset&&el.dataset.dk) continue; const W=fix(el); if(W) plans.push([el,W]); }
+  function fixMany(list){ const plans=[]; for(const el of list){ if(!el.isConnected||(el.dataset&&el.dataset.dk)) continue; const W=fix(el); if(W) plans.push([el,W]); }
     for(const [el,W] of plans) for(const [k,v] of W){ if(el.style.getPropertyValue(k)&&el.style.getPropertyPriority(k)==="important"&&!(el.__dk||[]).includes(k)) continue; el.style.setProperty(k,v,"important"); (el.__dk=el.__dk||[]).push(k); } }
   // work queue: only new or changed elements are repainted, in small time slices
   const Q=[]; let busy=false;
@@ -12109,5 +12109,10 @@ html:not(#_t1):not(#_t2):not(#_t3) body.pro.look-purple #proPages{padding-top:8p
 #apCard .ap-seg button{transition:background .2s ease,color .2s ease}
 @media (prefers-reduced-motion:reduce){#dashP *,#dashP>*,#proPages>section{animation:none!important;transition:none!important}}
 </style>
+<script id="animJs">
+/* intro animations play once when CHIEF opens; a page fades in only when you switch to it (repaints don't replay them = no flicker) */
+(()=>{ const d=()=>document.getElementById("dashP"); const start=()=>{ const x=d(); if(!x){ setTimeout(start,300); return; } x.classList.add("dx-intro"); setTimeout(()=>x.classList.remove("dx-intro"),2200); }; start();
+  let t=0; window.addEventListener("hashchange",()=>{ document.body.classList.add("pg-enter"); clearTimeout(t); t=setTimeout(()=>document.body.classList.remove("pg-enter"),400); }); })();
+</script>
 </body>
 </html>
