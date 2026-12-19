@@ -12124,5 +12124,44 @@ html:not(#_t1):not(#_t2):not(#_t3) body.pro.look-purple #proPages{padding-top:8p
   let t=0; window.addEventListener("hashchange",()=>{ document.body.classList.add("pg-enter"); clearTimeout(t); t=setTimeout(()=>document.body.classList.remove("pg-enter"),400); }); })();
 </script>
 <style id="noFlashCss">#pg-crewjobs .cj-job,#pg-crewjobs .cj-job *,#pg-crewjobs .cj-row,#pg-jobtrack .jt-blk{transition:none!important}body.fx #pg-crewjobs .cj-stp{animation-iteration-count:1!important}</style>
+<style id="niCss">
+#niCard{margin:0 0 18px;border:1px solid #2e2a2a;border-radius:16px;padding:16px 18px;background:#161414}
+#niCard h3{margin:0 0 4px;font:700 17px Inter,system-ui,sans-serif!important;text-transform:none!important;letter-spacing:0!important;color:#f0eeee!important}
+#niCard>p{margin:0 0 12px;color:#b8b0b0;font-size:13px}
+#niCard .ni-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid #2a2626}
+#niCard .ni-row b{display:block;color:#f0eeee;font-size:14px}#niCard .ni-row small{color:#b8b0b0;font-size:12.5px}
+#niCard textarea{grid-column:1/-1;width:100%;min-height:54px;background:#1f1c1c;color:#f0eeee;border:1px solid #343030;border-radius:10px;padding:8px 10px;font:13px Inter,system-ui,sans-serif;display:none}
+#niCard .ni-row.ed textarea{display:block}
+#niCard .ni-b{border:0;border-radius:10px;padding:8px 14px;font:600 13px Inter,system-ui,sans-serif;cursor:pointer;background:#c62828;color:#fff}
+#niCard .ni-b.g{background:#2a2626;color:#f0eeee;margin-right:6px}#niCard .ni-top{display:flex;gap:8px;margin:0 0 4px;flex-wrap:wrap}
+#niCard .ni-ok{color:#4ade80;font-weight:600}
+</style>
+<script id="niJs">
+/* Inspections › "Not inspected today": every crew the Fleet App has no inspection for today, with a Text button (you send it) */
+(()=>{ const sec=document.getElementById("pg-inspect"); if(!sec||typeof api!=="function") return;
+  const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const card=document.createElement("div"); card.id="niCard"; const head=sec.querySelector(".pg-head"); if(head) head.after(card); else sec.prepend(card);
+  const dk=()=>{ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
+  let A=[], at=0, sent={}, err="";
+  const onPhone=/Android|iPhone|iPad|iPod/.test(navigator.userAgent);
+  function paint(){ const list=A.filter(a=>a.status==="ready");
+    card.innerHTML=`<h3>🚨 Not inspected today${list.length?` (${list.length})`:""}</h3><p>Crews the Fleet App has no inspection for today. Tap <b>Text</b> to send the reminder${onPhone?" from your phone":": it goes to your phone ready to send"}. A crew drops off this list once they inspect.${at?` Checked ${new Date(at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}.`:""}</p>
+      ${list.length>1&&!onPhone?`<div class="ni-top"><button class="ni-b" data-niall>Text all ${list.length}</button><button class="ni-b g" data-nirf>Refresh</button></div>`:`<div class="ni-top"><button class="ni-b g" data-nirf>Refresh</button></div>`}
+      ${err?`<p>${E(err)}</p>`:list.length?list.map(a=>{ const who=(a.to||[]).map(t=>t.name).join(", "); const unit=String(a.title||"").replace(/^Text [^:]+:\s*/,"").replace(/ not inspected yet$/,""); return `<div class="ni-row" data-niid="${E(a.id)}"><div><b>${E(unit)} · ${E(who||"crew lead")}</b><small>${(a.to||[]).length?E((a.to||[]).map(t=>t.phone).join(", ")):"No phone number on file"}</small></div><div>${sent[a.id]?`<span class="ni-ok">✓ Sent</span>`:`<button class="ni-b g" data-niedit>Edit</button><button class="ni-b" data-nisend ${(a.to||[]).length?"":"disabled"}>Text</button>`}</div><textarea data-nibody>${E(a.body||"")}</textarea></div>`; }).join(""):`<p class="ni-ok">✓ Every crew on today's jobs has inspected (or nothing is waiting).</p>`}`; }
+  async function load(){ if(typeof PASS!=="undefined"&&!PASS){ setTimeout(load,2500); return; }
+    try{ const r=await api("/api/agents"); const k="act:insp:"+dk(); A=(r.actions||[]).filter(a=>String(a.key||"").startsWith(k)); at=r.ranAt||Date.now(); err=""; }catch(e){ err="Couldn't load: "+(e.message||e); } paint(); }
+  async function send(a,body){ const nums=(a.to||[]).map(t=>String(t.phone).replace(/[^\d+]/g,"")).filter(Boolean); if(!nums.length||!body) return toast("No number or message");
+    const by=(typeof state!=="undefined"&&state.settings&&state.settings.name)||"Dispatch";
+    if(onPhone){ api("/api/agents",{method:"POST",body:{act:{id:a.id,status:"sent",body,by}}}).catch(()=>{}); location.href=location.origin+"/sms.html#n="+encodeURIComponent(nums.join(","))+"&b="+encodeURIComponent(body); return; }
+    await api("/api/text-to-phone",{method:"POST",body:{numbers:nums,text:body,to:(a.to||[]).map(t=>String(t.name).split(" ")[0]).join(", ")}});
+    await api("/api/agents",{method:"POST",body:{act:{id:a.id,status:"sent",body,by}}}); sent[a.id]=1; }
+  card.addEventListener("click",async e=>{ if(e.target.closest("[data-nirf]")){ api("/api/agents",{method:"POST",body:{run:true}}).catch(()=>{}).then(load); toast("Checking the Fleet App…"); return; }
+    const row=e.target.closest("[data-niid]"), a=row&&A.find(x=>x.id===row.dataset.niid);
+    if(row&&e.target.closest("[data-niedit]")){ row.classList.toggle("ed"); return; }
+    if(row&&a&&e.target.closest("[data-nisend]")){ try{ await send(a,row.querySelector("[data-nibody]").value.trim()); if(!onPhone) toast("Sent to your phone: tap the alert and Messages opens ready to send"); }catch(x){ toast("Couldn't send: "+(x.message||x)); } paint(); return; }
+    if(e.target.closest("[data-niall]")){ const list=A.filter(x=>x.status==="ready"&&!sent[x.id]&&(x.to||[]).length); let n=0; for(const x of list){ const r=card.querySelector(`[data-niid="${CSS.escape(x.id)}"] [data-nibody]`); try{ await send(x,(r?r.value:x.body||"").trim()); n++; }catch(y){} } toast(n+" texts sent to your phone, tap each alert to send"); paint(); } });
+  load(); setInterval(()=>{ if(sec.classList.contains("on")) load(); },120e3); window.addEventListener("hashchange",()=>{ if(location.hash==="#inspect") load(); });
+})();
+</script>
 </body>
 </html>
