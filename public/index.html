@@ -12135,6 +12135,9 @@ html:not(#_t1):not(#_t2):not(#_t3) body.pro.look-purple #proPages{padding-top:8p
 #niCard .ni-b{border:0;border-radius:10px;padding:8px 14px;font:600 13px Inter,system-ui,sans-serif;cursor:pointer;background:#c62828;color:#fff}
 #niCard .ni-b.g{background:#2a2626;color:#f0eeee;margin-right:6px}#niCard .ni-top{display:flex;gap:8px;margin:0 0 4px;flex-wrap:wrap}
 #niCard .ni-ok{color:#4ade80;font-weight:600}
+#niCard .ni-g{display:grid;grid-template-columns:62px minmax(0,1fr);gap:4px 10px;margin:6px 0 4px;font-size:13px;color:#e6e2e2}
+#niCard .ni-k{color:#9e9696;font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding-top:2px}
+#niCard .ni-u{display:inline-block;padding:2px 8px;border-radius:7px;font-weight:600;font-size:12.5px}#niCard .ni-u.n{background:rgba(198,40,40,.18);color:#ff8a80}#niCard .ni-u.y{background:rgba(74,222,128,.14);color:#4ade80}#niCard .ni-u.x{color:#9e9696}
 </style>
 <script id="niJs">
 /* Inspections › "Not inspected today": every crew the Fleet App has no inspection for today, with a Text button (you send it) */
@@ -12147,7 +12150,17 @@ html:not(#_t1):not(#_t2):not(#_t3) body.pro.look-purple #proPages{padding-top:8p
   function paint(){ const list=A.filter(a=>a.status==="ready");
     card.innerHTML=`<h3>🚨 Not inspected today${list.length?` (${list.length})`:""}</h3><p>Crews the Fleet App has no inspection for today. Tap <b>Text</b> to send the reminder${onPhone?" from your phone":": it goes to your phone ready to send"}. A crew drops off this list once they inspect.${at?` Checked ${new Date(at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}.`:""}</p>
       ${list.length>1&&!onPhone?`<div class="ni-top"><button class="ni-b" data-niall>Text all ${list.length}</button><button class="ni-b g" data-nirf>Refresh</button></div>`:`<div class="ni-top"><button class="ni-b g" data-nirf>Refresh</button></div>`}
-      ${err?`<p>${E(err)}</p>`:list.length?list.map(a=>{ const who=(a.to||[]).map(t=>t.name).join(", "); const unit=String(a.title||"").replace(/^Text [^:]+:\s*/,"").replace(/ not inspected yet$/,""); return `<div class="ni-row" data-niid="${E(a.id)}"><div><b>${E(unit)} · ${E(who||"crew lead")}</b><small>${(a.to||[]).length?E((a.to||[]).map(t=>t.phone).join(", ")):"No phone number on file"}</small></div><div>${sent[a.id]?`<span class="ni-ok">✓ Sent</span>`:`<button class="ni-b g" data-niedit>Edit</button><button class="ni-b" data-nisend ${(a.to||[]).length?"":"disabled"}>Text</button>`}</div><textarea data-nibody>${E(a.body||"")}</textarea></div>`; }).join(""):`<p class="ni-ok">✓ Every crew on today's jobs has inspected (or nothing is waiting).</p>`}`; }
+      ${err?`<p>${E(err)}</p>`:list.length?list.map(a=>{ const c=a.crew||{}; const units=String(a.title||"").replace(/^Text [^:]+:\s*/,"").replace(/ not inspected yet$/,"").split(/\s*&\s*/);
+          const trk=c.truck||units.find(u=>/^TRK/i.test(u))||"", trl=c.trailer||units.find(u=>/^TRL/i.test(u))||"";
+          const ok=(u,f)=>u?`<span class="ni-u ${f?"y":"n"}">${E(u)} ${f?"✓ inspected":"✗ not inspected"}</span>`:`<span class="ni-u x">none</span>`;
+          const lead=c.lead||(a.to||[]).map(t=>t.name).join(", ")||"Crew lead";
+          return `<div class="ni-row" data-niid="${E(a.id)}"><div><b>👷 ${E(lead)}</b>
+            <div class="ni-g"><span class="ni-k">Crew</span><span>${(c.movers||[]).length?E(c.movers.join(", ")):"—"}</span>
+            <span class="ni-k">Truck</span><span>${trk?ok(trk,c.truck?c.truckOk:!units.includes(trk)):ok("",0)}</span>
+            <span class="ni-k">Trailer</span><span>${trl?ok(trl,c.trailer?c.trailerOk:!units.includes(trl)):ok("",0)}</span>
+            ${(c.jobs||[]).length?`<span class="ni-k">Job</span><span>${E(c.jobs.join(", "))}</span>`:""}</div>
+            <small>📱 ${(a.to||[]).length?E((a.to||[]).map(t=>t.phone).join(", ")):"No phone number on file"}</small></div>
+            <div>${sent[a.id]?`<span class="ni-ok">✓ Sent</span>`:`<button class="ni-b g" data-niedit>Edit</button><button class="ni-b" data-nisend ${(a.to||[]).length?"":"disabled"}>Text</button>`}</div><textarea data-nibody>${E(a.body||"")}</textarea></div>`; }).join(""):`<p class="ni-ok">✓ Every crew on today's jobs has inspected (or nothing is waiting).</p>`}`; }
   async function load(){ if(typeof PASS!=="undefined"&&!PASS){ setTimeout(load,2500); return; }
     try{ const r=await api("/api/agents"); const k="act:insp:"+dk(); A=(r.actions||[]).filter(a=>String(a.key||"").startsWith(k)); at=r.ranAt||Date.now(); err=""; }catch(e){ err="Couldn't load: "+(e.message||e); } paint(); }
   async function send(a,body){ const nums=(a.to||[]).map(t=>String(t.phone).replace(/[^\d+]/g,"")).filter(Boolean); if(!nums.length||!body) return toast("No number or message");

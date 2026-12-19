@@ -80,7 +80,7 @@ async function fleetAgent({ state, today, nowHM, site }) {
   let missed = [], crews = 0, missedCrews = [];
   if (nowHM >= "09:00") {
     try { const d = await fetchFleet("status", { date: today }, { maxAgeMs: 10 * 60e3 }); crews = (d.crews || []).length;
-      missedCrews = (d.crews || []).filter((c) => (c.trailer && !c.trailerInspected) || (c.truck && !/llc/i.test(c.truck) && !c.truckInspected)).map((c) => ({ lead: c.lead || "", units: [c.trailer && !c.trailerInspected ? c.trailer : "", c.truck && !/llc/i.test(c.truck) && !c.truckInspected ? c.truck : ""].filter(Boolean) }));
+      missedCrews = (d.crews || []).filter((c) => (c.trailer && !c.trailerInspected) || (c.truck && !/llc/i.test(c.truck) && !c.truckInspected)).map((c) => ({ lead: c.lead || "", truck: c.truck || "", trailer: c.trailer || "", truckOk: !!c.truckInspected, trailerOk: !!c.trailerInspected, units: [c.trailer && !c.trailerInspected ? c.trailer : "", c.truck && !/llc/i.test(c.truck) && !c.truckInspected ? c.truck : ""].filter(Boolean) }));
       missed = (d.crews || []).filter((c) => (c.trailer && !c.trailerInspected) || (c.truck && !/llc/i.test(c.truck) && !c.truckInspected)).map((c) => `${c.lead || "Crew"}: ${[c.trailer && !c.trailerInspected ? c.trailer : "", c.truck && !/llc/i.test(c.truck) && !c.truckInspected ? c.truck : ""].filter(Boolean).join(" & ")}`);
     } catch (e) {}
     if (missed.length && nowHM >= "10:00") findings.push({ key: `fleet:missed:${today}`, level: "info", title: `${plural(missed.length, "crew")} not inspected today`, text: missed.slice(0, 10).join("\n"), link: site + "/#inspect" });
@@ -90,7 +90,10 @@ async function fleetAgent({ state, today, nowHM, site }) {
     // skip a crew whose job is already done today: an inspection text then is just noise
     const f = firstName(m.lead).toLowerCase(), done = (state.jobs || []).filter((j) => j.date === today && firstName(j.lead).toLowerCase() === f);
     if (done.length && done.every((j) => j.stage === "Done")) continue;
-    actions.push({ key: `act:insp:${today}:${m.lead}`, title: `Text ${firstName(m.lead)}: ${m.units.join(" & ")} not inspected yet`, why: `It's after 10 AM and the Fleet App has no inspection today for ${m.units.join(" and ")}.`,
+    const mine = (state.jobs || []).filter((j) => j.date === today && [j.lead, j.lead2].some((l) => l && firstName(l).toLowerCase() === f));
+    const movers = [...new Set(mine.flatMap((j) => j.movers || []))].filter((n) => firstName(n).toLowerCase() !== f).slice(0, 8);
+    const crew = { lead: m.lead, truck: m.truck || "", trailer: m.trailer || "", truckOk: !!m.truckOk, trailerOk: !!m.trailerOk, movers, jobs: mine.map((j) => j.customer || "").filter(Boolean).slice(0, 3) };
+    actions.push({ crew, key: `act:insp:${today}:${m.lead}`, title: `Text ${firstName(m.lead)}: ${m.units.join(" & ")} not inspected yet`, why: `It's after 10 AM and the Fleet App has no inspection today for ${m.units.join(" and ")}.`,
       to: [who], body: `Hi ${firstName(m.lead)}, the Fleet App doesn't show an inspection yet today for ${m.units.join(" and ")}. Please do it as soon as you can safely stop. Thanks! - ${signOff(state)}`, link: site + "/#inspect" }); }
   // the inspection race: tell CHIEF (and you, in the next brief) whenever someone takes the lead this month
   let race = null; try { race = await inspRace(); } catch (e) {}
@@ -231,7 +234,7 @@ export async function runAgents(state, now = new Date()) {
         const fresh = [];
         for (const a of r.actions || []) {
           desk.actions = desk.actions || [];
-          if (desk.actions.some((x) => x.key === a.key)) continue;
+          { const ex = desk.actions.find((x) => x.key === a.key); if (ex) { if (a.crew && ex.status === "ready") ex.crew = a.crew; continue; } }
           const act = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), agent: id, status: "ready", ...a };
           desk.actions.unshift(act); fresh.push(act);
         }
