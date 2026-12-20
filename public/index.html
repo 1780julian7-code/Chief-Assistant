@@ -6152,7 +6152,7 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
     const all=jobs(), t=today(), tm=tomorrow();
     if(!crewDay){ const h=new Date().getHours(); crewDay=h>=15?tm:t; }
     // a "unit" is one job (both trucks of a 2-truck job count as one) or one Dispatch crew card; units with the same trucks and leads share a crew row
-    const crewsOn=k=>{ const day=all.filter(j=>j.date===k), seen=new Set(), units=[];
+    const crewsOn=k=>{ const ob=(window.__boardSeen||{})[k], day=all.filter(j=>j.date===k && !(ob && j.smNum && !ob.has(j.smNum) && !j.manualAdd)), seen=new Set(), units=[];
       day.filter(j=>j.lead||j.lead2).forEach(j=>{ if(seen.has(j.id)) return; const fam=[j,...day.filter(y=>isSib(j,y))]; fam.forEach(y=>seen.add(y.id));
         const cr=[]; fam.forEach(y=>crewsOf(y).forEach(c=>{ if((c.lead||c.truck) && !cr.some(z=>z.truck===c.truck&&z.lead===c.lead)) cr.push(c); }));
         cr.sort((a,b)=>(a.truck||"~").localeCompare(b.truck||"~",undefined,{numeric:true}));
@@ -6763,6 +6763,7 @@ ${text.slice(0,40000)}`;
       else if(truckCodes(n.truck).some(c=>!haveAll.includes(c))){ (o.more=o.more||[]).push({truck:n.truck,lead:n.lead||""}); o.split=true; o.trucks=Math.max(+o.trucks||0,2+o.more.length); }
       o.movers=[...new Set([...(o.movers||[]),...(n.movers||[])])];
       if(n.sm && smMin0(n.sm)>smMin0(o.sm)) o.sm=n.sm; });
+    if(rd.date && rows.filter(n=>n.smNum).length>=5){ window.__boardSeen=window.__boardSeen||{}; window.__boardSeen[rd.date]=new Set(rows.map(n=>n.smNum).filter(Boolean)); }
     rows.forEach(n=>{
       let j=jobs().find(x=>x.smNum===n.smNum) || jobs().find(x=>!x.smNum && x.customer && n.customer && x.customer.trim().toLowerCase()===n.customer.trim().toLowerCase() && x.date===n.date);
       if(!j){ j={id:newId(),added:Date.now(),source:"SmartMoving",status:"new",check:{},log:[],phone:"",email:""}; jobs().push(j); added++; } else updated++;
@@ -6908,7 +6909,8 @@ ${text.slice(0,40000)}`;
     // the lead by first name or nickname: "Fili" is STJ Filiberto Santos
     const isLead=(nm,lead)=>{ const f=first(lead).toLowerCase().replace(/\.$/,""); if(!f) return false; return nm.toLowerCase().split(/\s+/).some(w=>w===f||(f.length>=3&&w.startsWith(f))); };
     let n=0;
-    jobs().filter(j=>j.date===date && (j.customer||j.smNum) && !j.gone).forEach(j=>{
+    const onBoard=(window.__boardSeen||{})[date]; // only jobs SmartMoving's board shows for that day get crews (a leftover job must not pick up a truck's crew)
+    jobs().filter(j=>j.date===date && (j.customer||j.smNum) && !j.gone && !(onBoard && j.smNum && !onBoard.has(j.smNum))).forEach(j=>{
       const c1=truckCodes(j.truck||"")[0], c2=truckCodes(j.truck2||"")[0];
       const leads=[j.lead,j.lead2,...(j.more||[]).map(m=>m.lead)].filter(Boolean), notLd=x=>!leads.some(l=>isLead(x,l));
       const extra=(j.more||[]).map(m=>truckCodes(m.truck)[0]).filter(Boolean);
