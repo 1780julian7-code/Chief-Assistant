@@ -6821,7 +6821,7 @@ ${text.slice(0,40000)}`;
       try{ toast("❌ "+(j.customer||"#"+j.smNum)+" was cancelled in SmartMoving"); }catch(e){} }); });
     // a job that was on today's board and is gone from it (SmartMoving moved it to another day, or cancelled it):
     // after 3 board reads over 3+ minutes without it, take it off today. It comes back on its new day when SmartMoving shows it there.
-    if(rd.date && rd.date===today() && rows.filter(n=>n.smNum).length>=5){
+    if(rd.date && rd.date>=today() && rows.filter(n=>n.smNum).length>=5){ // today and upcoming days (e.g. tomorrow's board)
       const seenNums=new Set(rows.map(n=>n.smNum).filter(Boolean)), dayStart=new Date(); dayStart.setHours(0,0,0,0);
       jobs().filter(j=>j.date===rd.date && j.smNum && !seenNums.has(j.smNum) && j.boardAt && j.stage!=="Done").forEach(j=>{
         j.missCount=(j.missCount||0)+1; if(!j.missAt) j.missAt=Date.now();
