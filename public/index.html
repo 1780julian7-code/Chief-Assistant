@@ -6725,6 +6725,7 @@ ${text.slice(0,40000)}`;
       if(/^\+ ?Add Slot$/i.test(l)){ crew=null; job=null; mode="foot"; continue; }
       if(/^Unscheduled \(\d+\)$/i.test(l)){ mode="un"; crew=null; job=null; continue; }
       if(/^Cancelled \(\d+\)$/i.test(l)){ mode="cancel"; crew=null; job=null; continue; }
+      if(mode==="cancel" && HDR.test(l)) mode="board"; // a truck's header ends the Cancelled list: the jobs under it are live, not cancelled
       if(mode!=="un" && mode!=="cancel" && HDR.test(l)){
         const notes=[]; l.replace(/\*+([^*]+?)\*+/g,(m0,a)=>{ notes.push(a.trim()); return ""; });
         const label=l.replace(/\*+[^*]*\*+/g," ").replace(/\*+/g," ").replace(/\s*-\s*warehouse use\b.*$/i,"").replace(/\s*-\s*do not book\b.*$/i,"").replace(/\s+/g," ").trim();
@@ -6764,7 +6765,9 @@ ${text.slice(0,40000)}`;
           truck:c.trls[0]||"", truck2:c.trls[1]||"", more, lead, lead2, movers:mem.slice(), trucks:j.tn||c.trls.length||1, hours:j.hours?String(j.hours):"", type,
           notes:[size,...j.notes,c.note?"Crew note: "+c.note:""].filter(Boolean).join(" · "), sm:j.sm||"", fromBoard:true}); });
     });
-    return {date, rows:out, cancelled:[...new Set(cancelled)]};
+    // a job that is on a truck in this same read is not cancelled: a half-drawn page can put live jobs under the "Cancelled" heading
+    const onBoard=new Set(out.map(r=>r.smNum).filter(Boolean));
+    return {date, rows:out, cancelled:[...new Set(cancelled)].filter(no=>!onBoard.has(no))};
   }
   // put a read board into CHIEF: jobs get their crew straight from the board
   const hasStreet=a=>/^\s*\d{1,6}[A-Za-z]?\s+\S/.test(String(a||""));
@@ -6835,7 +6838,7 @@ ${text.slice(0,40000)}`;
       if(n.sm && n.sm!==j.smStatus && !older){ j.smStatus=n.sm; const st=smStage(n.sm); if(!(j.stage==="Done" && st!=="Done") && setStage(j,st,n.sm)) changes.push({id:j.id,who:j.customer||("#"+j.smNum),truck:[j.truck,(j.lead||"").split(" ")[0]].filter(Boolean).join(" "),s:st,raw:n.sm}); }
     });
     // jobs in SmartMoving's "Cancelled" list for this day: mark them so CHIEF (and the phone alert) know
-    (rd.cancelled||[]).forEach(no=>{ jobs().filter(j=>j.smNum===no && !j.smCancelled).forEach(j=>{
+    (rd.cancelled||[]).forEach(no=>{ jobs().filter(j=>j.smNum===no && !j.smCancelled && (!rd.date || !j.date || j.date===rd.date)).forEach(j=>{
       j.smCancelled={at:Date.now(),date:rd.date||j.date||""}; j.edited=Date.now();
       (j.log=j.log||[]).push({t:Date.now(),m:"❌ Cancelled in SmartMoving"+(rd.date?" (was on "+rd.date+")":"")});
       try{ toast("❌ "+(j.customer||"#"+j.smNum)+" was cancelled in SmartMoving"); }catch(e){} }); });
