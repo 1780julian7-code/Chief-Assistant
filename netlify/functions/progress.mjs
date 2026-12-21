@@ -200,6 +200,27 @@ export default async (req) => {
   // GET
   const qs = new URL(req.url).searchParams;
   if (qs.get("attcheck")) { const d = /^\d{4}-\d{2}-\d{2}$/.test(qs.get("attcheck")) ? qs.get("attcheck") : dateToLocal(new Date()).slice(0, 10); return json(await attendanceCheck(d)); }
+  // Jobs a person worked, from CHIEF's SmartMoving jobs (crew history + today's board), for the "Add a claim" pick list. Read only.
+  if (qs.get("smjobs")) {
+    const want = String(qs.get("names") || "").split("|").map((n) => nk(n)).filter(Boolean).slice(0, 8);
+    const hit = (n) => { const k = nk(n); if (!k) return false; return want.some((w) => w === k || (!w.includes(" ") || !k.includes(" ")) && w.split(" ")[0] === k.split(" ")[0]); };
+    let state = { jobs: [] }; try { ({ state } = await loadState()); } catch (e) {}
+    const hist = await crewHistory().catch(() => ({})), today = dateToLocal(new Date()).slice(0, 10), st = strongStore();
+    // customer names CHIEF has seen for each SmartMoving job number (kept apart from the crew history, which other features share)
+    const names = (await st.get("job-customers", { type: "json" })) || {}; let ch = false;
+    for (const j of state.jobs || []) { const b = String(j.smNum || "").split("-")[0]; if (b && j.customer && names[b] !== s(j.customer, 80)) { names[b] = s(j.customer, 80); ch = true; } }
+    if (ch) { try { await st.setJSON("job-customers", names); } catch (e) {} }
+    const cd = await claimsData().catch(() => ({ sm: { claims: [] } }));
+    for (const c of (cd.sm && cd.sm.claims) || []) { const b = String(c.ref || "").split("-")[0]; if (b && c.claimant && !names[b]) names[b] = s(c.claimant, 80); }
+    const seen = new Map();
+    const take = (j, cust) => { if (!j || !j.smNum || !j.date || j.date > today) return;
+      const leads = [j.lead, j.lead2, ...(j.more || []).map((m) => m && m.lead)].filter(Boolean), crew = [...new Set([...leads, ...(j.movers || [])])];
+      if (!crew.some(hit)) return;
+      seen.set(j.smNum + "|" + j.date, { num: String(j.smNum), date: j.date, type: j.type || "", customer: cust || names[String(j.smNum).split("-")[0]] || "", lead: leads[0] || "", crew, asLead: leads.some(hit) }); };
+    for (const list of Object.values(hist)) for (const j of list || []) take(j);
+    for (const j of state.jobs || []) take(j, j.customer);
+    return json({ jobs: [...seen.values()].sort((a, b) => b.date.localeCompare(a.date) || b.num.localeCompare(a.num)).slice(0, 60) });
+  }
   const url = new URL(req.url);
   if (url.pathname.endsWith("/face")) { const id = s(url.searchParams.get("id"), 20); const d = id ? await st.get("emp-face:" + id, { type: "json" }) : null; return d ? json({ data: d.data }) : json({ error: "not found" }, 404); }
   if (url.pathname.endsWith("/doc")) { const id = s(url.searchParams.get("id"), 20); const d = id ? await st.get("emp-doc:" + id, { type: "json" }) : null; return d ? json({ data: d.data }) : json({ error: "not found" }, 404); }

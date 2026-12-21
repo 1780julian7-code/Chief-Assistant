@@ -10078,13 +10078,31 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
     const ST=["Open","In progress","Awaiting repairs","Settled","Closed","Denied"];
     document.body.insertAdjacentHTML("beforeend",`<div id="clmDlg" data-keep-light style="position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:16px"><div data-clmbox="${E(c?c.key:"")}" style="background:#fff;color:#191717;border-radius:16px;padding:18px 20px;width:min(520px,100%);max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.4)">
       <h3 style="margin:0 0 4px;font:800 19px Arial,sans-serif;color:#191717">${ed?"✎ Edit claim":"＋ Add a claim"}</h3>
+      ${ed?"":`<label style="display:block;margin:8px 0 2px;font-weight:700;font-size:13px">Fill in from SmartMoving</label><select id="cfPick" style="width:100%;border:1.5px solid #cfcfd6;border-radius:9px;padding:8px 10px;font:inherit;color:#191717;background:#fff"><option value="">Pick a job or a SmartMoving claim, or type it in below</option>${(()=>{ const mineP=n=>same(n,p.name)||(p.alias||[]).some(a=>same(a,n)); const sm=(D.claims||[]).filter(x=>x.kind==="sm"&&!(x.people||[]).some(mineP)).sort((a,b)=>String(b.received||b.date||"").localeCompare(String(a.received||a.date||""))).slice(0,40);
+          return sm.length?`<optgroup label="SmartMoving claims not on ${E(p.name.split(" ")[0])}'s file">${sm.map(x=>`<option value="c:${E(x.key)}">${E([x.customer,x.num,x.ref?"Job #"+x.ref:"",x.status].filter(Boolean).join(" · "))}</option>`).join("")}</optgroup>`:""; })()}<optgroup id="cfPickJobs" label="Jobs ${E(p.name.split(" ")[0])} worked (loading…)"></optgroup></select>
+        <div id="cfPickNote" style="display:none;margin:6px 0 0;padding:8px 10px;border-radius:9px;background:#fff4e5;color:#7a4a00;font-size:12.5px"></div>`}
       ${mine?"":`<p style="margin:0 0 6px;color:#55555c;font-size:13px">This claim comes from ${c.kind==="fleet"?"Peter's Fleet App":"SmartMoving"}. Its customer, job and status stay as they are there; here you can change who did it and add an amount and a note for CHIEF.</p>`}
       ${mine?f("Customer","cfCust",c&&c.customer,"Customer name")+f("Claim number (optional)","cfNum",c&&c.num!=="Added in CHIEF"?c.num:"","e.g. C151181-01")+f("Job #","cfRef",c&&c.ref,"SmartMoving job number")+f("Date","cfDate",c?c.date:new Date().toLocaleDateString("en-CA",{timeZone:"America/Chicago"}),"","date")
         +`<label style="display:block;margin:8px 0 2px;font-weight:700;font-size:13px">Status</label><select id="cfStat" style="width:100%;border:1.5px solid #cfcfd6;border-radius:9px;padding:8px 10px;font:inherit;color:#191717;background:#fff">${ST.concat(c&&c.status&&!ST.includes(c.status)?[c.status]:[]).map(x=>`<option ${(c?c.status:"Open")===x?"selected":""}>${E(x)}</option>`).join("")}</select>`
         +`<label style="display:block;margin:8px 0 2px;font-weight:700;font-size:13px">Items damaged (one per line)</label><textarea id="cfItems" rows="3" style="width:100%;box-sizing:border-box;border:1.5px solid #cfcfd6;border-radius:9px;padding:8px 10px;font:inherit;color:#191717;background:#fff">${E(c?(c.items||[]).join("\n"):"")}</textarea>`:""}
       ${f("Crew lead","cfLead",ld,"Crew lead's name")+f("Other crew (separate with commas)","cfCrew",ppl.filter(n=>n!==ld).join(", "),"Movers on the job")+f("Amount claimed ($)","cfAmt",c&&+c.amount?c.amount:"","0","text")}
       <label style="display:block;margin:8px 0 2px;font-weight:700;font-size:13px">Note</label><textarea id="cfNote" rows="2" style="width:100%;box-sizing:border-box;border:1.5px solid #cfcfd6;border-radius:9px;padding:8px 10px;font:inherit;color:#191717;background:#fff">${E(c&&c.note||"")}</textarea>
-      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button data-clmcancel style="border:1.5px solid #cfcfd6;background:#fff;color:#191717;border-radius:999px;padding:8px 16px;font-weight:800;cursor:pointer">Cancel</button><button data-clmsave style="border:0;background:#c8102e;color:#fff;border-radius:999px;padding:8px 18px;font-weight:800;cursor:pointer">Save claim</button></div></div></div>`); }
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button data-clmcancel style="border:1.5px solid #cfcfd6;background:#fff;color:#191717;border-radius:999px;padding:8px 16px;font-weight:800;cursor:pointer">Cancel</button><button data-clmsave style="border:0;background:#c8102e;color:#fff;border-radius:999px;padding:8px 18px;font-weight:800;cursor:pointer">Save claim</button></div></div></div>`);
+    if(!ed) pickJobs(p); }
+  let PJ=[];
+  async function pickJobs(p){ const g=document.getElementById("cfPickJobs"), fn=p.name.split(" ")[0]; PJ=[];
+    try{ const r=await api("/api/progress?smjobs=1&names="+encodeURIComponent([p.name,...(p.alias||[])].join("|"))); PJ=(r&&r.jobs)||[]; }catch(e){}
+    if(!g||!g.isConnected) return; g.label=PJ.length?"Jobs "+fn+" worked":"No SmartMoving jobs found for "+fn;
+    g.innerHTML=PJ.map((j,i)=>`<option value="j:${i}">${E([new Date(j.date+"T12:00").toLocaleDateString([],{month:"short",day:"numeric"}),"Job #"+j.num,j.customer,j.type,j.asLead?"as lead":""].filter(Boolean).join(" · "))}</option>`).join(""); }
+  document.addEventListener("change",e=>{ const sel=e.target; if(!sel||sel.id!=="cfPick") return; const dlg=document.getElementById("clmDlg"); if(!dlg) return;
+    const box=dlg.querySelector("[data-clmbox]"), note=document.getElementById("cfPickNote"), set=(id,v)=>{ const el=document.getElementById(id); if(el&&v!=null) el.value=v; }, lock=on=>["cfCust","cfNum","cfRef","cfDate","cfStat","cfItems"].forEach(id=>{ const el=document.getElementById(id); if(el){ el.disabled=on; el.style.opacity=on?".6":""; } });
+    const p=people().find(x=>x.key===open), fn=p?p.name.split(" ")[0]:"them", v=sel.value; delete box.dataset.smkey; note.style.display="none"; lock(false); if(!v||!p) return;
+    if(v.startsWith("j:")){ const j=PJ[+v.slice(2)]; if(!j) return; const ld=j.lead||p.name;
+      set("cfRef",j.num); set("cfDate",j.date); if(j.customer) set("cfCust",j.customer); set("cfLead",ld); set("cfCrew",j.crew.filter(n=>n!==ld).join(", "));
+      return; }
+    const c=(D.claims||[]).find(x=>x.key===v.slice(2)); if(!c) return; const ppl=[...new Set([...(c.people||[]),p.name])], ld=(c.leads||[])[0]||ppl[0];
+    set("cfCust",c.customer); set("cfNum",c.num); set("cfRef",c.ref); set("cfItems",(c.items||[]).join("\n")); set("cfAmt",+c.amount?c.amount:""); set("cfLead",ld); set("cfCrew",ppl.filter(n=>n!==ld).join(", "));
+    box.dataset.smkey=c.key; lock(true); note.textContent="This claim is already in SmartMoving, so saving adds it to "+fn+"'s file (no copy is made). Its customer, job and status stay as SmartMoving has them."; note.style.display="block"; });
   document.addEventListener("click",async e=>{
     const t=e.target; if(!t.closest||!(t.closest("#prBox")||t.closest("#clmDlg"))) return;
     const p=people().find(x=>x.key===open); if(!p) return; const by=(state.settings&&state.settings.name)||"Dispatch", fn=p.name.split(" ")[0];
@@ -10094,7 +10112,8 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
     if(dlgEl&&(t===dlgEl||t.closest("[data-clmcancel]"))){ dlgEl.remove(); return; }
     if(dlgEl&&t.closest("[data-clmsave]")){ const box=dlgEl.querySelector("[data-clmbox]"), key=box.dataset.clmbox, c=key?(D.claims||[]).find(x=>x.key===key):null, v=id=>((document.getElementById(id)||{}).value||"").trim();
       const lead=v("cfLead"), crew=[...new Set([lead,...v("cfCrew").split(",").map(x=>x.trim())].filter(Boolean))];
-      let body; if(!c||c.kind==="manual"){ if(!v("cfCust")&&!v("cfRef")){ toast("Type the customer or the job number"); return; }
+      let body; if(!c&&box.dataset.smkey){ body={by,claimEdit:{key:box.dataset.smkey,people:crew.includes(p.name)?crew:[...crew,p.name],lead,amount:v("cfAmt"),note:v("cfNote")}}; }
+        else if(!c||c.kind==="manual"){ if(!v("cfCust")&&!v("cfRef")){ toast("Type the customer or the job number"); return; }
           body={by,manualClaim:{id:c?c.id:"",customer:v("cfCust"),num:v("cfNum"),ref:v("cfRef"),date:v("cfDate"),status:v("cfStat"),items:v("cfItems").split("\n"),amount:v("cfAmt"),people:crew,lead,note:v("cfNote")}}; }
         else body={by,claimEdit:{key,people:crew,lead,amount:v("cfAmt"),note:v("cfNote")}};
       const sb=t.closest("[data-clmsave]"); sb.disabled=true; sb.textContent="Saving…";
