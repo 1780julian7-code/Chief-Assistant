@@ -158,6 +158,38 @@ export default async (req) => {
     if (b.attOk && b.attOk.date && b.attOk.name) { P.attOk = P.attOk || {}; const d = s(b.attOk.date, 10); (P.attOk[d] = P.attOk[d] || []).push(s(b.attOk.name, 60));
       for (const k of Object.keys(P.attOk)) if (k < dateToLocal(new Date(Date.now() - 60 * 864e5)).slice(0, 10)) delete P.attOk[k];
       await st.setJSON(KEY, P); return json({ ok: true }); }
+    // claims added, edited or removed by hand on a crew member's profile.
+    //   {manualClaim:{id?, customer, num, ref, date, status, items, amount, people, lead, note}} → add or edit a claim CHIEF keeps itself
+    //   {claimEdit:{key, people, lead, amount, note}}  → change who did a SmartMoving / Fleet App claim, its amount and note
+    //   {claimRemove:{key, people, lead}}              → take it off someone's file (people left on it); a hand-added claim with nobody left is deleted
+    // SmartMoving and the Fleet App are never changed: their claims only get CHIEF's own notes on top.
+    const names = (x) => (Array.isArray(x) ? x : []).map((n) => s(n, 60)).filter(Boolean).slice(0, 12);
+    const amt = (v) => { const n = +String(v == null ? "" : v).replace(/[^\d.]/g, ""); return n > 0 ? Math.round(n * 100) / 100 : 0; };
+    if (b.manualClaim && typeof b.manualClaim === "object") {
+      const m = b.manualClaim, MC = (await st.get("claims-manual", { type: "json" })) || {};
+      const id = m.id && MC[s(m.id, 20)] ? s(m.id, 20) : crypto.randomUUID().slice(0, 12), was = MC[id] || {};
+      const people = names(m.people); if (!s(m.customer, 80) && !s(m.ref, 20)) return json({ error: "add the customer or the job number" }, 400);
+      MC[id] = { id, customer: s(m.customer, 80), num: s(m.num, 30), ref: s(m.ref, 20), date: /^\d{4}-\d{2}-\d{2}$/.test(m.date || "") ? m.date : dateToLocal(new Date()).slice(0, 10),
+        status: s(m.status, 40) || "Open", items: (Array.isArray(m.items) ? m.items : String(m.items || "").split(/\n/)).map((x) => s(x, 160)).filter(Boolean).slice(0, 12),
+        amount: amt(m.amount), people, lead: s(m.lead, 60) || people[0] || "", note: s(m.note, 600), by: was.by || s(b.by, 40), at: was.at || Date.now(), edited: was.at ? Date.now() : undefined };
+      await st.setJSON("claims-manual", MC); return json({ ok: true, claim: MC[id] });
+    }
+    if (b.claimEdit && b.claimEdit.key) {
+      const k = s(b.claimEdit.key, 60), e = b.claimEdit;
+      if (k.startsWith("mn:")) return json({ error: "use manualClaim for claims added by hand" }, 400);
+      if (Array.isArray(e.people)) P.links[k] = { people: names(e.people), lead: s(e.lead, 60), at: Date.now(), manual: true };
+      P.claimEdits = P.claimEdits || {}; P.claimEdits[k] = { amount: amt(e.amount), note: s(e.note, 600), at: Date.now(), by: s(b.by, 40) };
+      if (!P.claimEdits[k].amount && !P.claimEdits[k].note) delete P.claimEdits[k];
+      await st.setJSON(KEY, P); return json({ ok: true });
+    }
+    if (b.claimRemove && b.claimRemove.key) {
+      const k = s(b.claimRemove.key, 60), left = names(b.claimRemove.people), lead = s(b.claimRemove.lead, 60);
+      if (k.startsWith("mn:")) { const MC = (await st.get("claims-manual", { type: "json" })) || {}, id = k.slice(3);
+        if (MC[id]) { if (left.length) { MC[id].people = left; MC[id].lead = left.includes(MC[id].lead) ? MC[id].lead : lead || left[0]; } else delete MC[id]; await st.setJSON("claims-manual", MC); }
+        return json({ ok: true, deleted: !left.length }); }
+      P.links[k] = { people: left, lead: left.includes(lead) ? lead : left[0] || "", at: Date.now(), manual: true };
+      await st.setJSON(KEY, P); return json({ ok: true });
+    }
     if (b.claim) {
       P.links[s(b.claim, 60)] = { people: (b.people || []).map((x) => s(x, 60)).filter(Boolean).slice(0, 12), lead: s(b.lead, 60), at: Date.now(), manual: true };
       await st.setJSON(KEY, P); return json({ ok: true, link: P.links[s(b.claim, 60)] });
@@ -203,6 +235,11 @@ export default async (req) => {
     for (const c of claims) { const prev = arch[c.key]; if (!prev || JSON.stringify(prev) !== JSON.stringify(c)) { arch[c.key] = c; ch = true; } }
     for (const [k, c] of Object.entries(arch)) if (!seen.has(k)) { const link = (P.links || {})[k]; claims.push(link ? { ...c, people: link.people, leads: [link.lead].filter(Boolean), manual: true, archived: true } : { ...c, archived: true }); }
     if (ch) await st.setJSON("claims-archive", arch); } catch (e) {}
+  // your own changes on SmartMoving / Fleet App claims (amount, note), then the claims you added by hand
+  for (const c of claims) { const e = (P.claimEdits || {})[c.key]; if (e) { if (e.amount) c.amount = e.amount; if (e.note) c.note = e.note; c.edited = true; } }
+  try { const MC = (await st.get("claims-manual", { type: "json" })) || {};
+    for (const m of Object.values(MC)) claims.push({ key: "mn:" + m.id, kind: "manual", id: m.id, num: m.num || "Added in CHIEF", customer: m.customer, ref: m.ref, received: m.date, date: m.date, status: m.status,
+      items: m.items || [], amount: m.amount || 0, people: m.people || [], leads: [m.lead].filter(Boolean), manual: true, note: m.note || "", by: m.by || "" }); } catch (e) {}
   const reviews = Object.values((await st.get("reviews", { type: "json" })) || {}).map((r) => ({ name: r.name, date: r.date, stars: r.stars, source: r.source, job: r.job, crew: r.crew || [], text: (r.text || "").slice(0, 300) }));
   return json({ store: P, days, claims, reviews, stages: STAGES, scoring: Object.assign({ days: 90, weights: DEF_W, tiers: { gold: 85, silver: 70, bronze: 55 } }, P.scoring || {}), roster: (state.crew || []).map((c) => ({ name: c.name, short: c.short || "", role: c.role || "", company: c.company || "" })) });
 };
