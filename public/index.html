@@ -6934,6 +6934,15 @@ ${text.slice(0,40000)}`;
   function takeCrewNames(names){ if(!Array.isArray(names)||!names.length) return; const st=state.settings||(state.settings={});
     const had=new Set((st.smPeople||[]).map(pnorm)); const fresh=names.map(pnorm).filter(p=>p&&!had.has(p)); if(!fresh.length) return;
     st.smPeople=[...had,...fresh].slice(-300); const n=mergePeople(fresh); save(); paint(); if(n) say(n+" crew name"+(n>1?"s":"")+" updated from SmartMoving"); }
+  // CHIEF Customer Texts extension: today's job statuses straight from SmartMoving every minute (works whatever SmartMoving page is open)
+  window.addEventListener("message",e=>{ const d=e.data; if(!d||d.source!=="firehouse-ext"||d.type!=="sm-status"||e.origin!==location.origin||!Array.isArray(d.jobs)) return;
+    const day=String(d.date||""); let n=0; const changes=[];
+    d.jobs.forEach(x=>{ const raw=x.status?String(x.status)+(x.at?" @ "+x.at:""):""; if(!raw) return;
+      jobs().filter(j=>j.smNum===x.num && (!day||j.date===day) && !j.smCancelled).forEach(j=>{ if(raw===j.smStatus) return; j.smStatus=raw; const st=smStage(raw);
+        if(st && !(j.stage==="Done"&&st!=="Done") && setStage(j,st,raw)){ n++; changes.push((j.customer||"#"+j.smNum)+": "+st); }
+        else j.edited=Date.now(); }); });
+    try{ const L=live(); L.statusAt=Date.now(); }catch(err){}
+    if(n){ save(); try{ paint(); }catch(err){} } });
   window.chiefExt=()=>extSeen; let extSeen=null; // this browser's Firehouse extension (null until it answers)
   { let lastAsk=0; const ask=()=>{ if(Date.now()-lastAsk<60000) return; lastAsk=Date.now(); try{ window.postMessage({source:"firehouse-app",type:"read-now"},"*"); }catch(e){} };
     document.addEventListener("visibilitychange",()=>{ if(!document.hidden) ask(); }); window.addEventListener("focus",ask); setTimeout(ask,4000); }
