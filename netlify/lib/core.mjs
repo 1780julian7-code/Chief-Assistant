@@ -489,6 +489,7 @@ export function inBackground(context, work) {
 // mode per category: "ring" = phone alert now · "quiet" = Alerts page + hourly brief only · "off" = Alerts page only
 export const ALERT_CATS = [
   ["job", "Job status changes", "Crew en route, crew done, jobs added, cancelled or rescheduled", "ring"],
+  ["eta", "Crew ETA texts to customers", "The on-the-way text with the ETA (and the arrived text) SmartMoving sends the customer when the crew taps En Route", "ring"],
   ["jobstep", "Job steps in between", "Arrived, loading and unloading (so you don't get unloading and then done for the same job)", "off"],
   ["help", "Crew needs help", "A crew asking for help or another truck in a check-in", "ring"],
   ["claim", "New claims", "A new damage claim comes in", "ring"],
@@ -515,6 +516,7 @@ export function alertCat(kind, title) {
   if (k === "bol-done") return "boldone";
   if (k === "bol") return "bol";
   if (k === "jobstep") return "jobstep";
+  if (k === "eta") return "eta";
   if (/needs help|another truck|extra truck|⚠ Check-in|🚨/i.test(t)) return "help";
   if (/^(Reminder|Daily duty|Coming up|Tomorrow -|Time to send an email)\b/i.test(t)) return "mine";
   if ((k === "agent-fleet" && /not inspected/i.test(t)) || (k === "agent-dispatch" && /not en route/i.test(t))) return "insp";
@@ -773,6 +775,11 @@ export function jobChanges(before, after) {
       const doneTxt = `✅ ${names.length ? names.join(" & ") + (names.length > 1 ? " are" : " is") : (trks || "The crew") + " is"} done with ${who(j)}${trks && names.length ? " · " + trks : ""}`;
       out.push({ ...base, kind: "status", status: j.stage, was: o.stage || "", lead: names.join(" & "), text: j.stage === "Done" ? doneTxt : `🚚 ${who(j)}: ${j.smStatus ? String(j.smStatus) : j.stage}${j.lead ? " · " + [j.truck, String(j.lead).split(" ")[0]].filter(Boolean).join(" ") : ""}` });
     }
+    // the crew tapped En Route and SmartMoving texted the customer their ETA ("will arrive in about 20 minutes")
+    if (j.arrSms && j.arrSms.at && !(o.arrSms && o.arrSms.at === j.arrSms.at)) { const names = [...new Set(trucksOf(j).map(([t, l]) => leadFirst(l)).filter(Boolean))].join(" & ") || "The crew", trks = trucksOf(j).map(([t]) => t).filter(Boolean).join(" & ");
+      out.push({ ...base, kind: "eta", lead: names, eta: j.arrSms.eta || "", text: `📱 ${names} texted ${j.customer || "the customer"}${j.smNum ? " #" + j.smNum : ""} at ${j.arrSms.at}: on the way${j.arrSms.min != null ? `, about ${j.arrSms.min} min` : ""}${j.arrSms.eta ? ` (ETA ${j.arrSms.eta})` : ""}${trks ? " · " + trks : ""}` }); }
+    if (j.hereSms && j.hereSms.at && !(o.hereSms && o.hereSms.at === j.hereSms.at)) { const names = [...new Set(trucksOf(j).map(([t, l]) => leadFirst(l)).filter(Boolean))].join(" & ") || "The crew";
+      out.push({ ...base, kind: "eta", lead: names, here: true, text: `📍 ${names} texted ${j.customer || "the customer"}${j.smNum ? " #" + j.smNum : ""} at ${j.hereSms.at}: crew has arrived` }); }
     if (crewKey(o) !== crewKey(j)) out.push({ ...base, kind: "crew", crew: crewLine(j), was: crewLine(o), text: `👥 ${who(j)} crew: ${crewLine(j) || "none"}` });
   }
   for (const o of A.values()) if (days.has(o.date)) out.push({ t, id: o.id, smNum: o.smNum || "", customer: o.customer || "", date: "", kind: "removed", from: o.date, text: `🗑 ${who(o)} removed from ${dayName(o.date)}` });
@@ -786,7 +793,8 @@ export async function announceJobChanges(events, settings = {}) {
   try { const feed = await jobChangeFeed(); await setJSON("job-changes", [...events.slice().reverse(), ...feed].slice(0, 300)); } catch (e) {}
   // in-between steps (arrived, loading, unloading) don't ring on their own: one alert when the crew leaves, one when they're done
   const all = events.filter((e) => want(e.kind)), step = (e) => e.kind === "status" && /^(Arrived|Loading|Unloading|At Origin|At Destination|In Transit)$/i.test(String(e.status || "").trim());
-  const steps = all.filter(step), mine = all.filter((e) => !step(e));
+  const etas = all.filter((e) => e.kind === "eta"), steps = all.filter(step), mine = all.filter((e) => !step(e) && e.kind !== "eta");
+  if (etas.length && process.env.NTFY_TOPIC) { try { await notify({ kind: "eta", title: etas.length === 1 ? (etas[0].here ? `📍 ${etas[0].lead} arrived` : `📱 ${etas[0].lead} on the way${etas[0].eta ? " · ETA " + etas[0].eta : ""}`) : `📱 ${etas.length} customer texts`, message: etas.slice(0, 10).map((e) => e.text).join("\n") }); } catch (e) {} }
   if (steps.length && process.env.NTFY_TOPIC) { try { await notify({ kind: "jobstep", title: steps.length === 1 ? "Job step" : `${steps.length} job steps`, message: steps.slice(0, 10).map((e) => e.text).join("\n") }); } catch (e) {} }
   if (mine.length && process.env.NTFY_TOPIC) {
     const kinds = new Set(mine.map((e) => e.kind));
