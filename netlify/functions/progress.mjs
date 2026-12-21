@@ -176,21 +176,27 @@ export default async (req) => {
   const [P, { days }, cd] = await Promise.all([load(), crewDays(), claimsData()]);
   let state = { jobs: [], crew: [] }; try { ({ state } = await loadState()); } catch (e) {}
   const hist = await crewHistory().catch(() => ({}));
-  const refs = (cd.sm.claims || []).map((c) => c.ref);
+  // job numbers from SmartMoving claims and from the Fleet App's crew reports, so both find the crew that did the job
+  const refs = [...(cd.sm.claims || []).map((c) => c.ref), ...(cd.fleet || []).map((f) => f.jobNum || f.job || "")];
+  const crewOf = (js) => js.flatMap((j) => [[j.lead, true], [j.lead2, true], ...(j.more || []).map((m) => [m.lead, true]), ...(j.movers || []).map((m) => [m, false])]).filter(([n]) => n);
+  const money = (items) => Math.round(items.reduce((t, i) => t + (+String((i && i.amount) || "").replace(/[^\d.]/g, "") || 0), 0));
   const jobs = claimJobs(state, refs, hist);
   const claims = [];
   for (const c of cd.sm.claims || []) {
     const key = "sm:" + c.num, link = (P.links || {})[key], js = jobs[String(c.ref || "").split("-")[0]] || [];
-    const auto = js.flatMap((j) => [[j.lead, true], [j.lead2, true], ...(j.more || []).map((m) => [m.lead, true]), ...(j.movers || []).map((m) => [m, false])]).filter(([n]) => n);
-    claims.push({ key, kind: "sm", num: c.num, customer: c.claimant, ref: c.ref, received: c.received, status: c.status, lifecycle: c.lifecycle, date: (js[0] && js[0].date) || "",
+    const auto = crewOf(js);
+    claims.push({ key, kind: "sm", id: c.id || "", num: c.num, customer: c.claimant, amount: money((cd.details[c.id] || {}).items || []), ref: c.ref, received: c.received, status: c.status, lifecycle: c.lifecycle, date: (js[0] && js[0].date) || "",
       people: link ? link.people : [...new Set(auto.map(([n]) => n))], leads: link ? [link.lead].filter(Boolean) : [...new Set(auto.filter(([, l]) => l).map(([n]) => n))], manual: !!(link && link.manual),
       items: ((cd.details[c.id] || {}).items || []).map((i) => [i.item || i.commodity, i.damage].filter(Boolean).join(" — ")).slice(0, 6) });
   }
   for (const f of cd.fleet || []) {
     const key = "fl:" + (f.id || f.at), link = (P.links || {})[key];
-    const crew = [].concat(f.crew || []).filter(Boolean);
-    claims.push({ key, kind: "fleet", num: "Crew report", customer: f.customer || f.claimant || "", ref: f.jobNum || "", received: f.at ? dateToLocal(new Date(f.at)).slice(0, 10) : "", status: f.officeStatus || f.status || "", date: f.at ? dateToLocal(new Date(f.at)).slice(0, 10) : "",
-      people: link ? link.people : crew, leads: link ? [link.lead].filter(Boolean) : crew.slice(0, 1), manual: !!(link && link.manual), items: [].concat(f.items || []).map((i) => typeof i === "string" ? i : [i.item, i.damage].filter(Boolean).join(" — ")).slice(0, 6) });
+    // the crew on the report, or else everyone on the job it names (same as SmartMoving claims)
+    let crew = [].concat(f.crew || []).map((x) => typeof x === "string" ? x : (x && (x.name || x.lead)) || "").filter(Boolean), leads = crew.slice(0, 1);
+    if (!crew.length) { const js = jobs[String(f.jobNum || f.job || "").split("-")[0]] || [], auto = crewOf(js); crew = [...new Set(auto.map(([n]) => n))]; leads = [...new Set(auto.filter(([, l]) => l).map(([n]) => n))]; }
+    claims.push({ key, kind: "fleet", num: "Crew report", customer: f.customer || f.claimant || "", ref: f.jobNum || f.job || "", received: f.at ? dateToLocal(new Date(f.at)).slice(0, 10) : "", status: f.officeStatus || f.status || "", date: f.at ? dateToLocal(new Date(f.at)).slice(0, 10) : "",
+      amount: money([].concat(f.items || []).filter((i) => i && typeof i === "object")),
+      people: link ? link.people : crew, leads: link ? [link.lead].filter(Boolean) : leads, manual: !!(link && link.manual), items: [].concat(f.items || []).map((i) => typeof i === "string" ? i : [i.item, i.damage].filter(Boolean).join(" — ")).slice(0, 6) });
   }
   // every claim ever seen is kept here, so a crew member's file still has it after SmartMoving or the Fleet App drop it
   try { const arch = (await st.get("claims-archive", { type: "json" })) || {}; let ch = false; const seen = new Set(claims.map((c) => c.key));
