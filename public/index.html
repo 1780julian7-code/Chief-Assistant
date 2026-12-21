@@ -3723,17 +3723,35 @@ body.bubble-mode .brand::before{width:36px!important;height:36px!important}
         <div><div class="ctName">${esc(name||"Contact")}</div><div class="ctNum">${esc(pretty(phone))}</div></div>
         <div class="ctRow"><a class="btn" data-direct="1" href="tel:${esc(num)}" target="_blank" rel="noopener">📞 CALL</a><button type="button" class="btn ghost" data-ctcopy="num">COPY NUMBER</button></div>
         <div class="field" style="margin:0"><label>Text message</label><textarea id="ctMsg">${esc(msg)}</textarea></div>
-        <div class="ctRow"><a class="btn" id="ctSms" data-direct="1" target="_blank" rel="noopener">💬 TEXT FROM PHONE</a><button type="button" class="btn ghost" data-ctcopy="msg">COPY MESSAGE</button></div>
+        <div class="ctRow"><a class="btn" id="ctSms" data-direct="1" target="_blank" rel="noopener">💬 TEXT (PHONE LINK)</a><button type="button" class="btn ghost" data-ctcopy="msg">COPY MESSAGE</button></div>
         <div class="ctQR"><figure><div class="qr" id="qrCall"></div>SCAN TO CALL</figure><figure><div class="qr" id="qrText"></div>SCAN TO TEXT</figure></div>
         <div class="ctNote">On claude.ai, phone links can be blocked inside the page. If CALL or TEXT doesn't open your phone app, scan a code with your phone's camera or copy the number. On your phone, the Netlify version of CHIEF opens calls and texts directly.</div>
       </div>`);
     const ta=document.getElementById("ctMsg"), sms=document.getElementById("ctSms");
-    const upd=()=>{ const body=ta.value; sms.href=`sms:${num}?&body=${encodeURIComponent(body)}`; clearTimeout(upd.t); upd.t=setTimeout(()=>drawQR(document.getElementById("qrText"),`SMSTO:${num}:${body}`),300); };
+    const upd=()=>{ const body=ta.value; sms.href=smsHref(num,body); clearTimeout(upd.t); upd.t=setTimeout(()=>drawQR(document.getElementById("qrText"),`SMSTO:${num}:${body}`),300); };
     ta.addEventListener("input",upd); upd();
     drawQR(document.getElementById("qrCall"),`tel:${num}`);
     document.querySelectorAll("[data-ctcopy]").forEach(b=>b.addEventListener("click",()=>b.dataset.ctcopy==="num"?copy(pretty(phone),"Number"):copy(ta.value,"Message")));
     if(mode==="text") setTimeout(()=>ta.focus(),50);
   };
+
+  /* ===== Text from the computer through Phone Link (the phone linked to this computer) =====
+     opens Windows' text app (Phone Link) with the number and message filled in; several people go one at a time */
+  const apple=/iPhone|iPad|Mac/i.test(navigator.userAgent);
+  const smsHref=(num,body)=>"sms:"+e164(num)+(apple?"&":"?")+"body="+encodeURIComponent(body||"");
+  const openSms=(num,body)=>{ const l=document.createElement("a"); l.href=smsHref(num,body); l.dataset.direct="1"; l.style.display="none"; document.body.appendChild(l); l.click(); setTimeout(()=>l.remove(),500); };
+  let qBar=null;
+  window.chiefPhoneLink=function(list,body){ // list: [{phone,name}] or phone numbers
+    const q=(list||[]).map(x=>typeof x==="string"?{phone:x,name:""}:x).filter(x=>digits(x.phone).length>=10); if(!q.length){ toast("No phone number"); return false; }
+    const first=q.shift(); openSms(first.phone,body);
+    if(qBar) qBar.remove(); qBar=null;
+    if(!q.length){ toast("Phone Link opened with the text ready: press Send there"); return true; }
+    qBar=document.createElement("div"); qBar.id="plBar"; document.body.appendChild(qBar);
+    const draw=()=>{ if(!q.length){ qBar.remove(); qBar=null; toast("Last text opened in Phone Link"); return; }
+      qBar.innerHTML=`<span>📱 Press Send in Phone Link, then:</span><button data-pln>Next: ${esc(String(q[0].name||pretty(q[0].phone)).split(" ")[0])} (${q.length} left)</button><button data-plx>Stop</button>`; };
+    qBar.onclick=e=>{ if(e.target.closest("[data-plx]")){ qBar.remove(); qBar=null; return; } if(e.target.closest("[data-pln]")){ const n=q.shift(); openSms(n.phone,body); draw(); } };
+    draw(); return true; };
+  window.chiefOnPhone=()=>/Android|iPhone|iPad|iPod/.test(navigator.userAgent);
   // every Call / Text link in CHIEF opens the helper instead of a link that may be blocked
   document.addEventListener("click", e=>{
     const a=e.target.closest('a[href^="tel:"],a[href^="sms:"]'); if(!a || a.dataset.direct) return;
@@ -6049,9 +6067,9 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
         ${tpls.find(t=>t.id===d.tpl&&t.mine!=null)?`<button type="button" class="dc-btn" data-delt style="color:#fca5a5">🗑 Delete this template</button>`:""}
         <span style="flex:1"></span>
         ${onPhone||isMac?`<button type="button" class="dc-btn red" data-send>📱 Open in Messages</button>`:""}
-        ${onPhone?"":`<button type="button" class="dc-btn" data-qr>▦ QR for my phone</button><button type="button" class="dc-btn red" data-tophone>📲 Send to my phone</button>`}</div>
+        ${onPhone?"":`<button type="button" class="dc-btn" data-qr>▦ QR for my phone</button><button type="button" class="dc-btn red" data-tophone>📱 Text from Phone Link</button>`}</div>
       ${onPhone?"":`<div class="ck-qr" id="ckQR" hidden><div id="ckQRImg"></div><div><b>Scan with your phone camera</b><br>Messages opens with ${nums().length?"the numbers and ":""}your text ready. Just press Send.</div></div>
-      <div style="font-size:12px;color:#a99f9f;margin-top:8px">On a computer, texts go out from your phone: <b>Send to my phone</b> pops an alert on your phone (ntfy). Tap it and Messages opens ready to send. Phone Link can't open texts from websites.</div>`}</div>`;
+      <div style="font-size:12px;color:#a99f9f;margin-top:8px">On a computer, <b>Text from Phone Link</b> opens Phone Link with the message ready, so it goes out from the phone linked to this computer (several people open one at a time).</div>`}</div>`;
     };
     const onPhone=/Android|iPhone|iPad|iPod/.test(navigator.userAgent), isMac=/Macintosh/.test(navigator.userAgent)&&!("ontouchend" in document);
     const smsPage=()=>location.origin+"/sms.html#n="+encodeURIComponent(nums().join(","))+"&b="+encodeURIComponent(msgOut());
@@ -6070,6 +6088,7 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
     box.onclick=async e=>{
       if(e.target.closest("[data-x]")) return close();
       if(e.target.closest("[data-tophone]")){ const m=msgOut(); if(!m){ say("Write a message first"); return; }
+        if(!window.chiefOnPhone()){ const to=people.filter(p=>p.on&&p.phone); if(window.chiefPhoneLink(to.map(p=>({phone:p.phone,name:p.name})),m)){ logSent(" (Phone Link)"); close(); } return; }
         try{ await api("/api/text-to-phone",{method:"POST",body:{numbers:nums(),text:m,to:people.filter(p=>p.on&&p.phone).map(p=>first(p.name)).join(", ")}}); logSent(" (sent to my phone)"); close(); say("Sent to your phone: tap the alert and Messages opens ready to send"); }
         catch(er){ say("Couldn't reach your phone: "+(er.message||"offline")+". Use the QR code instead."); } return; }
       if(e.target.closest("[data-qr]")){ const q=box.querySelector("#ckQR"), im=box.querySelector("#ckQRImg"); q.hidden=!q.hidden; if(!q.hidden){ im.innerHTML="";
@@ -10657,7 +10676,7 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
         return `<h2 class="ag-h">✋ Ready for your OK ${R.length?`<span class="ag-n">${R.length}</span>`:""}</h2>${R.length?R.map(a=>`<div class="ag-act" data-actid="${E(a.id)}"><div class="ag-ah"><span>${(A[a.agent]||{icon:"🎖"}).icon}</span><b>${E(a.title)}</b><small>${E(ago(a.at))}</small></div>
           <small class="why">${E(a.why||"")}</small><div class="to">To: ${(a.to||[]).map(t=>E(t.name)+" · "+E(t.phone)).join(", ")}</div>
           <textarea data-actbody rows="3">${E(a.body||"")}</textarea>
-          <div class="ag-ab"><button class="go" data-actsend>📱 Send from my phone</button><button data-actskip>Skip</button></div></div>`).join(""):`<div class="ag-feed" style="padding:12px 14px;color:#a9a9b2">Nothing waiting. The agents get texts ready here and on your phone: a crew not en route 30 min after leave-by, no inspection by 10 AM, no check-in answer after an hour, a thank-you when a 5-star review names the crew, a heads-up to the crew lead when a claim comes in, and tomorrow's schedule for each crew lead in the evening. Nothing is sent until you tap Send.</div>`}
+          <div class="ag-ab"><button class="go" data-actsend>📱 Text (Phone Link)</button><button data-actskip>Skip</button></div></div>`).join(""):`<div class="ag-feed" style="padding:12px 14px;color:#a9a9b2">Nothing waiting. The agents get texts ready here and on your phone: a crew not en route 30 min after leave-by, no inspection by 10 AM, no check-in answer after an hour, a thank-you when a 5-star review names the crew, a heads-up to the crew lead when a claim comes in, and tomorrow's schedule for each crew lead in the evening. Nothing is sent until you tap Send.</div>`}
           ${done.length?`<div class="ag-done">Today: ${done.map(a=>`${a.status==="sent"?"✅ Sent":a.status==="resolved"?"✔ No longer needed":"⏭ Skipped"} · ${E(a.title)}`).join(" · ")}</div>`:""}`; })()}
       <h2 class="ag-h">📥 Reports to CHIEF ${pick!=="all"?`· ${E((A[pick]||{}).name||"")} <button data-agpick="all" style="font-size:12px;border:1px solid #dad6d6;background:#fff;border-radius:999px;padding:3px 10px;cursor:pointer">Show all</button>`:""}</h2>
       <div class="ag-feed">${reps.slice(0,120).map(r=>`<div class="ag-r ${r.level==="urgent"?"urgent":""}"><span class="ic">${(A[r.agent]||{icon:"🎖"}).icon}</span><div><b>${E(r.title)}</b>${r.n>1?` <span style="font-size:11.5px;font-weight:700;color:#a9a9b1;background:#f3f2f2;border-radius:999px;padding:1px 8px">${r.n} updates</span>`:""}${r.text?`<small>${E(r.text.slice(0,400))}</small>`:""}${r.link?`<small><a href="${E(r.link.replace(/^https?:\/\/[^/]+/,""))}" style="color:#c40500;font-weight:700">Open →</a></small>`:""}</div><span class="tm">${E(ago(r.at))}${r.level==="sent"?" · alerted":r.level==="urgent"?" · urgent":""}</span></div>`).join("")||`<div class="ag-r"><div><b>Nothing reported yet.</b><small>Reports show up here as the agents find things.</small></div></div>`}</div>
@@ -10681,7 +10700,7 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
     if(e.target.closest("[data-actsend]")){ if(!body||!nums.length){ toast("No message or number"); return; }
       const onPhone=/Android|iPhone|iPad|iPod/.test(navigator.userAgent);
       try{ if(onPhone){ location.href=location.origin+"/sms.html#n="+encodeURIComponent(nums.join(","))+"&b="+encodeURIComponent(body); }
-        else { await api("/api/text-to-phone",{method:"POST",body:{numbers:nums,text:body,to:(a.to||[]).map(t=>String(t.name).split(" ")[0]).join(", ")}}); toast("Sent to your phone: tap the alert and Messages opens ready to send"); }
+        else { window.chiefPhoneLink((a.to||[]).map(t=>({phone:t.phone,name:t.name})),body); }
         await api("/api/agents",{method:"POST",body:{act:{id,status:"sent",body,by}}}); }catch(x){ toast("Couldn't send: "+(x.message||"offline")); } load(); } });
   sec.addEventListener("change",e=>{ const c=e.target.closest("[data-agset]"); if(c) return save({[c.dataset.agset]:c.checked}); const t=e.target.closest("[data-agtime]"); if(t) save({[t.dataset.agtime]:t.value}); });
   load(); setInterval(()=>{ if(sec.classList.contains("on")&&!(document.activeElement&&document.activeElement.matches&&document.activeElement.matches("[data-actbody]"))) load(); },60000);
@@ -12222,5 +12241,6 @@ html:not(#_t1):not(#_t2):not(#_t3) body.pro.look-purple #proPages{padding-top:8p
 #dashP .leaflet-tooltip.pp-tip:before{border-top-color:#3a3434}
 #dashP .pp-dot{cursor:pointer}
 </style>
+<style id="plCss">#plBar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:99999;display:flex;gap:10px;align-items:center;background:#1b1919;border:1px solid #3a3434;border-radius:14px;padding:10px 14px;box-shadow:0 14px 34px rgba(0,0,0,.55);font:600 13.5px Inter,system-ui,sans-serif;color:#f0eeee}#plBar button{border:0;border-radius:10px;padding:8px 14px;font:600 13px Inter,system-ui,sans-serif;cursor:pointer;background:#c62828;color:#fff}#plBar button[data-plx]{background:#2a2626}</style>
 </body>
 </html>
