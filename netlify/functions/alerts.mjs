@@ -123,7 +123,8 @@ export async function runAlerts(now = new Date()) {
           const p = snap[no]; if (!p) continue;
           const last = p.d || p.last || p.off || "";
           const who = `${c.c || "Job"} #${no}${c.t ? " (" + c.t + ")" : ""}`;
-          if (c.x && !p.x) { const d = c.d || c.off || last; if (!d || d >= today) lines.push({ k: "x", m: `❌ Cancelled: ${who}${d ? " · was " + day(d) : ""}` }); }
+          // a cancel waits one check (5 minutes): it alerts only if the job is still cancelled then, so a one-off misread of the board stays quiet
+          if (c.x && !p.x) { if (p.px) { const d = c.d || c.off || last; if (!d || d >= today) lines.push({ k: "x", m: `❌ Cancelled: ${who}${d ? " · was " + day(d) : ""}` }); } }
           else if (c.d && last && c.d !== last && !c.x) { if (c.d >= today || last >= today) lines.push({ k: "r", m: `📅 Rescheduled: ${who} · ${day(last)} → ${day(c.d)}` }); }
           else if (!c.d && c.off && p.d && !p.off && c.off >= today) lines.push({ k: "o", m: `⚠ Off SmartMoving's board: ${who} was on ${day(c.off)}. Cancelled or moved: you'll get another alert if it shows up on a new day.` });
         }
@@ -135,7 +136,7 @@ export async function runAlerts(now = new Date()) {
       }
       if (!snap || nCur >= nSnap * 0.5) {
         const keep = {}, cutoff = minus(7);
-        for (const [no, c] of Object.entries(cur)) { const p = (snap || {})[no] || {}; const last = c.d || c.off || p.d || p.last || ""; if (last && last < cutoff) continue; keep[no] = { d: c.d, last, off: c.off, x: c.x }; }
+        for (const [no, c] of Object.entries(cur)) { const p = (snap || {})[no] || {}; const last = c.d || c.off || p.d || p.last || ""; if (last && last < cutoff) continue; const seen = !!(snap && snap[no]), pend = seen && c.x && !p.x && !p.px; keep[no] = { d: c.d, last, off: c.off, x: c.x && !pend }; if (pend) keep[no].px = 1; }
         if (JSON.stringify(keep) !== JSON.stringify(snap)) await setJSON("sm-snap", keep);
       }
     } catch (e) { /* try again next run */ }
