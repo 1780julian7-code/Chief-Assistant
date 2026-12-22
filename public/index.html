@@ -6718,11 +6718,13 @@ ${text.slice(0,40000)}`;
     if(e.arrived||x.stage==="Done") return "";
     if(e.onway) return `<button type="button" class="ceta ok" data-ceta="${E(x.id)}" title="The crew is on the way">🚚 On the way${e.lo?" · ETA "+E(clockS(e.lo)):""}</button>`;
     return `<button type="button" class="ceta ${need?need.k:"ok"}" data-ceta="${E(x.id)}" title="${E(e.why.join(" · "))}">⏱ Customer ETA ${E(e.win)}${need?" · "+E(need.txt):t?" · told "+E(new Date(t.t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})):""}</button>`; }
-  function etaMsg(j,e){ const f=custFirst(j), biz=(state.settings&&state.settings.business)||"Firehouse Movers";
-    if(e.onway) return `Hi ${f||"there"}, this is ${biz}. Your crew is on the way and should arrive around ${clockS(e.lo)}. See you soon!`;
-    const t=told(j), upd=t&&(Math.abs(t.lo-e.lo)>=30||Math.abs(t.hi-e.hi)>=45);
-    return `Hi ${f||"there"}, this is ${biz}${upd?" with an updated arrival time":""}. Your crew is finishing their earlier move, and we expect them to arrive between ${clockS(e.lo)} and ${clockS(e.hi)}. We'll keep you posted, and the crew will text you when they're on the way. Thank you!`; }
+  // Julian's wording (Dec 22): the blank is how long until the crew gets there, from the ETA window's middle
+  const inAbout=e=>{ const m=Math.max(15,r15((e.lo+e.hi)/2-nowM())), h=Math.floor(m/60), mm=m%60;
+    return h?h+" hour"+(h>1?"s":"")+(mm?" and "+mm+" minutes":""):mm+" minutes"; };
+  function etaMsg(j,e){ const f=custFirst(j);
+    return `Hello ${f||"there"}, this is Julian with Firehouse Movers Dispatch. Your crew is on the way and is expected to arrive in approximately ${inAbout(e)}, between ${clockS(e.lo)} and ${clockS(e.hi)}.\n\nIf you have any questions or need assistance, please give our office a call at 972-412-6033.\n\nThank you for choosing Firehouse Movers. We look forward to taking care of your move today!\n\nThank you and God bless you.`; }
   function custEtaBox(j,after){ const e=CETA[j.id]; if(!e){ say("No ETA for this job yet"); return; }
+    const smUrl=(()=>{ const c=typeof confFor==="function"?confFor(j):null; const u=(c&&c.r&&c.r.href)||famOf(j).map(x=>x.sm).find(Boolean)||""; return /^https:\/\/[a-z0-9.-]*smartmoving\.com\//i.test(u)?u:""; })();
     const ph=custPhone(j), pf=typeof window.custPrefFor==="function"?window.custPrefFor(j):null, t=told(j);
     const hist=famOf(j).flatMap(x=>x.custEta||[]).sort((p,q)=>q.t-p.t).slice(0,4);
     openModal("CUSTOMER ETA · "+(j.customer||"#"+j.smNum), [], null,
@@ -6733,14 +6735,15 @@ ${text.slice(0,40000)}`;
         ${e.early?`<div class="ceta-warn soft">The crew may be early. Check the customer is ready sooner.</div>`:""}
         <div class="ceta-ph">${ph?`📞 ${E(prettyP(ph))}`:"No phone number on this job. Add it on the job, or copy the message."}${pf?` · prefers ${pf==="call"?"a call":pf==="text"?"a text":"email"}`:""}</div>
         <div class="field" style="margin:0"><label>Message to the customer</label><textarea id="cetaMsg" rows="5">${E(etaMsg(j,e))}</textarea></div>
-        <div class="ctRow">${ph?`<button type="button" class="btn" data-cet="text">💬 TEXT (PHONE LINK)</button><button type="button" class="btn ghost" data-cet="call">📞 CALL</button>`:""}<button type="button" class="btn ghost" data-cet="copy">📋 COPY</button><button type="button" class="btn ghost" data-cet="told">✓ I TOLD THEM</button></div>
+        <div class="ctRow">${ph?`<button type="button" class="btn" data-cet="text">💬 TEXT (PHONE LINK)</button><button type="button" class="btn ghost" data-cet="call">📞 CALL</button>`:""}${smUrl?`<button type="button" class="btn" data-cet="sm">↗ OPEN IN SMARTMOVING</button>`:""}<button type="button" class="btn ghost" data-cet="copy">📋 COPY</button><button type="button" class="btn ghost" data-cet="told">✓ I TOLD THEM</button></div>
         <div class="ceta-hist">${hist.length?"Told: "+hist.map(h=>`${E(h.win)} (${E(h.how)} ${new Date(h.t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})})`).join(" · "):"Not told yet today."}</div>
-        <div class="ctNote">Text opens Phone Link (or Messages) with the message ready, and you press Send there. CHIEF notes the ETA as told when you tap Text, Copy or I told them.</div>
+        <div class="ctNote">${smUrl?"Open in SmartMoving copies the message and opens this customer in SmartMoving: paste it into their text box and send, and it stays on their profile. ":""}Text opens Phone Link (or Messages) with the message ready, and you press Send there. CHIEF notes the ETA as told when you tap Text, SmartMoving, Copy or I told them.</div>
       </div>`);
     const ta=$("cetaMsg"), mark=how=>{ const rec={t:Date.now(),lo:e.lo,hi:e.hi,win:e.win,how}; famOf(j).forEach(x=>{ (x.custEta=x.custEta||[]).push(rec); x.custEta=x.custEta.slice(-10); (x.log=x.log||[]).push({t:Date.now(),m:"Customer ETA "+e.win+" ("+how+")"}); x.edited=Date.now(); x.updatedAt=Date.now(); }); save(); if(after) after(); };
     document.querySelectorAll("[data-cet]").forEach(b=>b.addEventListener("click",()=>{ const a=b.dataset.cet;
       if(a==="text"){ try{ window.chiefPhoneLink([{phone:ph,name:j.customer||""}],ta.value); }catch(x){} mark("text"); closeModal(); }
       if(a==="call"){ closeModal(); try{ chiefCallText(ph,j.customer||"","call"); }catch(x){} setTimeout(()=>toast("After the call, open the ETA again and tap “I told them”"),400); }
+      if(a==="sm"){ copyP(ta.value); try{ window.open(smUrl,"_blank","noopener"); }catch(x){} mark("SmartMoving"); closeModal(); toast("Message copied. Paste it into SmartMoving's text box and send."); }
       if(a==="copy"){ copyP(ta.value); mark("copied"); }
       if(a==="told"){ mark("told"); closeModal(); toast("Noted: customer told "+e.win); } })); }
   // Crew Jobs panel: every later move today, with its ETA and whether the customer knows
