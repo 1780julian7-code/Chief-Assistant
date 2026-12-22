@@ -3,8 +3,9 @@
 //   POST /api/agents {settings:{...}}    → briefing settings (am, hourly, eod, urgent, amAt, eodAt)
 //   POST /api/agents {act:{id,status:sent|dismissed,body}} → an action the agents got ready for your OK
 //   POST /api/agents {run:true}          → run every agent now (no briefing is sent early)
+//   POST /api/agents {inspNow:true}      → check the Fleet App now and get inspection reminder texts ready (any time, no phone alert)
 import { json, CORS, isAppUser, loadState, updateState, AGENTS, deskLoad, deskSave } from "../lib/core.mjs";
-import { runAgents } from "../lib/agents.mjs";
+import { runAgents, inspNow } from "../lib/agents.mjs";
 import { whatStandsOut } from "../lib/insights.mjs";
 const DEF = { am: true, hourly: true, eod: true, urgent: true, amAt: "07:00", eodAt: "18:00" };
 const hm = (v, d) => (/^\d{2}:\d{2}$/.test(String(v || "")) ? v : d);
@@ -32,6 +33,10 @@ export default async (req) => {
     if (b.insight) {
       const r = await whatStandsOut(new Date()); const d = await deskLoad(); const day = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
       d.insight = { day, at: Date.now(), text: r.text, err: r.err, facts: r.facts }; await deskSave(d); return json({ ok: !r.err, insight: d.insight });
+    }
+    if (b.inspNow) {
+      try { const { state } = await loadState(); return json({ ok: true, ...(await inspNow(state, new Date())) }); }
+      catch (e) { return json({ error: String(e.message || e), code: e.code || "error" }, e.code === "not_configured" ? 503 : 502); }
     }
     if (b.run) {
       const d = await deskLoad(); d.ranAt = 0; await deskSave(d);

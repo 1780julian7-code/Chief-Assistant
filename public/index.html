@@ -12358,8 +12358,8 @@ html:not(#_t1):not(#_t2):not(#_t3) body.pro.look-purple #proPages{padding-top:8p
   let A=[], at=0, sent={}, err="";
   const onPhone=/Android|iPhone|iPad|iPod/.test(navigator.userAgent);
   function paint(){ const list=A.filter(a=>a.status==="ready");
-    card.innerHTML=`<h3>🚨 Not inspected today${list.length?` (${list.length})`:""}</h3><p>Crews the Fleet App has no inspection for today. Tap <b>Text</b> and the reminder opens ${onPhone?"in Messages":"in Phone Link"} ready to send from your phone. A crew drops off this list once they inspect.${at?` Checked ${new Date(at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}.`:""}</p>
-      ${list.length>1&&!onPhone?`<div class="ni-top"><button class="ni-b" data-niall>${queue.length?`Next (${queue.length} left)`:`Text all ${list.filter(x=>!sent[x.id]).length}`}</button><button class="ni-b g" data-nirf>Refresh</button></div>`:`<div class="ni-top"><button class="ni-b g" data-nirf>Refresh</button></div>`}
+    card.innerHTML=`<h3>🚨 Not inspected today${list.length?` (${list.length})`:""}</h3><p>Crews the Fleet App has no inspection for today. Tap <b>Text</b> and the reminder opens ${onPhone?"in Messages":"in Phone Link"} ready to send from your phone (nothing goes out until you press Send). A crew drops off this list once they inspect. <b>Check now</b> looks again any time of day.${at?` Checked ${new Date(at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}.`:""}</p>
+      ${list.length>1&&!onPhone?`<div class="ni-top"><button class="ni-b" data-niall>${queue.length?`Next (${queue.length} left)`:`Text all ${list.filter(x=>!sent[x.id]).length}`}</button><button class="ni-b g" data-nirf>Check now</button></div>`:`<div class="ni-top"><button class="ni-b g" data-nirf>Check now</button></div>`}
       ${err?`<p>${E(err)}</p>`:list.length?list.map(a=>{ const c=a.crew||{}; const units=String(a.title||"").replace(/^Text [^:]+:\s*/,"").replace(/ not inspected yet$/,"").split(/\s*&\s*/);
           const trk=c.truck||units.find(u=>/^TRK/i.test(u))||"", trl=c.trailer||units.find(u=>/^TRL/i.test(u))||"";
           const ok=(u,f)=>u?`<span class="ni-u ${f?"y":"n"}">${E(u)} ${f?"✓ inspected":"✗ not inspected"}</span>`:`<span class="ni-u x">none</span>`;
@@ -12371,8 +12371,12 @@ html:not(#_t1):not(#_t2):not(#_t3) body.pro.look-purple #proPages{padding-top:8p
             ${(c.jobs||[]).length?`<span class="ni-k">Job</span><span>${E(c.jobs.join(", "))}</span>`:""}</div>
             <small>📱 ${(a.to||[]).length?E((a.to||[]).map(t=>t.phone).join(", ")):"No phone number on file"}</small></div>
             <div>${sent[a.id]?`<span class="ni-ok">✓ Sent</span>`:`<button class="ni-b g" data-niedit>Edit</button><button class="ni-b" data-nisend ${(a.to||[]).length?"":"disabled"}>Text</button>`}</div><textarea data-nibody>${E(a.body||"")}</textarea></div>`; }).join(""):`<p class="ni-ok">✓ Every crew on today's jobs has inspected (or nothing is waiting).</p>`}`; }
-  async function load(){ if(typeof PASS!=="undefined"&&!PASS){ setTimeout(load,2500); return; }
-    try{ const r=await api("/api/agents"); const k="act:insp:"+dk(); A=(r.actions||[]).filter(a=>String(a.key||"").startsWith(k)); at=r.ranAt||Date.now(); err=""; }catch(e){ err="Couldn't load: "+(e.message||e); } paint(); }
+  // now=true: CHIEF checks the Fleet App right now and gets a text ready for every crew still missing an inspection (any time of day)
+  async function load(now){ if(typeof PASS!=="undefined"&&!PASS){ setTimeout(()=>load(now),2500); return; }
+    const k="act:insp:"+dk();
+    try{ if(now){ const r=await api("/api/agents",{method:"POST",body:{inspNow:true}}); A=(r.actions||[]).filter(a=>String(a.key||"").startsWith(k)); at=r.at||Date.now(); }
+      else { const r=await api("/api/agents"); A=(r.actions||[]).filter(a=>String(a.key||"").startsWith(k)); at=r.ranAt||Date.now(); } err=""; }
+    catch(e){ err="Couldn't check the Fleet App: "+(e.message||e); } paint(); }
   // texts go out from your phone: on the computer through Phone Link (Windows' sms: handler), on the phone through Messages
   const smsHref=(nums,body)=>{ const n=nums.map(x=>x.length===10?"+1"+x:x); const apple=/iPhone|iPad|Mac/i.test(navigator.userAgent); return "sms:"+n.join(",")+(apple?"&":"?")+"body="+encodeURIComponent(body); };
   async function send(a,body){ const nums=(a.to||[]).map(t=>String(t.phone).replace(/[^\d+]/g,"")).filter(Boolean); if(!nums.length||!body) return toast("No number or message");
@@ -12381,7 +12385,7 @@ html:not(#_t1):not(#_t2):not(#_t3) body.pro.look-purple #proPages{padding-top:8p
     if(onPhone){ location.href=location.origin+"/sms.html#n="+encodeURIComponent(nums.join(","))+"&b="+encodeURIComponent(body); return; }
     const l=document.createElement("a"); l.href=smsHref(nums,body); l.dataset.direct="1"; l.style.display="none"; document.body.appendChild(l); l.click(); setTimeout(()=>l.remove(),500); }
   let queue=[];
-  card.addEventListener("click",async e=>{ if(e.target.closest("[data-nirf]")){ api("/api/agents",{method:"POST",body:{run:true}}).catch(()=>{}).then(load); toast("Checking the Fleet App…"); return; }
+  card.addEventListener("click",async e=>{ if(e.target.closest("[data-nirf]")){ toast("Checking the Fleet App…"); load(true); return; }
     const row=e.target.closest("[data-niid]"), a=row&&A.find(x=>x.id===row.dataset.niid);
     if(row&&e.target.closest("[data-niedit]")){ row.classList.toggle("ed"); return; }
     if(row&&a&&e.target.closest("[data-nisend]")){ try{ await send(a,row.querySelector("[data-nibody]").value.trim()); if(!onPhone) toast("Opening Phone Link with the text ready, press Send there"); }catch(x){ toast("Couldn't send: "+(x.message||x)); } paint(); return; }
@@ -12390,7 +12394,7 @@ html:not(#_t1):not(#_t2):not(#_t3) body.pro.look-purple #proPages{padding-top:8p
       try{ await send(x,(r?r.value:x.body||"").trim()); }catch(y){} paint();
       const nx=queue.length&&A.find(y=>y.id===queue[0]); const btn=card.querySelector("[data-niall]"); if(btn) btn.textContent=nx?`Next: ${String((nx.crew&&nx.crew.lead)||nx.title).split(" ")[0]} (${queue.length} left)`:"All opened ✓";
       toast(nx?"Press Send in Phone Link, then tap Next":"Last one opened in Phone Link");  } });
-  load(); setInterval(()=>{ if(sec.classList.contains("on")) load(); },120e3); window.addEventListener("hashchange",()=>{ if(location.hash==="#inspect") load(); });
+  load(location.hash==="#inspect"); setInterval(()=>{ if(sec.classList.contains("on")) load(); },120e3); window.addEventListener("hashchange",()=>{ if(location.hash==="#inspect") load(true); });
 })();
 </script>
 <style id="mapPopCss">

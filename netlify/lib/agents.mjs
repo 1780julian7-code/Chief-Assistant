@@ -70,38 +70,65 @@ async function dispatchAgent({ state, today, nowHM, site }) {
     metrics: [["Jobs today", all.length], ["Done", done], ["In progress", moving], ["Not started", waiting], ["Tomorrow", tomorrow], ["Cancelled (today/tomorrow)", cancelled]], findings, actions };
 }
 
+// ---------- inspection reminders: crews on today's Fleet App list with a trailer (or a Firehouse truck) not inspected ----------
+function missingCrews(d) {
+  const needTruck = (c) => c.truck && !/llc/i.test(c.truck) && !c.truckInspected;
+  return (d.crews || []).filter((c) => (c.trailer && !c.trailerInspected) || needTruck(c)).map((c) => ({ lead: c.lead || "", truck: c.truck || "", trailer: c.trailer || "", truckOk: !!c.truckInspected, trailerOk: !!c.trailerInspected,
+    units: [c.trailer && !c.trailerInspected ? c.trailer : "", needTruck(c) ? c.truck : ""].filter(Boolean) }));
+}
+// one ready text per crew lead (skips a crew whose jobs are all done today); withoutPhone keeps crews with no number on file
+function inspActions({ state, today, site, missedCrews, withoutPhone = false }) {
+  const out = [];
+  for (const m of missedCrews) { const who = crewPhone(state, m.lead); if ((!who && !withoutPhone) || !m.units.length) continue;
+    const f = firstName(m.lead).toLowerCase(), done = (state.jobs || []).filter((j) => j.date === today && firstName(j.lead).toLowerCase() === f);
+    if (done.length && done.every((j) => j.stage === "Done")) continue;
+    const U = (x) => String(x || "").toUpperCase().replace(/\s+/g, " ").trim(), tl = U(m.trailer); const mine = (state.jobs || []).filter((j) => j.date === today && ((tl && [j.truck, j.truck2].some((t) => U(t) === tl)) || [j.lead, j.lead2].some((l) => l && firstName(l).toLowerCase() === f)));
+    const movers = [...new Set(mine.flatMap((j) => j.movers || []))].filter((n) => firstName(n).toLowerCase() !== f).slice(0, 8);
+    const crew = { lead: m.lead, truck: m.truck || "", trailer: m.trailer || "", truckOk: !!m.truckOk, trailerOk: !!m.trailerOk, movers, jobs: mine.map((j) => j.customer || "").filter(Boolean).slice(0, 3) };
+    out.push({ crew, key: `act:insp:${today}:${m.lead}`, title: `Text ${firstName(m.lead)}: ${m.units.join(" & ")} not inspected yet`, why: `The Fleet App has no inspection today for ${m.units.join(" and ")}.`,
+      to: who ? [who] : [], body: `Hi ${firstName(m.lead)}, the Fleet App doesn't show an inspection yet today for ${m.units.join(" and ")}. Please do it before you head out, or as soon as you can safely stop. Thanks! - ${signOff(state)}`, link: site + "/#inspect" }); }
+  return out;
+}
+// "Check now" on the Inspections page: fresh Fleet App check, reminder texts ready right away (any time of day),
+// no phone alert (you're already looking). Texts for crews that have since inspected close by themselves.
+export async function inspNow(state, now = new Date()) {
+  const local = dateToLocal(now), today = local.slice(0, 10), site = process.env.URL || "";
+  const d = await fetchFleet("status", { date: today }, { maxAgeMs: 30e3 });
+  const fresh = inspActions({ state, today, site, missedCrews: missingCrews(d), withoutPhone: true }), live = new Set(fresh.map((a) => a.key));
+  const desk = await deskLoad(); desk.actions = desk.actions || []; let changed = false;
+  for (const a of fresh) { const ex = desk.actions.find((x) => x.key === a.key);
+    if (ex) { if (ex.status === "ready") { ex.crew = a.crew; if (!(ex.to || []).length && a.to.length) ex.to = a.to; changed = true; } continue; }
+    desk.actions.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), agent: "fleet", status: "ready", ...a }); changed = true; }
+  for (const x of desk.actions) if (x.status === "ready" && String(x.key).startsWith("act:insp:" + today) && !live.has(x.key)) { x.status = "resolved"; x.note = "Inspected or job done"; x.doneAt = Date.now(); changed = true; }
+  if (changed) { desk.actions = desk.actions.slice(0, 200); await deskSave(desk); }
+  return { crews: (d.crews || []).length, actions: desk.actions.filter((x) => String(x.key).startsWith("act:insp:" + today)), at: Date.now() };
+}
+
 async function fleetAgent({ state, today, nowHM, site }) {
   const st = strongStore(), iss = Object.values((await st.get("insp-issues", { type: "json" })) || {});
   const open = iss.filter((i) => !i.cleared && !i.done), oos = [...new Set(open.filter((i) => i.outOfService).map((i) => i.unit))];
   const fixedToday = iss.filter((i) => (i.cleared && dateToLocal(new Date(i.cleared)).slice(0, 10) === today) || (i.done && dateToLocal(new Date(i.done.at)).slice(0, 10) === today));
   const old = open.filter((i) => Date.now() - (Date.parse(i.opened) || i.firstSeen || Date.now()) > 7 * 864e5);
   const findings = [];
-  // crews today with a truck or trailer not inspected (after 9 AM)
-  let missed = [], crews = 0, missedCrews = [];
-  if (nowHM >= "09:00") {
+  // crews today with a truck or trailer not inspected: checked from 6 AM (so ready texts close as crews inspect),
+  // reported and texted from 10 AM; "Check now" on the Inspections page gets the texts ready any time (inspNow below)
+  let missed = [], crews = 0, missedCrews = [], inspLive;
+  if (nowHM >= "06:00") {
     try { const d = await fetchFleet("status", { date: today }, { maxAgeMs: 10 * 60e3 }); crews = (d.crews || []).length;
-      missedCrews = (d.crews || []).filter((c) => (c.trailer && !c.trailerInspected) || (c.truck && !/llc/i.test(c.truck) && !c.truckInspected)).map((c) => ({ lead: c.lead || "", truck: c.truck || "", trailer: c.trailer || "", truckOk: !!c.truckInspected, trailerOk: !!c.trailerInspected, units: [c.trailer && !c.trailerInspected ? c.trailer : "", c.truck && !/llc/i.test(c.truck) && !c.truckInspected ? c.truck : ""].filter(Boolean) }));
-      missed = (d.crews || []).filter((c) => (c.trailer && !c.trailerInspected) || (c.truck && !/llc/i.test(c.truck) && !c.truckInspected)).map((c) => `${c.lead || "Crew"}: ${[c.trailer && !c.trailerInspected ? c.trailer : "", c.truck && !/llc/i.test(c.truck) && !c.truckInspected ? c.truck : ""].filter(Boolean).join(" & ")}`);
+      missedCrews = missingCrews(d);
+      missed = missedCrews.map((m) => `${m.lead || "Crew"}: ${m.units.join(" & ")}`);
+      inspLive = inspActions({ state, today, site, missedCrews, withoutPhone: true }).map((a) => a.key);
     } catch (e) {}
     if (missed.length && nowHM >= "10:00") findings.push({ key: `fleet:missed:${today}`, level: "info", title: `${plural(missed.length, "crew")} not inspected today`, text: missed.slice(0, 10).join("\n"), link: site + "/#inspect" });
   }
-  const actions = [];
-  if (nowHM >= "10:00" && nowHM < "16:00") for (const m of missedCrews) { const who = crewPhone(state, m.lead); if (!who || !m.units.length) continue;
-    // skip a crew whose job is already done today: an inspection text then is just noise
-    const f = firstName(m.lead).toLowerCase(), done = (state.jobs || []).filter((j) => j.date === today && firstName(j.lead).toLowerCase() === f);
-    if (done.length && done.every((j) => j.stage === "Done")) continue;
-    const U = (x) => String(x || "").toUpperCase().replace(/\s+/g, " ").trim(), tl = U(m.trailer); const mine = (state.jobs || []).filter((j) => j.date === today && ((tl && [j.truck, j.truck2].some((t) => U(t) === tl)) || [j.lead, j.lead2].some((l) => l && firstName(l).toLowerCase() === f)));
-    const movers = [...new Set(mine.flatMap((j) => j.movers || []))].filter((n) => firstName(n).toLowerCase() !== f).slice(0, 8);
-    const crew = { lead: m.lead, truck: m.truck || "", trailer: m.trailer || "", truckOk: !!m.truckOk, trailerOk: !!m.trailerOk, movers, jobs: mine.map((j) => j.customer || "").filter(Boolean).slice(0, 3) };
-    actions.push({ crew, key: `act:insp:${today}:${m.lead}`, title: `Text ${firstName(m.lead)}: ${m.units.join(" & ")} not inspected yet`, why: `It's after 10 AM and the Fleet App has no inspection today for ${m.units.join(" and ")}.`,
-      to: [who], body: `Hi ${firstName(m.lead)}, the Fleet App doesn't show an inspection yet today for ${m.units.join(" and ")}. Please do it as soon as you can safely stop. Thanks! - ${signOff(state)}`, link: site + "/#inspect" }); }
+  const actions = nowHM >= "10:00" && nowHM < "16:00" ? inspActions({ state, today, site, missedCrews }) : [];
   // the inspection race: tell CHIEF (and you, in the next brief) whenever someone takes the lead this month
   let race = null; try { race = await inspRace(); } catch (e) {}
   if (race && race.changed) { const c = race.changed;
     findings.push({ key: `fleet:lead:${c.month}:${c.to}:${c.count}`, level: "info", title: `🏆 ${c.to} took the lead in inspections (${c.count} this month)`, text: c.from ? `Passed ${c.from}. Ahead by ${c.margin}.` : `First on the board for ${c.month}.`, link: site + "/#leader" }); }
   if (old.length) findings.push({ key: `fleet:old:${today}`, level: "info", title: `${plural(old.length, "problem")} open more than a week`, text: old.slice(0, 8).map((i) => `${i.unit} · ${i.item}`).join("\n"), link: site + "/#inspect" });
   return { summary: `${plural(open.length, "open problem")}${oos.length ? " · out of service: " + oos.join(", ") : ""} · ${fixedToday.length} fixed today${crews ? ` · ${crews - missed.length}/${crews} crews inspected` : ""}`,
-    metrics: [["Not inspected now", missedCrews.length ? missedCrews.map((m) => `${firstName(m.lead)} (${m.units.join(" & ")})`).join(", ") : "none"], ["Open problems", open.length], ["Out of service", oos.length], ["Fixed today", fixedToday.length], ["Open over a week", old.length], ["Crews not inspected", missed.length], ["Inspection leader", race && race.standings.month[0] ? `${race.standings.month[0].name} (${race.standings.month[0].count})` : "–"]], findings, actions };
+    metrics: [["Not inspected now", missedCrews.length ? missedCrews.map((m) => `${firstName(m.lead)} (${m.units.join(" & ")})`).join(", ") : "none"], ["Open problems", open.length], ["Out of service", oos.length], ["Fixed today", fixedToday.length], ["Open over a week", old.length], ["Crews not inspected", missed.length], ["Inspection leader", race && race.standings.month[0] ? `${race.standings.month[0].name} (${race.standings.month[0].count})` : "–"]], findings, actions, inspLive };
 }
 
 async function claimsAgent({ state, today, site }) {
@@ -241,7 +268,7 @@ export async function runAgents(state, now = new Date()) {
         if (fresh.length) { const one = fresh.length === 1;
           try { await notify({ kind: "agent-" + id, title: one ? "✋ Ready for your OK: " + fresh[0].title : `✋ ${fresh.length} texts ready for your OK · ${[...new Set(fresh.map((x) => String(x.title).replace(/^Text [^:]+:\s*/, "").replace(/^(TRL|TRK) \d+( & (TRL|TRK) \d+)* /, "crews ").replace(/ on .*$/, "")))].slice(0, 3).join(", ")}`, message: one ? fresh[0].body + "\n\nOpen the Agent Desk to send it from your phone, change it, or skip it." : fresh.map((x) => "• " + x.title).join("\n") + "\n\nOpen the Agent Desk to send them from your phone.", click: site + "/#agents", clickLabel: "Review", once: "acts:" + fresh.map((x) => x.key).join("|").slice(0, 300) }); } catch (e) {} }
         // inspection texts: once the crew has inspected (or their job is done), the ready text closes by itself
-        if (id === "fleet" && desk.actions) { const live = new Set((r.actions || []).map((a) => a.key));
+        if (id === "fleet" && desk.actions && Array.isArray(r.inspLive)) { const live = new Set(r.inspLive);
           for (const x of desk.actions) if (x.status === "ready" && String(x.key).startsWith("act:insp:" + today) && !live.has(x.key)) { x.status = "resolved"; x.note = "Inspected or job done"; x.doneAt = Date.now(); } }
         // ready actions expire at the end of the day
         if (desk.actions) { for (const x of desk.actions) if (x.status === "ready" && dateToLocal(new Date(x.at)).slice(0, 10) !== today) x.status = "expired"; desk.actions = desk.actions.slice(0, 200); }
