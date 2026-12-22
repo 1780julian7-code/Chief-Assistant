@@ -25,7 +25,10 @@ export default async (req, context) => {
   if (req.method === "GET") {
     const d = await claimsData();
     let state = { jobs: [] }; try { ({ state } = await loadState()); } catch (e) {}
-    return json({ ...d, jobs: claimJobs(state, [...(d.sm.claims || []).map((c) => c.ref), ...(d.fleet || []).map((c) => c.jobNum || c.job || "")], await crewHistory().catch(() => ({}))) });
+    // the crew you set by hand on a claim (Claims page or a crew profile), so the Claims page shows it
+    const crewEdits = {}; try { const P = (await st().get("progress", { type: "json" })) || {};
+      for (const [k, l] of Object.entries(P.links || {})) if (l && l.manual && (k.startsWith("sm:") || k.startsWith("fl:"))) crewEdits[k] = { people: l.people || [], lead: l.lead || "" }; } catch (e) {}
+    return json({ ...d, crewEdits, jobs: claimJobs(state, [...(d.sm.claims || []).map((c) => c.ref), ...(d.fleet || []).map((c) => c.jobNum || c.job || "")], await crewHistory().catch(() => ({}))) });
   }
   const b = await req.json().catch(() => ({}));
   const store = st();
