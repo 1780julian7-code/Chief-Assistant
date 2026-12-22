@@ -12484,5 +12484,61 @@ html.lt:not(#_c1):not(#_c2):not(#_c3):not(#_c4):not(#_c5):not(#_c6) body #pg-cre
 html.lt:not(#_c1):not(#_c2):not(#_c3):not(#_c4):not(#_c5):not(#_c6) body #pg-crewjobs .ceta-row.moved small,
 html.lt:not(#_c1):not(#_c2):not(#_c3):not(#_c4):not(#_c5):not(#_c6) body #pg-crewjobs button.ceta.moved{color:#c40500!important;-webkit-text-fill-color:#c40500!important;text-shadow:none!important}
 </style>
+<style id="rbTabsCss">
+/* ===== Dec 22: tabs in red and blue, never white (dark look). Not picked = blue, picked = red, lettering always white. ===== */
+html:not(#_r1):not(#_r2):not(#_r3):not(#_r4):not(#_r5):not(#_r6):not(#_r7):not(#_r8):not(#_r9) body.look-purple :is(button.dc-chip,button.ot-chip,button.pr-chip,button.eqp-chip,button.vt-chip,button.cc-chip,button.ix-chip,button.dv-chip,button.al-chip,button.clm-chip,button.cc-day,button.jt-wd,#pg-inspect .tabs>button,#pg-inspect .flt>button){background:#1e3a8a!important;background-image:none!important;border:1px solid #3b82f6!important;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;text-shadow:none!important;box-shadow:none!important;opacity:1!important}
+html:not(#_r1):not(#_r2):not(#_r3):not(#_r4):not(#_r5):not(#_r6):not(#_r7):not(#_r8):not(#_r9) body.look-purple :is(button.dc-chip,button.ot-chip,button.pr-chip,button.eqp-chip,button.vt-chip,button.cc-chip,button.ix-chip,button.dv-chip,button.al-chip,button.clm-chip,button.cc-day,button.jt-wd,#pg-inspect .tabs>button,#pg-inspect .flt>button):is(.on,.active,.sel){background:#c62828!important;border-color:#ff5a4f!important}
+html:not(#_r1):not(#_r2):not(#_r3):not(#_r4):not(#_r5):not(#_r6):not(#_r7):not(#_r8):not(#_r9) body.look-purple :is(button.dc-chip,button.ot-chip,button.pr-chip,button.eqp-chip,button.vt-chip,button.cc-chip,button.ix-chip,button.dv-chip,button.al-chip,button.clm-chip,button.cc-day,button.jt-wd,#pg-inspect .tabs>button,#pg-inspect .flt>button):hover{filter:brightness(1.15)}
+html:not(#_r1):not(#_r2):not(#_r3):not(#_r4):not(#_r5):not(#_r6):not(#_r7):not(#_r8):not(#_r9) body.look-purple :is(button.cc-day,button.jt-wd) :is(b,small,span:not(.need):not(.ok),em){color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;opacity:1!important}
+/* Crew Jobs: the stat tiles and crew lineup panel no longer flash white while the page loads */
+html:not(#_r1):not(#_r2):not(#_r3):not(#_r4):not(#_r5):not(#_r6):not(#_r7):not(#_r8):not(#_r9) body.look-purple #pg-crewjobs :is(div.jb-stat,div.jb-crew,div.ceta-panel){background:#161414!important;background-image:none!important;border-color:#343030!important;box-shadow:none!important}
+html:not(#_r1):not(#_r2):not(#_r3):not(#_r4):not(#_r5):not(#_r6):not(#_r7):not(#_r8):not(#_r9) body.look-purple #pg-crewjobs div.jb-stat>b{color:#ffffff!important;-webkit-text-fill-color:#ffffff!important}
+html:not(#_r1):not(#_r2):not(#_r3):not(#_r4):not(#_r5):not(#_r6):not(#_r7):not(#_r8):not(#_r9) body.look-purple #pg-crewjobs div.jb-stat>span,html:not(#_r1):not(#_r2):not(#_r3):not(#_r4):not(#_r5):not(#_r6):not(#_r7):not(#_r8):not(#_r9) body.look-purple #pg-crewjobs div.jb-crew>.h span{color:#c9c1c1!important;-webkit-text-fill-color:#c9c1c1!important}
+html:not(#_r1):not(#_r2):not(#_r3):not(#_r4):not(#_r5):not(#_r6):not(#_r7):not(#_r8):not(#_r9) body.look-purple #pg-crewjobs :is(div.jb-crew>.h,div.ceta-panel .h){color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;border-color:#343030!important}
+html:not(#_r1):not(#_r2):not(#_r3):not(#_r4):not(#_r5):not(#_r6):not(#_r7):not(#_r8):not(#_r9) body.look-purple #pg-crewjobs div.ceta-row{background:#1f1c1c!important}
+html:not(#_r1):not(#_r2):not(#_r3):not(#_r4):not(#_r5):not(#_r6):not(#_r7):not(#_r8):not(#_r9) body.look-purple #pg-crewjobs div.ceta-row :is(b,em){color:#ffffff!important;-webkit-text-fill-color:#ffffff!important}
+html:not(#_r1):not(#_r2):not(#_r3):not(#_r4):not(#_r5):not(#_r6):not(#_r7):not(#_r8):not(#_r9) body.look-purple #pg-crewjobs div.ceta-row:not(.new):not(.moved) :is(span,small){color:#c9c1c1!important;-webkit-text-fill-color:#c9c1c1!important}
+html:not(#_r1):not(#_r2):not(#_r3):not(#_r4):not(#_r5):not(#_r6):not(#_r7):not(#_r8):not(#_r9) body.look-purple #pg-crewjobs button.ceta:not(.new):not(.moved){background:#1e3a8a!important;border-color:#3b82f6!important;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important}
+html:not(#_r1):not(#_r2):not(#_r3):not(#_r4):not(#_r5):not(#_r6):not(#_r7):not(#_r8):not(#_r9) body.look-purple #pg-crewjobs .cj-job.empty{background:transparent!important;border-color:#343030!important}
+html:not(#_r1):not(#_r2):not(#_r3):not(#_r4):not(#_r5):not(#_r6):not(#_r7):not(#_r8):not(#_r9) body.look-purple #pg-crewjobs .jb-sync span{color:#c9c1c1!important;-webkit-text-fill-color:#c9c1c1!important}
+</style>
+<script id="rbContrastJs">
+/* Safety net for the dark look (Dec 22): if anything still shows light lettering on a white or light box,
+   or a white tab, repaint that box: tabs and buttons turn blue (red stays red), panels turn dark, lettering white. */
+(()=>{ if(!document.body) return;
+  const on=()=>document.body.classList.contains("look-purple");
+  const rgb=s=>{ const m=String(s).match(/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/); return m?[+m[1],+m[2],+m[3],m[4]==null?1:+m[4]]:null; };
+  const L=c=>(0.2126*c[0]+0.7152*c[1]+0.0722*c[2])/255, sat=c=>{ const mx=Math.max(c[0],c[1],c[2]), mn=Math.min(c[0],c[1],c[2]); return mx?(mx-mn)/mx:0; };
+  const SKIP="#proSide, #proSide *, #dashP, #dashP *, .leaflet-container, .leaflet-container *, svg, svg *, canvas, img, video, iframe, [data-keep-light], [data-keep-light] *, #toast, #toast *, #ltSwitch";
+  const TAB=/(^|\s)([a-z]+-)?(chip|tab|day|pill|stat|btn|seg|wd|b)(\s|$)/;
+  const tabLike=el=>el.tagName==="BUTTON"||el.tagName==="A"||el.getAttribute("role")==="tab"||el.getAttribute("role")==="button"||TAB.test(String(el.className||""));
+  const paint=(el,kind)=>{ if(el.__rb===kind) return; el.__rb=kind; const s=el.style;
+    if(kind==="field"){ s.setProperty("background-color","#1f1c1c","important"); s.setProperty("color","#ffffff","important"); s.setProperty("-webkit-text-fill-color","#ffffff","important"); s.setProperty("border-color","#3b82f6","important"); return; }
+    s.setProperty("background-color",kind==="tab"?"#1e3a8a":"#13203d","important"); s.setProperty("background-image","none","important");
+    s.setProperty("border-color",kind==="tab"?"#3b82f6":"rgba(59,130,246,.45)","important");
+    s.setProperty("color","#ffffff","important"); s.setProperty("-webkit-text-fill-color","#ffffff","important"); s.setProperty("box-shadow","none","important"); };
+  // the box that actually shows behind an element: the nearest one with a solid enough background
+  const owner=el=>{ for(let p=el;p&&p!==document.body&&p!==document.documentElement;p=p.parentElement){ const c=rgb(getComputedStyle(p).backgroundColor); if(c&&c[3]>0.5) return [p,c]; } return null; };
+  function scan(){ if(!on()||document.hidden) return;
+    const roots=[...document.querySelectorAll("#proPages .pg.on")];
+    // pop-up boxes and windows that sit on top of the page
+    [...document.body.children].forEach(e=>{ if(e.id==="proPages"||e.id==="proSide"||/^(SCRIPT|STYLE|LINK)$/.test(e.tagName)) return; const st=getComputedStyle(e); if(st.position==="fixed"&&st.display!=="none"&&st.visibility!=="hidden"&&e.getClientRects().length) roots.push(e); });
+    const seen=new Set(); let n=0;
+    for(const r of roots){ for(const el of [r,...r.querySelectorAll("*")]){ if(++n>6000) return;
+        if(el.__rb||el.matches(SKIP)||!el.getClientRects().length) continue;
+        const field=/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName);
+        const hasText=field||[...el.childNodes].some(t=>t.nodeType===3&&t.nodeValue.trim());
+        const cs=getComputedStyle(el), bg=rgb(cs.backgroundColor);
+        // a white tab or button, whatever its lettering
+        if(bg&&bg[3]>0.5&&L(bg)>0.82&&sat(bg)<0.15&&!field&&tabLike(el)&&el.textContent.trim()){ paint(el,"tab"); continue; }
+        if(!hasText) continue;
+        const tc=rgb(cs.webkitTextFillColor)||rgb(cs.color); if(!tc||L(tc)<0.55) continue;
+        const o=owner(el); if(!o||seen.has(o[0])) continue; const [box,c]=o;
+        if(L(c)>0.7&&sat(c)<0.35){ seen.add(box); paint(box,/^(INPUT|SELECT|TEXTAREA)$/.test(box.tagName)?"field":tabLike(box)?"tab":"panel"); } } } }
+  let t=0; const soon=()=>{ clearTimeout(t); t=setTimeout(scan,350); };
+  new MutationObserver(soon).observe(document.body,{subtree:true,childList:true});
+  addEventListener("hashchange",()=>setTimeout(scan,700)); setInterval(scan,4000); setTimeout(scan,1200);
+})();
+</script>
 </body>
 </html>
