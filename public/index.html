@@ -5926,6 +5926,7 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
     csec.insertAdjacentHTML("beforeend",`<div class="jb-stats" id="cjStats"></div>
     <div class="jb-bar"><div class="tp-chips" id="cjDays" style="margin:0"></div><input type="date" id="cjDate" style="flex:0 0 auto;width:170px;margin-left:auto;background:#0b0b0c;border:1px solid rgba(255,59,47,.24);color:#f1f0f0;border-radius:8px;padding:7px 9px"></div>
     <div id="cjBanners"></div>
+    <div id="cjEtas"></div>
     <div class="jb-crew" style="margin-top:0"><div class="h">👷 Crew lineup <span id="jbCrewDay"></span></div><div class="cj-head" id="cjHead"></div><div class="cj-board" id="jbCrew"></div></div>`); }
   function inView(j){ const k=(j.date||""); const t=today();
     if(view==="today") return k===t; if(view==="tomorrow") return k===tomorrow();
@@ -6200,13 +6201,14 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
     groups.forEach(g=>{ const js=g.units.map(u=>{ if(u.job&&u.two) twoIds.add(u.job.id); return u.job; }).filter(Boolean).sort((a,b)=>((rank(a)||9)-(rank(b)||9))||(tmin(a.time)-tmin(b.time))||String(a.customer||"").localeCompare(b.customer||""));
       const seat=[]; js.filter(x=>rank(x)).forEach(x=>{ let k=rank(x)-1; while(seat[k]) k++; seat[k]=x; }); js.filter(x=>!rank(x)).forEach(x=>{ let k=0; while(seat[k]) k++; seat[k]=x; });
       g.seat=seat; g.jobs=seat.filter(Boolean); });
+    CETA={}; if(dayK===today()) groups.forEach(g=>{ try{ Object.assign(CETA,etaPlan(g.seat,g.crewTime,dayK)); }catch(x){} });
     const slots=Math.max(1,...groups.map(g=>g.seat.length));
     const cityOrAddr=a=>{ const c=cityOf(a); if(c) return c; return String(a||"").replace(/\s*\d{5}(-\d{4})?\s*$/,"").trim(); };
     const streetOf=a=>hasStreet(a)?String(a).split(",")[0].trim():"";
     const shortA=a=>String(a||"").replace(/,?\s*(Texas|TX)\s*\d{5}(-\d{4})?\s*$/i,"").replace(/\s*\d{5}(-\d{4})?\s*$/,"").trim();
     const jobCell=(x,n)=>{ const route=[cityOrAddr(x.from),cityOrAddr(x.to)].filter(Boolean).join(" → "); const nums=[x.smNum,...siblings(x).map(y=>y.smNum)].filter(Boolean);
       const dn0=x.stage==="Done";
-      return `<div class="cj-job${dn0?" done":""}" data-job="${E(x.id)}" style="--k:${dn0?"#3DDC84":"#ef4444"}"><button type="button" class="cj-chk${dn0?" on":""}" data-done="${E(x.id)}" title="${dn0?"Done. Tap to uncheck":"Check off when the job is done"}" aria-label="${dn0?"Uncheck job":"Mark job done"}">✓</button><div class="cj-jt"><span class="cj-no">${n?(ORDN[n]||n+"th")+" JOB":"JOB"}</span>${x.type?`<span class="cj-ty">${E(x.type)}</span>`:""}${x.time&&!/^\d{1,2}(:\d{2})?\s*[ap]\.?m?\.?\s*-/i.test(x.time)?`<span>${E(x.time)}</span>`:""}${twoIds.has(x.id)||+x.trucks>1?(()=>{ const k=Math.max(+x.trucks||0,crewsOf(x).length,2); return `<span class="cj-2t">${"🚚".repeat(Math.min(k,4))} ${k} TRUCKS</span>`; })():""}</div><b>${E(x.customer||("#"+x.smNum))}</b>${hasStreet(x.from)||hasStreet(x.to)?"":`<small>${E(route)||"&nbsp;"}</small>`}${hasStreet(x.from)||hasStreet(x.to)?`<small class="cj-addr" title="Pick up: ${E(x.from||"")}">📍 ${E(shortA(x.from)||"Pick-up not set")}</small>${x.to&&x.to!==x.from?`<small class="cj-addr" title="Drop off: ${E(x.to)}">🏁 ${E(shortA(x.to))}</small>`:""}${(x.stops||[]).length?`<small class="cj-addr stops" title="${E(x.stops.join(" · "))}">➕ ${x.stops.length} more stop${x.stops.length>1?"s":""}: ${E(x.stops.map(shortA).join(" · "))}</small>`:""}`:`<small class="cj-addr none">📍 No street address yet</small>`}<div class="cj-foot">${x.stage&&x.stage!=="Scheduled"?`<span class="cj-stp" style="--k:${SK[STAGES.indexOf(x.stage==="On site"?"Arrived":x.stage)]||"#9d9090"}">${E(x.stage==="On site"?"Arrived":x.stage)}${x.stageAt?" "+E(x.stageAt):""}</span>`:""}${x.stage!=="Done"?smsTag(x,false,x.date):""}${nums.length?`<span class="cj-num">#${E(nums.join(" · #"))}</span>`:""}</div>${window.otTag?window.otTag(x):""}${confTag(x)}${vaultTag(x)}${ckinTag(x)}${(x.customer||x.smNum)&&x.stage!=="Done"?`<button type="button" class="cj-ck" data-ckin="${E(x.id)}" title="Text the crew: you pick who and what it says">📲 Text crew</button>`:""}</div>`; };
+      return `<div class="cj-job${dn0?" done":""}" data-job="${E(x.id)}" style="--k:${dn0?"#3DDC84":"#ef4444"}"><button type="button" class="cj-chk${dn0?" on":""}" data-done="${E(x.id)}" title="${dn0?"Done. Tap to uncheck":"Check off when the job is done"}" aria-label="${dn0?"Uncheck job":"Mark job done"}">✓</button><div class="cj-jt"><span class="cj-no">${n?(ORDN[n]||n+"th")+" JOB":"JOB"}</span>${x.type?`<span class="cj-ty">${E(x.type)}</span>`:""}${x.time&&!/^\d{1,2}(:\d{2})?\s*[ap]\.?m?\.?\s*-/i.test(x.time)?`<span>${E(x.time)}</span>`:""}${twoIds.has(x.id)||+x.trucks>1?(()=>{ const k=Math.max(+x.trucks||0,crewsOf(x).length,2); return `<span class="cj-2t">${"🚚".repeat(Math.min(k,4))} ${k} TRUCKS</span>`; })():""}</div><b>${E(x.customer||("#"+x.smNum))}</b>${hasStreet(x.from)||hasStreet(x.to)?"":`<small>${E(route)||"&nbsp;"}</small>`}${hasStreet(x.from)||hasStreet(x.to)?`<small class="cj-addr" title="Pick up: ${E(x.from||"")}">📍 ${E(shortA(x.from)||"Pick-up not set")}</small>${x.to&&x.to!==x.from?`<small class="cj-addr" title="Drop off: ${E(x.to)}">🏁 ${E(shortA(x.to))}</small>`:""}${(x.stops||[]).length?`<small class="cj-addr stops" title="${E(x.stops.join(" · "))}">➕ ${x.stops.length} more stop${x.stops.length>1?"s":""}: ${E(x.stops.map(shortA).join(" · "))}</small>`:""}`:`<small class="cj-addr none">📍 No street address yet</small>`}<div class="cj-foot">${x.stage&&x.stage!=="Scheduled"?`<span class="cj-stp" style="--k:${SK[STAGES.indexOf(x.stage==="On site"?"Arrived":x.stage)]||"#9d9090"}">${E(x.stage==="On site"?"Arrived":x.stage)}${x.stageAt?" "+E(x.stageAt):""}</span>`:""}${x.stage!=="Done"?smsTag(x,false,x.date):""}${nums.length?`<span class="cj-num">#${E(nums.join(" · #"))}</span>`:""}</div>${window.otTag?window.otTag(x):""}${confTag(x)}${vaultTag(x)}${ckinTag(x)}${n>1?custEtaTag(x):""}${(x.customer||x.smNum)&&x.stage!=="Done"?`<button type="button" class="cj-ck" data-ckin="${E(x.id)}" title="Text the crew: you pick who and what it says">📲 Text crew</button>`:""}</div>`; };
     const timeLine=g=>{ const lv=leaveOf(g.crewTime,g.seat&&g.seat[0],dayK); return `<div class="cj-time"><span>🕕 ${E(String(g.crewTime||"").replace(/\s*@\s*/," "))}${lv?` · out by ${E(lv.byS)}`:""}</span>${leaveBadge(lv&&lv.cls!=="wait"?lv:null)}</div>`; };
     const crewHead=g=>(g.cr.length>1
       ?`<b><span class="cj-2t">${"🚚".repeat(Math.min(g.cr.length,4))} ${g.cr.length}-TRUCK CREW</span><span class="cj-pen">✎ Edit</span></b>${g.cr.map(c=>`<div class="cj-tr"><b>${E(c.truck||"Truck ?")}</b> · ${c.lead?E((g.crNames&&g.crNames[g.cr.indexOf(c)])||dn(c.lead)):`<span style="color:#fbbf24">no lead yet</span>`}</div>`).join("")}`
@@ -6225,6 +6227,7 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
       <div class="jb-stat"><b>${groups.length}</b><span>crews working</span></div>
       <div class="jb-stat"><b>${ppl.size}</b><span>people · ${trl.size} trailers</span></div>
       <div class="jb-stat ${nocrew.length?"warn":"good"}"><b>${nocrew.length}</b><span>jobs without a crew</span></div>`;
+    try{ paintEtaPanel(groups,dayK); }catch(x){}
   }
 
 
@@ -6565,6 +6568,7 @@ ${text.slice(0,40000)}`;
       const sw=e.target.closest("[data-swap]"); if(sw){ e.stopPropagation(); const g=shownCrews[+sw.dataset.swap]; if(g&&g.jobs&&g.jobs.length>1){ const a=g.seat[0]||g.jobs[0], b2=g.seat[1]||g.jobs.find(x=>x!==a); a.order=2; b2.order=1; siblings(a).forEach(y=>y.order=2); siblings(b2).forEach(y=>y.order=1); [a,b2].forEach(x=>{ x.edited=Date.now(); (x.log=x.log||[]).push({t:Date.now(),m:"Move order: "+(x.order===1?"1st":"2nd")+" job for "+(g.truck||g.lead)}); }); save(); paint(); say((b2.customer||"Job")+" is now the 1st job"); } return; }
       const kd=e.target.closest("[data-kind]"); if(kd){ e.stopPropagation(); const g=shownCrews[+kd.dataset.kind]; if(g){ const nk=g.kind==="llc"?"fh":"llc"; g.cr.forEach(c=>c.lead&&setKind(c.lead,nk)); save(); paint(); say((g.lead||"Crew")+" is now a"+(nk==="llc"?"n LLC crew · Start @ "+crewSet().crewStart.llc:" Firehouse crew · Meet @ "+crewSet().crewStart.fh)+(jobs().some(x=>g.ids.includes(x.id)&&x.crewTime)?" (this day's own time still applies)":"")); } return; }
       const cr=e.target.closest("[data-crew]"); if(cr){ const g=shownCrews[+cr.dataset.crew]; if(g) editCrew(g); return; }
+      const ce=e.target.closest("[data-ceta]"); if(ce){ e.stopPropagation(); const j=jobs().find(x=>x.id===ce.dataset.ceta); if(j) custEtaBox(j,()=>paint()); return; }
       const et=e.target.closest("[data-eta]"); if(et){ e.stopPropagation(); const j=jobs().find(x=>x.id===et.dataset.eta); if(j) etaBox(j,()=>paint()); return; }
       const ck=e.target.closest("[data-ckin]"); if(ck){ e.stopPropagation(); const j=jobs().find(x=>x.id===ck.dataset.ckin); if(j) sendCheckin(j); return; }
       const dk=e.target.closest("[data-done]"); if(dk){ e.stopPropagation(); const j=jobs().find(x=>x.id===dk.dataset.done); if(j){ const d=toggleDone(j); paint(); try{ say((j.customer||"Job")+(d?" checked off as done.":" is back to "+j.stage+".")); }catch(x){} } return; }
@@ -6653,6 +6657,98 @@ ${text.slice(0,40000)}`;
   const leaveBadge=(lv,short)=>{ if(!lv||!lv.txt) return ""; let t=lv.txt;
     if(short){ t=lv.cls==="ok"?"Out "+clockS(lv.left):lv.left!=null?"Out "+clockS(lv.left)+" · "+(lv.left-lv.by)+" min late":"Not out yet"; }
     return `<span class="lv ${lv.cls}" title="${E(lv.txt)}">${lv.cls==="late"?"⚠ ":lv.cls==="ok"?"✓ ":"⏱ "}${E(t)}</span>`; };
+  /* ===== Customer ETAs for a crew's 2nd and 3rd moves =====
+     When does the crew get to the next customer? Finish time of the move before it (done time, the crew's own
+     "done by" check-in, or start + estimated hours, pushed later when it's running over) + drive time between the two.
+     Nothing is sent from here: you pick Text, Call or Copy, and CHIEF notes what you told the customer. */
+  let CETA={};
+  const r15=m=>Math.round(m/15)*15;
+  const winS=(a,b)=>{ const s=clockS(a), e=clockS(b); return s.slice(-2)===e.slice(-2)?s.replace(/ [AP]M$/,"")+"–"+e:s+"–"+e; };
+  const hrsRange=j=>{ const m=String(j.hours||"").match(/(\d+(?:\.\d+)?)(?:\s*-\s*(\d+(?:\.\d+)?))?/); if(!m) return null; const lo=Math.min(14,Math.max(.5,+m[1])); return [lo,Math.min(14,Math.max(lo,+(m[2]||m[1])))]; };
+  const anyClock=x=>{ const m=String(x||"").match(/(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m?/i); if(!m) return null; let h=+m[1]%12; if(/p/i.test(m[3])) h+=12; return h*60+(+m[2]||0); };
+  const durM=x=>{ const t=String(x||"").toLowerCase(); let d=0; const h=t.match(/(\d+(?:\.\d+)?)\s*\+?\s*(?:hours?|hrs?|hr)/); if(h) d+=+h[1]*60; const mm=t.match(/(\d+)\s*(?:m|mins?|minutes?)\b/); if(mm) d+=+mm[1]; return Math.round(d); };
+  const bookT=j=>/@/.test(j.time||"")?null:anyClock(j.time);
+  const prettyP=x=>{ const d=String(x||"").replace(/\D/g,"").replace(/^1(?=\d{10}$)/,""); return /^\d{10}$/.test(d)?`(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}`:String(x||""); };
+  const copyP=async t=>{ try{ await navigator.clipboard.writeText(t); toast("Message copied"); }catch(e){ toast("Couldn't copy. Press and hold to select it."); } };
+  const famOf=j=>[j,...siblings(j)];
+  const stageAtOf=(j,names)=>{ const ts=famOf(j).flatMap(x=>(x.track||[]).filter(t=>names.includes(t.s)).map(t=>clockM(t.at))).filter(x=>x!=null); return ts.length?Math.min(...ts):null; };
+  const doneAt=j=>{ if(!famOf(j).some(x=>x.stage==="Done")) return null; const ts=famOf(j).flatMap(x=>(x.track||[]).filter(t=>t.s==="Done").map(t=>clockM(t.at))).filter(x=>x!=null); return ts.length?Math.max(...ts):nowM(); };
+  const lastCk=j=>{ const d0=new Date(); d0.setHours(0,0,0,0); return famOf(j).flatMap(x=>x.checkins||[]).filter(c=>c.t>=+d0).sort((a,b)=>a.t-b.t).pop()||null; };
+  const legMins=(a,b)=>{ const L=window.CHIEF_LEGS||{}; for(const x of famOf(a)) for(const y of famOf(b)){ const v=L[x.id+">"+y.id]; if(v) return v; } return null; };
+  const stIdx=j=>STAGES.indexOf(stageOf(j)==="On site"?"Arrived":stageOf(j));
+  // plan one crew's day: seat = [1st job, 2nd job, 3rd job]
+  function etaPlan(seat,crewTime,day){ const out={}; const live=day===today(); const now=nowM(); let prev=null;
+    (seat||[]).forEach((j,k)=>{ if(!j) return; const hr=hrsRange(j), H=hr||[4,4]; const started=stageAtOf(j,["Arrived","On site","Packing","Loading","In transit","Unloading"]);
+      let sLo,sHi,eta=null;
+      if(k===0||!prev){ const cs=anyClock(String(crewTime||"").replace(/^.*@/,"")); sLo=sHi=started??bookT(j)??anyClock(j.arrive)??(cs!=null?cs+(/^meet/i.test(crewTime||"")?60:30):480); }
+      else { const p=prev, why=[]; let fLo,fHi,sure=false;
+        const dn=doneAt(p.j), ck=lastCk(p.j), cb=ck&&ck.doneBy?anyClock(ck.doneBy):null;
+        if(dn!=null){ fLo=fHi=dn; sure=true; why.push(`${p.name} finished ${clockS(dn)}`); }
+        else if(cb!=null){ fLo=fHi=cb; sure=true; why.push(`${ck.who||"Crew"} said done by ${clockS(cb)} (check-in ${new Date(ck.t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})})`); }
+        else { fLo=p.sLo+p.H[0]*60; fHi=p.sHi+p.H[1]*60; const ob=ck&&ck.status==="over"?durM(ck.overBy)||60:0; if(ob){ fLo+=ob; fHi+=ob; }
+          why.push(`${p.name} ${p.started!=null?"started "+clockS(p.started):"starts ~"+clockS(p.sLo)} · ${p.hr?(p.H[0]===p.H[1]?p.H[0]:p.H[0]+"–"+p.H[1])+" hr estimate":"no hours on the job, guessed 4 hr"}${ob?" · crew said over by "+(ck.overBy||"about 1 hr"):""}`);
+          if(live && now>fLo-10){ fLo=Math.max(fLo,now+15); fHi=Math.max(fHi,now+45); why.push("running past the estimate"); } }
+        const lg=legMins(p.j,j), dv=lg&&lg.mins!=null?lg.mins:(lg&&lg.same?20:25);
+        why.push(lg&&lg.mins!=null?`${lg.mins} min drive ${lg.from} → ${lg.to}`:lg&&lg.same?"same city, ~20 min drive":"~25 min drive (guess)");
+        let a=r15(fLo+dv), b=r15(fHi+dv); const w=sure?30:60; if(b-a<w) b=a+w;
+        // the crew already texted an ETA or SmartMoving sent the on-the-way text: that wins
+        const ce=j.eta&&j.eta.at?clockM(j.eta.at):null, sm=j.arrSms&&j.arrSms.eta?anyClock(j.arrSms.eta):null, known=sm??ce;
+        if(known!=null){ a=r15(known); b=a+15; why.unshift(sm!=null?"SmartMoving on-the-way text":"ETA the crew texted you"); }
+        const book=bookT(j), bookEnd=book==null?null:anyClock(String(j.time||"").split(/[-–]/)[1]);
+        const si=stIdx(j), onway=si>=STAGES.indexOf("En route");
+        eta={lo:a,hi:b,win:winS(a,b),why,sure:sure||known!=null,onway,arrived:si>=STAGES.indexOf("Arrived"),late:bookEnd!=null&&a>bookEnd,early:book!=null&&b<book,booked:j.time||"",after:p.j};
+        sLo=started??a; sHi=started??b; }
+      const nm=(j.customer||"#"+j.smNum).trim();
+      prev={j,sLo,sHi,H,hr,started,name:nm};
+      if(eta) out[j.id]=eta; famOf(j).forEach(x=>{ if(eta) out[x.id]=eta; });
+    });
+    return out; }
+  const custPhone=j=>{ for(const x of famOf(j)){ if(x.phone) return x.phone; } const c=typeof confFor==="function"?confFor(j):null; return c&&c.r&&c.r.phone||""; };
+  const custFirst=j=>{ let n=String(j.customer||"").trim(); if(/,/.test(n)) n=n.split(",")[1]||n; return (n.trim().split(/\s+/)[0]||"").replace(/^./,c=>c.toUpperCase()); };
+  const told=j=>{ const a=famOf(j).flatMap(x=>x.custEta||[]).sort((p,q)=>p.t-q.t); return a.length?a[a.length-1]:null; };
+  // does the customer need an (updated) ETA? null = no
+  function etaNeed(j,e){ if(!e||e.onway||e.arrived||j.stage==="Done") return null; const t=told(j);
+    if(!t) return {k:"new",txt:"not told yet"};
+    if(Math.abs(t.lo-e.lo)>=30||Math.abs(t.hi-e.hi)>=45) return {k:"moved",txt:"changed since you told them "+t.win};
+    return null; }
+  function custEtaTag(x){ const e=CETA[x.id]; if(!e) return ""; const t=told(x), need=etaNeed(x,e);
+    if(e.arrived||x.stage==="Done") return "";
+    if(e.onway) return `<button type="button" class="ceta ok" data-ceta="${E(x.id)}" title="The crew is on the way">🚚 On the way${e.lo?" · ETA "+E(clockS(e.lo)):""}</button>`;
+    return `<button type="button" class="ceta ${need?need.k:"ok"}" data-ceta="${E(x.id)}" title="${E(e.why.join(" · "))}">⏱ Customer ETA ${E(e.win)}${need?" · "+E(need.txt):t?" · told "+E(new Date(t.t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})):""}</button>`; }
+  function etaMsg(j,e){ const f=custFirst(j), biz=(state.settings&&state.settings.business)||"Firehouse Movers";
+    if(e.onway) return `Hi ${f||"there"}, this is ${biz}. Your crew is on the way and should arrive around ${clockS(e.lo)}. See you soon!`;
+    const t=told(j), upd=t&&(Math.abs(t.lo-e.lo)>=30||Math.abs(t.hi-e.hi)>=45);
+    return `Hi ${f||"there"}, this is ${biz}${upd?" with an updated arrival time":""}. Your crew is finishing their earlier move, and we expect them to arrive between ${clockS(e.lo)} and ${clockS(e.hi)}. We'll keep you posted, and the crew will text you when they're on the way. Thank you!`; }
+  function custEtaBox(j,after){ const e=CETA[j.id]; if(!e){ say("No ETA for this job yet"); return; }
+    const ph=custPhone(j), pf=typeof window.custPrefFor==="function"?window.custPrefFor(j):null, t=told(j);
+    const hist=famOf(j).flatMap(x=>x.custEta||[]).sort((p,q)=>q.t-p.t).slice(0,4);
+    openModal("CUSTOMER ETA · "+(j.customer||"#"+j.smNum), [], null,
+      `<div class="ceta-box">
+        <div class="ceta-big">${E(e.win)}</div>
+        <div class="ceta-why">${e.why.map(w=>"• "+E(w)).join("<br>")}${e.booked?`<br>• Booked: ${E(e.booked)}`:""}</div>
+        ${e.late?`<div class="ceta-warn">⚠ Later than the booked arrival time. Let the customer know.</div>`:""}
+        ${e.early?`<div class="ceta-warn soft">The crew may be early. Check the customer is ready sooner.</div>`:""}
+        <div class="ceta-ph">${ph?`📞 ${E(prettyP(ph))}`:"No phone number on this job. Add it on the job, or copy the message."}${pf?` · prefers ${pf==="call"?"a call":pf==="text"?"a text":"email"}`:""}</div>
+        <div class="field" style="margin:0"><label>Message to the customer</label><textarea id="cetaMsg" rows="5">${E(etaMsg(j,e))}</textarea></div>
+        <div class="ctRow">${ph?`<button type="button" class="btn" data-cet="text">💬 TEXT (PHONE LINK)</button><button type="button" class="btn ghost" data-cet="call">📞 CALL</button>`:""}<button type="button" class="btn ghost" data-cet="copy">📋 COPY</button><button type="button" class="btn ghost" data-cet="told">✓ I TOLD THEM</button></div>
+        <div class="ceta-hist">${hist.length?"Told: "+hist.map(h=>`${E(h.win)} (${E(h.how)} ${new Date(h.t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})})`).join(" · "):"Not told yet today."}</div>
+        <div class="ctNote">Text opens Phone Link (or Messages) with the message ready, and you press Send there. CHIEF notes the ETA as told when you tap Text, Copy or I told them.</div>
+      </div>`);
+    const ta=$("cetaMsg"), mark=how=>{ const rec={t:Date.now(),lo:e.lo,hi:e.hi,win:e.win,how}; famOf(j).forEach(x=>{ (x.custEta=x.custEta||[]).push(rec); x.custEta=x.custEta.slice(-10); (x.log=x.log||[]).push({t:Date.now(),m:"Customer ETA "+e.win+" ("+how+")"}); x.edited=Date.now(); x.updatedAt=Date.now(); }); save(); if(after) after(); };
+    document.querySelectorAll("[data-cet]").forEach(b=>b.addEventListener("click",()=>{ const a=b.dataset.cet;
+      if(a==="text"){ try{ window.chiefPhoneLink([{phone:ph,name:j.customer||""}],ta.value); }catch(x){} mark("text"); closeModal(); }
+      if(a==="call"){ closeModal(); try{ chiefCallText(ph,j.customer||"","call"); }catch(x){} setTimeout(()=>toast("After the call, open the ETA again and tap “I told them”"),400); }
+      if(a==="copy"){ copyP(ta.value); mark("copied"); }
+      if(a==="told"){ mark("told"); closeModal(); toast("Noted: customer told "+e.win); } })); }
+  // Crew Jobs panel: every later move today, with its ETA and whether the customer knows
+  function paintEtaPanel(groups,day){ const el=$("cjEtas"); if(!el) return; if(day!==today()){ el.innerHTML=""; return; }
+    const rows=[]; groups.forEach(g=>(g.seat||[]).forEach((x,k)=>{ if(!x||!k) return; const e=CETA[x.id]; if(!e||e.arrived||x.stage==="Done") return; rows.push({x,e,k,g,need:etaNeed(x,e)}); }));
+    if(!rows.length){ el.innerHTML=""; return; }
+    rows.sort((a,b)=>(!!b.need-!!a.need)||(a.e.lo-b.e.lo));
+    const n=rows.filter(r=>r.need).length;
+    el.innerHTML=`<div class="ceta-panel"><div class="h">⏱ 2nd & 3rd move ETAs <span>${n?n+" customer"+(n===1?"":"s")+" to update":"all customers told"}</span></div>
+      ${rows.map(r=>`<div class="ceta-row ${r.need?r.need.k:"ok"}" data-ceta="${E(r.x.id)}"><b>${E(["","2nd","3rd","4th"][r.k]||"")} · ${E(r.x.customer||"#"+r.x.smNum)}</b><span>${E(r.g.truck?r.g.truck+" · ":"")}${E(r.g.leadFull||dn(r.g.lead||""))}</span><em>${r.e.onway?"On the way":E(r.e.win)}</em><small>${r.e.onway?"Crew en route":r.need?E(r.need.txt):"told "+E(told(r.x).win)}${r.e.late?" · ⚠ after booked time":""}</small></div>`).join("")}</div>`; }
+
   // ETA a crew texts you: "30 min out", "hour and a half", "be there 9:45", "10:15am"
   function parseEta(txt,base){ const t=String(txt||"").toLowerCase().replace(/\s+/g," "); if(!t.trim()) return null;
     const c=t.match(/\b(\d{1,2})(?::(\d{2}))\s*(a|p)?\.?m?\b/)||t.match(/\b(\d{1,2})\s*(a|p)\.?m\.?(?![a-z])/);
@@ -9034,7 +9130,7 @@ html.lt #bellPop .bp-e{color:#a9a9b2!important;-webkit-text-fill-color:#a9a9b2!i
   window.otTag=j=>{ const d=j&&D[j.id]; if(!d||!d.outOfTown) return "";
     return `<small class="cj-ot" title="${d.from} → ${d.to} · about ${fmt(d.mins)}${d.miles?" · "+d.miles+" miles":""}">🚚 <b>Out of town</b> · ${fmt(d.mins)} drive · check out a fuel card & out-of-town kit</small>`; };
   async function load(){ if(typeof PASS!=="undefined"&&!PASS){ setTimeout(load,3000); return; }
-    try{ const r=await api("/api/drive"); const before=JSON.stringify(D); D=r.jobs||{}; if(JSON.stringify(D)!==before) window.dispatchEvent(new Event("chief-custconf")); }catch(e){} }
+    try{ const r=await api("/api/drive"); const before=JSON.stringify(D); D=r.jobs||{}; const lb=JSON.stringify(window.CHIEF_LEGS||{}); window.CHIEF_LEGS=r.legs||{}; if(JSON.stringify(D)!==before||JSON.stringify(window.CHIEF_LEGS)!==lb) window.dispatchEvent(new Event("chief-custconf")); }catch(e){} }
   setTimeout(load,3500); setInterval(()=>{ if(!document.hidden) load(); },5*60e3);
 })();
 </script>
@@ -12311,5 +12407,42 @@ html:not(#_t1):not(#_t2):not(#_t3) body.pro.look-purple #proPages{padding-top:8p
 #dashP .pp-dot{cursor:pointer}
 </style>
 <style id="plCss">#plBar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:99999;display:flex;gap:10px;align-items:center;background:#1b1919;border:1px solid #3a3434;border-radius:14px;padding:10px 14px;box-shadow:0 14px 34px rgba(0,0,0,.55);font:600 13.5px Inter,system-ui,sans-serif;color:#f0eeee}#plBar button{border:0;border-radius:10px;padding:8px 14px;font:600 13px Inter,system-ui,sans-serif;cursor:pointer;background:#c62828;color:#fff}#plBar button[data-plx]{background:#2a2626}</style>
+<style id="cetaCss">
+/* ===== Customer ETAs for 2nd and 3rd moves ===== */
+#pg-crewjobs button.ceta{display:block;margin-top:6px;max-width:100%;text-align:left;border:1px solid rgba(96,165,250,.45);background:rgba(96,165,250,.14);color:#bfdbfe;border-radius:9px;padding:5px 9px;font:800 12px Inter,system-ui,sans-serif;cursor:pointer;white-space:normal}
+#pg-crewjobs button.ceta.new{border-color:rgba(249,115,22,.6);background:rgba(249,115,22,.16);color:#fdba74}
+#pg-crewjobs button.ceta.moved{border-color:rgba(239,68,68,.7);background:rgba(239,68,68,.18);color:#fca5a5}
+#pg-crewjobs .ceta-panel{margin:0 0 14px;background:rgba(28,28,31,.84);border:1px solid rgba(255,59,47,.2);border-radius:12px;padding:10px 12px}
+#pg-crewjobs .ceta-panel .h{font:800 14px Inter,system-ui,sans-serif;color:#f1f0f0;margin-bottom:8px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+#pg-crewjobs .ceta-panel .h span{font-weight:700;font-size:12px;color:#fdba74}
+#pg-crewjobs .ceta-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto minmax(0,1.2fr);gap:4px 12px;align-items:center;padding:8px 10px;border-radius:9px;border-left:4px solid #60a5fa;background:#111113;margin-top:6px;cursor:pointer}
+#pg-crewjobs .ceta-row.new{border-left-color:#f97316}#pg-crewjobs .ceta-row.moved{border-left-color:#ef4444}
+#pg-crewjobs .ceta-row b{color:#f1f0f0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pg-crewjobs .ceta-row span{color:#a9a9b2;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pg-crewjobs .ceta-row em{font-style:normal;font-weight:800;color:#f1f0f0;font-size:13px;white-space:nowrap}
+#pg-crewjobs .ceta-row small{color:#a9a9b2;font-size:12px}
+#pg-crewjobs .ceta-row.new small{color:#fdba74}#pg-crewjobs .ceta-row.moved small{color:#fca5a5}
+@media (max-width:700px){ #pg-crewjobs .ceta-row{grid-template-columns:1fr auto} #pg-crewjobs .ceta-row span,#pg-crewjobs .ceta-row small{grid-column:1/-1} }
+.ceta-box{display:flex;flex-direction:column;gap:10px}
+.ceta-box .ceta-big{font:800 28px/1.1 Inter,system-ui,sans-serif;color:#e10600}
+.ceta-box .ceta-why{font-size:13px;line-height:1.5;opacity:.85}
+.ceta-box .ceta-warn{font-weight:800;font-size:13px;color:#ef4444}.ceta-box .ceta-warn.soft{color:#d97706}
+.ceta-box .ceta-ph{font-weight:700;font-size:14px}
+.ceta-box .ceta-hist{font-size:12px;opacity:.75}
+.ceta-box .ctRow{display:flex;flex-wrap:wrap;gap:8px}
+html.lt:not(#_c1):not(#_c2):not(#_c3):not(#_c4):not(#_c5):not(#_c6) body #pg-crewjobs .ceta-panel{background:#fff;border-color:#e7e4e4;box-shadow:0 3px 12px rgba(26,24,24,.06)}
+html.lt:not(#_c1):not(#_c2):not(#_c3):not(#_c4):not(#_c5):not(#_c6) body #pg-crewjobs .ceta-panel .h{color:#191717!important;-webkit-text-fill-color:#191717!important}
+html.lt:not(#_c1):not(#_c2):not(#_c3):not(#_c4):not(#_c5):not(#_c6) body #pg-crewjobs .ceta-row{background:#faf8f8}
+html.lt:not(#_c1):not(#_c2):not(#_c3):not(#_c4):not(#_c5):not(#_c6) body #pg-crewjobs .ceta-row b,
+html.lt:not(#_c1):not(#_c2):not(#_c3):not(#_c4):not(#_c5):not(#_c6) body #pg-crewjobs .ceta-row em{color:#191717!important;-webkit-text-fill-color:#191717!important;text-shadow:none!important}
+html.lt:not(#_c1):not(#_c2):not(#_c3):not(#_c4):not(#_c5):not(#_c6) body #pg-crewjobs .ceta-row span,
+html.lt:not(#_c1):not(#_c2):not(#_c3):not(#_c4):not(#_c5):not(#_c6) body #pg-crewjobs .ceta-row small{color:#6b6b73!important;-webkit-text-fill-color:#6b6b73!important;text-shadow:none!important}
+html.lt:not(#_c1):not(#_c2):not(#_c3):not(#_c4):not(#_c5):not(#_c6) body #pg-crewjobs button.ceta{color:#1d4ed8!important;-webkit-text-fill-color:#1d4ed8!important;text-shadow:none!important}
+html.lt:not(#_c1):not(#_c2):not(#_c3):not(#_c4):not(#_c5):not(#_c6) body #pg-crewjobs .ceta-row.new small,
+html.lt:not(#_c1):not(#_c2):not(#_c3):not(#_c4):not(#_c5):not(#_c6) body #pg-crewjobs .ceta-panel .h span,
+html.lt:not(#_c1):not(#_c2):not(#_c3):not(#_c4):not(#_c5):not(#_c6) body #pg-crewjobs button.ceta.new{color:#c2410c!important;-webkit-text-fill-color:#c2410c!important;text-shadow:none!important}
+html.lt:not(#_c1):not(#_c2):not(#_c3):not(#_c4):not(#_c5):not(#_c6) body #pg-crewjobs .ceta-row.moved small,
+html.lt:not(#_c1):not(#_c2):not(#_c3):not(#_c4):not(#_c5):not(#_c6) body #pg-crewjobs button.ceta.moved{color:#c40500!important;-webkit-text-fill-color:#c40500!important;text-shadow:none!important}
+</style>
 </body>
 </html>

@@ -1170,9 +1170,11 @@ export async function updateDriveTimes(state, { today, days = 21, budget = 8 } =
     changed = true;
     return doc.cities[k].lat != null ? doc.cities[k] : null;
   };
-  for (const j of jobs) {
-    if (!j.from || !j.to) continue;
-    const a = cityState(j.from, j.fromCity), b = cityState(j.to, j.toCity);
+  // pick-up → drop-off for each job, then (today and tomorrow) one crew's drop-off → its next job's pick-up, for 2nd/3rd move ETAs
+  const soon = new Date(Date.parse(today + "T12:00:00Z") + 864e5).toISOString().slice(0, 10);
+  const wants = crewLegPairs(jobs.filter((j) => j.date <= soon)).map(([x, y]) => [cityState(x.to, x.toCity), cityState(y.from, y.fromCity)]); // today's legs first: they're needed now
+  for (const j of jobs) if (j.from && j.to) wants.push([cityState(j.from, j.fromCity), cityState(j.to, j.toCity)]);
+  for (const [a, b] of wants) {
     if (!a || !b || otKey(a) === otKey(b)) continue;
     const pk = otKey(a) + "|" + otKey(b);
     if (doc.pairs[pk] && doc.pairs[pk].mins != null) continue;
@@ -1195,6 +1197,22 @@ export async function updateDriveTimes(state, { today, days = 21, budget = 8 } =
   }
   if (changed) { doc.updated = new Date().toISOString(); await strongStore().setJSON("drive-info-v3", doc); }
   return { doc, lookups, jobs, errors };
+}
+// two jobs on the same day worked by the same crew (lead or truck in common): [earlier-candidate, later-candidate] both ways
+const crewKeys = (j) => [j.lead, j.lead2, j.truck, j.truck2, ...(Array.isArray(j.more) ? j.more.flatMap((m) => [m && m.lead, m && m.truck]) : [])].map((v) => String(v || "").trim().toLowerCase()).filter(Boolean);
+export function crewLegPairs(jobs) {
+  const out = [], byDay = {};
+  for (const j of jobs || []) { if (j.date && j.to && j.from && (j.customer || j.smNum)) (byDay[j.date] = byDay[j.date] || []).push(j); }
+  for (const day of Object.values(byDay)) for (const a of day) { const ka = crewKeys(a); if (!ka.length) continue;
+    for (const b of day) { if (a === b || String(a.customer || "").trim().toLowerCase() === String(b.customer || "").trim().toLowerCase()) continue; if (crewKeys(b).some((k) => ka.includes(k))) out.push([a, b]); } }
+  return out.slice(0, 400);
+}
+// drive time from one job's drop-off to another job's pick-up: { mins, miles, from, to } · { same: true } in the same city · null if not known yet
+export function legBetween(doc, a, b) {
+  const x = cityState(a.to, a.toCity), y = cityState(b.from, b.fromCity);
+  if (!x || !y) return null; if (otKey(x) === otKey(y)) return { same: true, from: x, to: y, mins: null };
+  const p = (doc.pairs || {})[otKey(x) + "|" + otKey(y)];
+  return p && p.mins != null ? { from: x, to: y, mins: p.mins, miles: p.miles } : null;
 }
 // drive time for one job from the saved data (null if not worked out yet, or same city)
 export function driveForJob(doc, j) {

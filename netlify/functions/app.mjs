@@ -1,5 +1,5 @@
 // Endpoints used by the CHIEF web app itself (signed in with CHIEF_PASSWORD).
-import { json, isAppUser, isApiClient, loadState, updateState, mergeStates, dedupeCrew, CORS, fetchEquipment, fetchFleet, fleetEvents, jobChanges, announceJobChanges, rememberCrews, driveData, driveForJob, jobPoints, dateToLocal, OUT_OF_TOWN_MINS, updateDriveTimes, strongStore, syncInspIssues, fleetPush, recordInspections, inspRace } from "../lib/core.mjs";
+import { json, isAppUser, isApiClient, loadState, updateState, mergeStates, dedupeCrew, CORS, fetchEquipment, fetchFleet, fleetEvents, jobChanges, announceJobChanges, rememberCrews, driveData, driveForJob, jobPoints, crewLegPairs, legBetween, dateToLocal, OUT_OF_TOWN_MINS, updateDriveTimes, strongStore, syncInspIssues, fleetPush, recordInspections, inspRace } from "../lib/core.mjs";
 
 export default async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
@@ -63,7 +63,10 @@ export default async (req) => {
     const doc = await driveData();
     for (const j of state.jobs || []) { if (!j.date || j.date < today) continue; const dv = driveForJob(doc, j); if (dv) out[j.id] = { ...dv, outOfTown: dv.mins >= OUT_OF_TOWN_MINS }; }
     const pts = {}; for (const j of state.jobs || []) { if (j.date !== today) continue; const p = jobPoints(doc, j); if (p) pts[j.id] = p; }
-    return json({ jobs: out, pts, threshold: OUT_OF_TOWN_MINS, updated: doc.updated || null, run });
+    // a crew's drop-off → its next job's pick-up (today and tomorrow), for 2nd and 3rd move customer ETAs
+    const tmw = dateToLocal(new Date(Date.now() + 864e5)).slice(0, 10), legs = {};
+    for (const [a, b] of crewLegPairs((state.jobs || []).filter((j) => j.date === today || j.date === tmw))) { const l = legBetween(doc, a, b); if (l) legs[a.id + ">" + b.id] = l; }
+    return json({ jobs: out, pts, legs, threshold: OUT_OF_TOWN_MINS, updated: doc.updated || null, run });
   }
 
   // /api/otplan → the plan-ahead checklist for out-of-town jobs (fuel card, out-of-town kit, crew told, customer, note), shared by every device
