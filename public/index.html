@@ -8363,7 +8363,7 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
     D.days[date]={at:Date.now(),rows}; syncJobs(date,rows);
     if(live&&PASS&&sent[date]!==k){ sent[date]=k; api("/api/confirmations",{method:"PUT",body:{date,rows}}).catch(()=>{ sent[date]=""; }); }
     if(prev&&prev.rows){ const was=new Map(prev.rows.map(r=>[r.num,r.status])); const nw=rows.filter(r=>isYes(r)&&was.get(r.num)==="Not Confirmed"); if(nw.length) say("✅ "+(nw.length===1?nw[0].name+" confirmed":nw.length+" customers confirmed")+" · "+nice(date)); }
-    tell(); if(sec.classList.contains("on")&&!crewEd) paint(); };
+    tell(); if(sec.classList.contains("on")) paint(); };
   async function load(){ if(!live) { err="Open CHIEF on the website to see confirmations."; paint(); return; } if(!PASS){ setTimeout(load,3000); return; }
     try{ const r=await api("/api/confirmations"); D.log=r.log||{}; D.prefs=Object.assign(D.prefs||{},r.prefs||{}); Object.entries(r.days||{}).forEach(([d,v])=>{ if(!D.days[d]||(v.at||0)>(D.days[d].at||0)) D.days[d]=v; }); err=""; Object.entries(D.days).forEach(([d,v])=>syncJobs(d,v.rows||[])); }catch(e){ err=String((e&&e.message)||e); }
     tell(); if(sec.classList.contains("on")&&!sec.contains(document.activeElement&&document.activeElement.tagName==="TEXTAREA"?document.activeElement:null)) paint(); }
