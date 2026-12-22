@@ -8363,7 +8363,7 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
     D.days[date]={at:Date.now(),rows}; syncJobs(date,rows);
     if(live&&PASS&&sent[date]!==k){ sent[date]=k; api("/api/confirmations",{method:"PUT",body:{date,rows}}).catch(()=>{ sent[date]=""; }); }
     if(prev&&prev.rows){ const was=new Map(prev.rows.map(r=>[r.num,r.status])); const nw=rows.filter(r=>isYes(r)&&was.get(r.num)==="Not Confirmed"); if(nw.length) say("✅ "+(nw.length===1?nw[0].name+" confirmed":nw.length+" customers confirmed")+" · "+nice(date)); }
-    tell(); if(sec.classList.contains("on")) paint(); };
+    tell(); if(sec.classList.contains("on")&&!crewEd) paint(); };
   async function load(){ if(!live) { err="Open CHIEF on the website to see confirmations."; paint(); return; } if(!PASS){ setTimeout(load,3000); return; }
     try{ const r=await api("/api/confirmations"); D.log=r.log||{}; D.prefs=Object.assign(D.prefs||{},r.prefs||{}); Object.entries(r.days||{}).forEach(([d,v])=>{ if(!D.days[d]||(v.at||0)>(D.days[d].at||0)) D.days[d]=v; }); err=""; Object.entries(D.days).forEach(([d,v])=>syncJobs(d,v.rows||[])); }catch(e){ err=String((e&&e.message)||e); }
     tell(); if(sec.classList.contains("on")&&!sec.contains(document.activeElement&&document.activeElement.tagName==="TEXTAREA"?document.activeElement:null)) paint(); }
@@ -8580,12 +8580,12 @@ html.lt #bellPop .bp-e{color:#a9a9b2!important;-webkit-text-fill-color:#a9a9b2!i
     return {head,form}; };
   const jobNames=jobs=>[...new Set(jobs.flatMap(j=>[j.lead,j.lead2,...(j.more||[]).map(m=>m.lead),...(j.movers||[])]).filter(Boolean))];
   window.takeSmClaims=list=>{ if(!Array.isArray(list)) return; const k=JSON.stringify(list.map(c=>[c.num,c.status,c.lifecycle,c.daysOpen]));
-    D.sm={at:Date.now(),claims:list}; if(live&&PASS&&sent.list!==k){ sent.list=k; api("/api/claims",{method:"PUT",body:{claims:list}}).catch(()=>{ sent.list=""; }); } if(sec.classList.contains("on")) paint(); };
+    D.sm={at:Date.now(),claims:list}; if(live&&PASS&&sent.list!==k){ sent.list=k; api("/api/claims",{method:"PUT",body:{claims:list}}).catch(()=>{ sent.list=""; }); } if(sec.classList.contains("on")&&!crewEd) paint(); };
   window.takeSmClaim=c=>{ if(!c||!c.id) return; const k=JSON.stringify([c.status,c.lastActivity,c.items]); D.details[c.id]={...c,t:Date.now()};
-    if(live&&PASS&&sent.det[c.id]!==k){ sent.det[c.id]=k; api("/api/claims",{method:"POST",body:{detail:c}}).catch(()=>{ sent.det[c.id]=""; }); } if(sec.classList.contains("on")) paint(); };
+    if(live&&PASS&&sent.det[c.id]!==k){ sent.det[c.id]=k; api("/api/claims",{method:"POST",body:{detail:c}}).catch(()=>{ sent.det[c.id]=""; }); } if(sec.classList.contains("on")&&!crewEd) paint(); };
   async function load(){ if(!live){ err="Open CHIEF on the website to see claims."; return; } if(!PASS){ setTimeout(load,3000); return; }
     try{ const r=await api("/api/claims"); if((r.sm&&r.sm.at||0)>=(D.sm.at||0)) D.sm=r.sm||D.sm; D.details=Object.assign({},r.details||{},D.details); D.jobs=r.jobs||{}; D.fleet=r.fleet||[]; D.crewEdits=r.crewEdits||{}; err=""; }catch(e){ err=String((e&&e.message)||e); }
-    if(sec.classList.contains("on")){ const a=document.activeElement; if(!(a&&a.id==="clmQ")) paint(); } }
+    if(sec.classList.contains("on")){ const a=document.activeElement; if(!(a&&a.id==="clmQ")&&!crewEd) paint(); } }
   // ---- Send a claim to the claims department: an email with everything CHIEF knows, ready to send from Outlook ----
   const sentMap=()=>{ const st=state.settings||(state.settings={}); return st.claimSent||(st.claimSent={}); };
   const sendRow=key=>{ const x=sentMap()[key]; return `<div class="clm-send">${x?`<span class="clm-sent">✓ Sent to claims ${E(new Date(x.at).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}))}${x.to?" · "+E(x.to):""}</span>`:""}<button type="button" class="clm-sendb" data-clmsend="${E(key)}">📨 ${x?"Send again":"Send to claims department"}</button></div>`; };
