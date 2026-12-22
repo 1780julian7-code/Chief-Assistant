@@ -1202,9 +1202,10 @@ export async function updateDriveTimes(state, { today, days = 21, budget = 8 } =
 const crewKeys = (j) => [j.lead, j.lead2, j.truck, j.truck2, ...(Array.isArray(j.more) ? j.more.flatMap((m) => [m && m.lead, m && m.truck]) : [])].map((v) => String(v || "").trim().toLowerCase()).filter(Boolean);
 export function crewLegPairs(jobs) {
   const out = [], byDay = {};
-  for (const j of jobs || []) { if (j.date && j.to && j.from && (j.customer || j.smNum)) (byDay[j.date] = byDay[j.date] || []).push(j); }
+  for (const j of jobs || []) { if (j.date && (j.to || j.from) && (j.customer || j.smNum)) (byDay[j.date] = byDay[j.date] || []).push(j); }
   for (const day of Object.values(byDay)) for (const a of day) { const ka = crewKeys(a); if (!ka.length) continue;
-    for (const b of day) { if (a === b || String(a.customer || "").trim().toLowerCase() === String(b.customer || "").trim().toLowerCase()) continue; if (crewKeys(b).some((k) => ka.includes(k))) out.push([a, b]); } }
+    if (!a.to) continue;
+    for (const b of day) { if (a === b || !b.from || String(a.customer || "").trim().toLowerCase() === String(b.customer || "").trim().toLowerCase()) continue; if (crewKeys(b).some((k) => ka.includes(k))) out.push([a, b]); } }
   return out.slice(0, 400);
 }
 // drive time from one job's drop-off to another job's pick-up: { mins, miles, from, to } · { same: true } in the same city · null if not known yet
