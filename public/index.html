@@ -6664,7 +6664,10 @@ ${text.slice(0,40000)}`;
   let CETA={};
   const r15=m=>Math.round(m/15)*15;
   const winS=(a,b)=>{ const s=clockS(a), e=clockS(b); return s.slice(-2)===e.slice(-2)?s.replace(/ [AP]M$/,"")+"–"+e:s+"–"+e; };
-  const hrsRange=j=>{ const m=String(j.hours||"").match(/(\d+(?:\.\d+)?)(?:\s*-\s*(\d+(?:\.\d+)?))?/); if(!m) return null; const lo=Math.min(14,Math.max(.5,+m[1])); return [lo,Math.min(14,Math.max(lo,+(m[2]||m[1])))]; };
+  // estimated hours: the job's own, or SmartMoving's confirmation list ("5.5 hours / $1780")
+  const hrsRange=j=>{ let m=String(j.hours||"").match(/(\d+(?:\.\d+)?)(?:\s*-\s*(\d+(?:\.\d+)?))?/);
+    if(!m){ const c=typeof confFor==="function"?confFor(j):null; m=c&&c.r&&String(c.r.dur||"").match(/(\d+(?:\.\d+)?)(?:\s*-\s*(\d+(?:\.\d+)?))?\s*(?:hours?|hrs?|h\b)/i); }
+    if(!m) return null; const lo=Math.min(14,Math.max(.5,+m[1])); return [lo,Math.min(14,Math.max(lo,+(m[2]||m[1])))]; };
   const anyClock=x=>{ const m=String(x||"").match(/(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m?/i); if(!m) return null; let h=+m[1]%12; if(/p/i.test(m[3])) h+=12; return h*60+(+m[2]||0); };
   const durM=x=>{ const t=String(x||"").toLowerCase(); let d=0; const h=t.match(/(\d+(?:\.\d+)?)\s*\+?\s*(?:hours?|hrs?|hr)/); if(h) d+=+h[1]*60; const mm=t.match(/(\d+)\s*(?:m|mins?|minutes?)\b/); if(mm) d+=+mm[1]; return Math.round(d); };
   const bookT=j=>/@/.test(j.time||"")?null:anyClock(j.time);
