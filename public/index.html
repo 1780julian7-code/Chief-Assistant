@@ -6722,7 +6722,7 @@ ${text.slice(0,40000)}`;
   const inAbout=e=>{ const m=Math.max(15,r15((e.lo+e.hi)/2-nowM())), h=Math.floor(m/60), mm=m%60;
     return h?h+" hour"+(h>1?"s":"")+(mm?" and "+mm+" minutes":""):mm+" minutes"; };
   function etaMsg(j,e){ const f=custFirst(j);
-    return `Hello ${f||"there"}, this is Julian with Firehouse Movers Dispatch. Your crew is on the way and is expected to arrive in approximately ${inAbout(e)}, between ${clockS(e.lo)} and ${clockS(e.hi)}.\n\nIf you have any questions or need assistance, please give our office a call at 972-412-6033.\n\nThank you for choosing Firehouse Movers. We look forward to taking care of your move today!\n\nThank you and God bless you.`; }
+    return `Hello ${f||"there"}, this is Julian with Firehouse Movers Dispatch. Your crew is on the way and is expected to arrive between ${clockS(e.lo)} and ${clockS(e.hi)}.\n\nIf you have any questions or need assistance, please give our office a call at 972-412-6033.\n\nThank you for choosing Firehouse Movers. We look forward to taking care of your move today!\n\nThank you and God bless you.`; }
   function custEtaBox(j,after){ const e=CETA[j.id]; if(!e){ say("No ETA for this job yet"); return; }
     const smUrl=(()=>{ const c=typeof confFor==="function"?confFor(j):null; const u=(c&&c.r&&c.r.href)||famOf(j).map(x=>x.sm).find(Boolean)||""; return /^https:\/\/[a-z0-9.-]*smartmoving\.com\//i.test(u)?u:""; })();
     const ph=custPhone(j), pf=typeof window.custPrefFor==="function"?window.custPrefFor(j):null, t=told(j);
