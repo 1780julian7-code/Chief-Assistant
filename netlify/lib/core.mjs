@@ -483,7 +483,7 @@ export function inBackground(context, work) {
   return p; // no background support: the caller awaits it as before
 }
 // Which alerts ring your phone. The rest still land on the Alerts page and the Agent Desk, and come to you in the hourly brief.
-//   ring: job status changes, a crew asking for help / another truck, new claims, crews not inspected (10 AM on),
+//   ring: job status changes, a crew asking for help / another truck, new claims, crews not inspected (from their out-by time),
 //         crews not en route, a finished job with BOL signatures missing, the briefs themselves, the test alert
 // ===== Alert categories & your settings (Settings › Notifications & alerts) =====
 // mode per category: "ring" = phone alert now · "quiet" = Alerts page + hourly brief only · "off" = Alerts page only
@@ -493,7 +493,7 @@ export const ALERT_CATS = [
   ["jobstep", "Job steps in between", "Arrived, loading and unloading (so you don't get unloading and then done for the same job)", "off"],
   ["help", "Crew needs help", "A crew asking for help or another truck in a check-in", "ring"],
   ["claim", "New claims", "A new damage claim comes in", "ring"],
-  ["insp", "Crews not inspected / not en route", "Ready-to-send texts for crews that haven't inspected (10 AM on) or left yet", "ring"],
+  ["insp", "Crews not inspected / not en route", "Ready-to-send texts for crews that haven't inspected (Firehouse 6:30 AM, LLC 7:30 AM on) or left yet", "ring"],
   ["boldone", "Finished job missing BOL signatures", "A move is done but signatures are still missing", "ring"],
   ["bol", "Late or early BOL signatures", "Signatures done at the wrong time while the move is still going", "quiet"],
   ["texts", "Other ready-to-send texts", "Thank-you texts, tomorrow's reminders, BOL fix-it texts", "quiet"],

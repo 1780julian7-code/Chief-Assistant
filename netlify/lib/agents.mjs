@@ -73,7 +73,7 @@ async function dispatchAgent({ state, today, nowHM, site }) {
 // ---------- inspection reminders: crews on today's Fleet App list with a trailer (or a Firehouse truck) not inspected ----------
 function missingCrews(d) {
   const needTruck = (c) => c.truck && !/llc/i.test(c.truck) && !c.truckInspected;
-  return (d.crews || []).filter((c) => (c.trailer && !c.trailerInspected) || needTruck(c)).map((c) => ({ lead: c.lead || "", truck: c.truck || "", trailer: c.trailer || "", truckOk: !!c.truckInspected, trailerOk: !!c.trailerInspected,
+  return (d.crews || []).filter((c) => (c.trailer && !c.trailerInspected) || needTruck(c)).map((c) => ({ lead: c.lead || "", truck: c.truck || "", trailer: c.trailer || "", truckOk: !!c.truckInspected, trailerOk: !!c.trailerInspected, llc: c.llc,
     units: [c.trailer && !c.trailerInspected ? c.trailer : "", needTruck(c) ? c.truck : ""].filter(Boolean) }));
 }
 // one ready text per crew lead (skips a crew whose jobs are all done today); withoutPhone keeps crews with no number on file
@@ -111,7 +111,7 @@ async function fleetAgent({ state, today, nowHM, site }) {
   const old = open.filter((i) => Date.now() - (Date.parse(i.opened) || i.firstSeen || Date.now()) > 7 * 864e5);
   const findings = [];
   // crews today with a truck or trailer not inspected: checked from 6 AM (so ready texts close as crews inspect),
-  // reported and texted from 10 AM; "Check now" on the Inspections page gets the texts ready any time (inspNow below)
+  // texts ready from each crew's out-by time, reported at 10 AM; "Check now" on the Inspections page gets them ready any time
   let missed = [], crews = 0, missedCrews = [], inspLive;
   if (nowHM >= "06:00") {
     try { const d = await fetchFleet("status", { date: today }, { maxAgeMs: 10 * 60e3 }); crews = (d.crews || []).length;
@@ -121,7 +121,9 @@ async function fleetAgent({ state, today, nowHM, site }) {
     } catch (e) {}
     if (missed.length && nowHM >= "10:00") findings.push({ key: `fleet:missed:${today}`, level: "info", title: `${plural(missed.length, "crew")} not inspected today`, text: missed.slice(0, 10).join("\n"), link: site + "/#inspect" });
   }
-  const actions = nowHM >= "10:00" && nowHM < "16:00" ? inspActions({ state, today, site, missedCrews }) : [];
+  // texts get ready by themselves once a crew should have left: Firehouse crews 6:30 AM, LLC crews 7:30 AM (Julian sends them)
+  const outBy = (m) => ((typeof m.llc === "boolean" ? m.llc : isLLCName(state, m.lead) || /llc/i.test(m.truck || "")) ? 7 * 60 + 30 : 6 * 60 + 30);
+  const actions = nowHM < "16:00" ? inspActions({ state, today, site, missedCrews: missedCrews.filter((m) => hmMin(nowHM) >= outBy(m)) }) : [];
   // the inspection race: tell CHIEF (and you, in the next brief) whenever someone takes the lead this month
   let race = null; try { race = await inspRace(); } catch (e) {}
   if (race && race.changed) { const c = race.changed;
