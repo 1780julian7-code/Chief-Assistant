@@ -12357,9 +12357,12 @@ html:not(#_t1):not(#_t2):not(#_t3) body.pro.look-purple #proPages{padding-top:8p
   const dk=()=>{ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
   let A=[], at=0, sent={}, err="";
   const onPhone=/Android|iPhone|iPad|iPod/.test(navigator.userAgent);
-  function paint(){ const list=A.filter(a=>a.status==="ready");
+  // once you text a crew it leaves the list (kept on this device too, in case the save is slow)
+  const txLS="chiefInspTexted:"+dk(); try{ JSON.parse(localStorage.getItem(txLS)||"[]").forEach(k=>{ sent["k:"+k]=1; }); }catch(e){}
+  const isSent=a=>a.status==="sent"||sent[a.id]||sent["k:"+a.key];
+  function paint(){ const list=A.filter(a=>a.status==="ready"&&!isSent(a)), done=A.filter(a=>isSent(a)&&a.status!=="resolved"&&a.status!=="dismissed");
     card.innerHTML=`<h3>🚨 Not inspected today${list.length?` (${list.length})`:""}</h3><p>Crews the Fleet App has no inspection for today. Tap <b>Text</b> and the reminder opens ${onPhone?"in Messages":"in Phone Link"} ready to send from your phone (nothing goes out until you press Send). A crew drops off this list once they inspect. <b>Check now</b> looks again any time of day.${at?` Checked ${new Date(at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}.`:""}</p>
-      ${list.length>1&&!onPhone?`<div class="ni-top"><button class="ni-b" data-niall>${queue.length?`Next (${queue.length} left)`:`Text all ${list.filter(x=>!sent[x.id]).length}`}</button><button class="ni-b g" data-nirf>Check now</button></div>`:`<div class="ni-top"><button class="ni-b g" data-nirf>Check now</button></div>`}
+      ${list.length>1&&!onPhone?`<div class="ni-top"><button class="ni-b" data-niall>${queue.length?`Next (${queue.length} left)`:`Text all ${list.filter(x=>(x.to||[]).length).length}`}</button><button class="ni-b g" data-nirf>Check now</button></div>`:`<div class="ni-top"><button class="ni-b g" data-nirf>Check now</button></div>`}
       ${err?`<p>${E(err)}</p>`:list.length?list.map(a=>{ const c=a.crew||{}; const units=String(a.title||"").replace(/^Text [^:]+:\s*/,"").replace(/ not inspected yet$/,"").split(/\s*&\s*/);
           const trk=c.truck||units.find(u=>/^TRK/i.test(u))||"", trl=c.trailer||units.find(u=>/^TRL/i.test(u))||"";
           const ok=(u,f)=>u?`<span class="ni-u ${f?"y":"n"}">${E(u)} ${f?"✓ inspected":"✗ not inspected"}</span>`:`<span class="ni-u x">none</span>`;
@@ -12370,7 +12373,8 @@ html:not(#_t1):not(#_t2):not(#_t3) body.pro.look-purple #proPages{padding-top:8p
             <span class="ni-k">Trailer</span><span>${trl?ok(trl,c.trailer?c.trailerOk:!units.includes(trl)):ok("",0)}</span>
             ${(c.jobs||[]).length?`<span class="ni-k">Job</span><span>${E(c.jobs.join(", "))}</span>`:""}</div>
             <small>📱 ${(a.to||[]).length?E((a.to||[]).map(t=>t.phone).join(", ")):"No phone number on file"}</small></div>
-            <div>${sent[a.id]?`<span class="ni-ok">✓ Sent</span>`:`<button class="ni-b g" data-niedit>Edit</button><button class="ni-b" data-nisend ${(a.to||[]).length?"":"disabled"}>Text</button>`}</div><textarea data-nibody>${E(a.body||"")}</textarea></div>`; }).join(""):`<p class="ni-ok">✓ Every crew on today's jobs has inspected (or nothing is waiting).</p>`}`; }
+            <div>${sent[a.id]?`<span class="ni-ok">✓ Sent</span>`:`<button class="ni-b g" data-niedit>Edit</button><button class="ni-b" data-nisend ${(a.to||[]).length?"":"disabled"}>Text</button>`}</div><textarea data-nibody>${E(a.body||"")}</textarea></div>`; }).join(""):done.length?`<p class="ni-ok">✓ Every crew still missing an inspection has been texted.</p>`:`<p class="ni-ok">✓ Every crew on today's jobs has inspected (or nothing is waiting).</p>`}
+      ${done.length?`<p style="margin:10px 0 0">📱 Texted: ${done.map(a=>E(String((a.crew&&a.crew.lead)||(a.to||[]).map(t=>t.name).join(", ")||"Crew").split(" ")[0])+(a.doneAt?" "+new Date(a.doneAt).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):"")).join(", ")}. They drop off once they inspect.</p>`:""}`; }
   // now=true: CHIEF checks the Fleet App right now and gets a text ready for every crew still missing an inspection (any time of day)
   async function load(now){ if(typeof PASS!=="undefined"&&!PASS){ setTimeout(()=>load(now),2500); return; }
     const k="act:insp:"+dk();
@@ -12381,7 +12385,8 @@ html:not(#_t1):not(#_t2):not(#_t3) body.pro.look-purple #proPages{padding-top:8p
   const smsHref=(nums,body)=>{ const n=nums.map(x=>x.length===10?"+1"+x:x); const apple=/iPhone|iPad|Mac/i.test(navigator.userAgent); return "sms:"+n.join(",")+(apple?"&":"?")+"body="+encodeURIComponent(body); };
   async function send(a,body){ const nums=(a.to||[]).map(t=>String(t.phone).replace(/[^\d+]/g,"")).filter(Boolean); if(!nums.length||!body) return toast("No number or message");
     const by=(typeof state!=="undefined"&&state.settings&&state.settings.name)||"Dispatch";
-    api("/api/agents",{method:"POST",body:{act:{id:a.id,status:"sent",body,by}}}).catch(()=>{}); sent[a.id]=1;
+    api("/api/agents",{method:"POST",body:{act:{id:a.id,status:"sent",body,by}}}).catch(()=>{}); sent[a.id]=1; sent["k:"+a.key]=1; a.doneAt=Date.now();
+    try{ const l=JSON.parse(localStorage.getItem(txLS)||"[]"); if(!l.includes(a.key)){ l.push(a.key); localStorage.setItem(txLS,JSON.stringify(l)); } }catch(e){}
     if(onPhone){ location.href=location.origin+"/sms.html#n="+encodeURIComponent(nums.join(","))+"&b="+encodeURIComponent(body); return; }
     const l=document.createElement("a"); l.href=smsHref(nums,body); l.dataset.direct="1"; l.style.display="none"; document.body.appendChild(l); l.click(); setTimeout(()=>l.remove(),500); }
   let queue=[];
@@ -12389,7 +12394,7 @@ html:not(#_t1):not(#_t2):not(#_t3) body.pro.look-purple #proPages{padding-top:8p
     const row=e.target.closest("[data-niid]"), a=row&&A.find(x=>x.id===row.dataset.niid);
     if(row&&e.target.closest("[data-niedit]")){ row.classList.toggle("ed"); return; }
     if(row&&a&&e.target.closest("[data-nisend]")){ try{ await send(a,row.querySelector("[data-nibody]").value.trim()); if(!onPhone) toast("Opening Phone Link with the text ready, press Send there"); }catch(x){ toast("Couldn't send: "+(x.message||x)); } paint(); return; }
-    if(e.target.closest("[data-niall]")){ if(!queue.length) queue=A.filter(x=>x.status==="ready"&&!sent[x.id]&&(x.to||[]).length).map(x=>x.id);
+    if(e.target.closest("[data-niall]")){ if(!queue.length) queue=A.filter(x=>x.status==="ready"&&!isSent(x)&&(x.to||[]).length).map(x=>x.id);
       const id=queue.shift(), x=A.find(y=>y.id===id); if(!x){ paint(); return; } const r=card.querySelector(`[data-niid="${CSS.escape(x.id)}"] [data-nibody]`);
       try{ await send(x,(r?r.value:x.body||"").trim()); }catch(y){} paint();
       const nx=queue.length&&A.find(y=>y.id===queue[0]); const btn=card.querySelector("[data-niall]"); if(btn) btn.textContent=nx?`Next: ${String((nx.crew&&nx.crew.lead)||nx.title).split(" ")[0]} (${queue.length} left)`:"All opened ✓";
