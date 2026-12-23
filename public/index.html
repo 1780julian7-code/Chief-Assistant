@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><script id="noRepaint">
+<head><script>try{ if(localStorage.getItem("chiefWhite")!=="0") document.documentElement.classList.add("wht"); }catch(e){ document.documentElement.classList.add("wht"); }</script><script id="noRepaint">
 /* Crew Jobs / Job Tracker / Overview repaint every few seconds as SmartMoving updates come in.
    When a box would get exactly the same content again, leave it alone (rebuilding it made empty slots and cards flash). */
 (()=>{ const d=Object.getOwnPropertyDescriptor(Element.prototype,"innerHTML"); if(!d||!d.set) return;
