@@ -12549,7 +12549,7 @@ html:not(#_r1):not(#_r2):not(#_r3):not(#_r4):not(#_r5):not(#_r6):not(#_r7):not(#
 #pg-inspect:not(.ixc-hist) #ixHist > :not(h3):not(.ixc-tog){display:none!important}
 #pg-inspect .ixc-tog{display:inline-block;margin:6px 0 2px;border:1px solid #3a3434;background:#1f1c1c;color:#f0eeee;border-radius:10px;padding:7px 12px;font:600 12.5px Inter,system-ui,sans-serif;cursor:pointer}
 #pg-inspect .ixc-txt{border:0;border-radius:9px;padding:6px 12px;font:600 12.5px Inter,system-ui,sans-serif;cursor:pointer;background:#c62828;color:#fff;margin-left:auto}
-#pg-inspect .ixc-txt.sent{background:#1f3a2a;color:#4ade80;cursor:default}
+#pg-inspect .ixc-txt.sent{background:#1f3a2a;color:#4ade80}
 #pg-inspect .ixc-all{border:0;border-radius:10px;padding:8px 14px;font:600 13px Inter,system-ui,sans-serif;cursor:pointer;background:#c62828;color:#fff;margin:4px 0 10px}
 #pg-inspect .ix-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 </style>
@@ -12559,7 +12559,7 @@ html:not(#_r1):not(#_r2):not(#_r3):not(#_r4):not(#_r5):not(#_r6):not(#_r7):not(#
   if(LS("ixcCombos")) sec.classList.add("ixc-combos"); if(LS("ixcHist")) sec.classList.add("ixc-hist");
   const dk=()=>{ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
   let A=[], at=0; const sent={};
-  async function load(){ try{ const r=await api("/api/agents"); A=(r.actions||[]).filter(a=>String(a.key||"").startsWith("act:insp:"+dk())&&a.status==="ready"); at=Date.now(); }catch(e){} tidy(); }
+  async function load(){ try{ const r=await api("/api/agents"); A=(r.actions||[]).filter(a=>String(a.key||"").startsWith("act:insp:"+dk())&&(a.status==="ready"||a.status==="sent")); A.forEach(a=>{ if(a.status==="sent") sent[a.id]=1; }); at=Date.now(); }catch(e){} tidy(); }
   const fn=s=>String(s||"").replace(/^(A&H|AMG|JNM|STJ|QD|RWH)\s+/i,"").trim().split(/\s+/)[0].toLowerCase();
   const actFor=lead=>A.find(a=>fn((a.crew&&a.crew.lead)||"")===fn(lead)||(a.to||[]).some(t=>fn(t.name)===fn(lead)));
   function sendOne(a){ const nums=(a.to||[]).map(t=>({phone:t.phone,name:t.name})); if(!nums.length){ toast("No phone number for this crew lead"); return false; }
@@ -12581,12 +12581,12 @@ html:not(#_r1):not(#_r2):not(#_r3):not(#_r4):not(#_r5):not(#_r6):not(#_r7):not(#
     let waiting=0; sec.querySelectorAll(".ix-bay.wait").forEach(card=>{ const lead=(card.querySelector(".ix-who b")||{}).textContent||""; const a=actFor(lead); const foot=card.querySelector(".ix-foot")||card; let b=card.querySelector(".ixc-txt");
       if(!a){ if(b) b.remove(); return; } waiting++;
       if(!b){ b=document.createElement("button"); b.type="button"; b.className="ixc-txt"; foot.appendChild(b); }
-      AT(b,"data-act",a.id); T(b,sent[a.id]?"✓ Opened":"📱 Text "+(lead.split(" ")[0]||"crew")); b.classList.toggle("sent",!!sent[a.id]); AT(b,"title",a.body||""); });
+      AT(b,"data-act",a.id); T(b,sent[a.id]?"✓ Texted · text again":"📱 Text "+(lead.split(" ")[0]||"crew")); b.classList.toggle("sent",!!sent[a.id]); AT(b,"title",a.body||""); });
     const bays=sec.querySelector(".ix-bays"); let all=sec.querySelector(".ixc-all");
     const left=A.filter(a=>!sent[a.id]&&(a.to||[]).length);
     if(bays&&left.length>1){ if(!all){ all=document.createElement("button"); all.type="button"; all.className="ixc-all"; bays.before(all); } T(all,`📱 Text all ${left.length} crews that haven't inspected`); } else if(all) all.remove(); }
   sec.addEventListener("click",e=>{ const t=e.target.closest("[data-ixc]"); if(t){ const k=t.dataset.ixc, c="ixc-"+k; sec.classList.toggle(c); setLS(k==="combos"?"ixcCombos":"ixcHist",sec.classList.contains(c)); tidy(); return; }
-    const b=e.target.closest(".ixc-txt"); if(b){ const a=A.find(x=>x.id===b.dataset.act); if(a&&!sent[a.id]) sendOne(a); tidy(); return; }
+    const b=e.target.closest(".ixc-txt"); if(b){ const a=A.find(x=>x.id===b.dataset.act); if(a) sendOne(a); tidy(); return; }
     if(e.target.closest(".ixc-all")){ const left=A.filter(a=>!sent[a.id]&&(a.to||[]).length); const list=[]; left.forEach(a=>{ (a.to||[]).forEach(t=>list.push({phone:t.phone,name:t.name,body:a.body})); });
       // every crew gets its own message: open them one by one in Phone Link
       const q=left.slice(); const next=()=>{ const a=q.shift(); if(!a){ tidy(); return; } sendOne(a); tidy(); if(q.length) toast("Press Send in Phone Link, then tap the next crew's 📱 Text button"); }; next(); } });
