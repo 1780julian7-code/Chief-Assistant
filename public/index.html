@@ -12119,7 +12119,7 @@ html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-purple #proSide .ps-f
   let D={alerts:[],agents:null,bol:null}, tries=0;
   const dash=document.createElement("section"); dash.id="dashP"; ov.prepend(dash);
   dash.innerHTML=`<div class="pp-hd"><div class="pp-ttl"><h1>Dispatch Dashboard</h1><p>Stay on top of today's moves, crews and paperwork.</p></div><div class="pp-srch" data-pgo="crewjobs">${svg(IC.search,15)}Search jobs, crews, customers…</div><div class="pp-sp"></div><div class="pp-stats" id="pS"></div><div class="pp-ib" data-pgo="alerts">${svg(IC.bell)}<i id="pBell" style="display:none"></i></div><button class="pp-btn" data-pgo="crewjobs">${svg(IC.plus,15)}New job</button></div><div class="pp-road" aria-hidden="true"><div class="rd-sky"></div><div class="rd-city"></div><div class="rd-asph"></div><div class="rd-line"></div><span class="rd-tag">🚚 Firehouse Movers · on the road</span>
-<div class="rd-ash" title="Ash · Firehouse Movers"><img src="/ash.png" alt="Ash, the Firehouse Movers dalmatian"></div></div>
+<div class="rd-ash" title="Ash · click me for a briefing"><img class="ash-b" src="/ash-body.png" alt="Ash, the Firehouse Movers dalmatian"><img class="ash-h" src="/ash-head.png" alt=""></div></div>
     <div class="pp-c pp-ov"><div class="pp-ch"><h3>${svg(IC.chart)}Moves overview</h3><span class="pp-sel">Last 14 days</span></div><div id="pOv"></div></div>
     <div class="pp-c pp-don"><div class="pp-ch"><h3>${svg(IC.pie)}Jobs by status</h3><span class="pp-sel" data-pgo="jobtrack">Today</span></div><div class="pp-dw" id="pDon"></div></div>
     <div class="pp-sum" id="pSum"></div>
@@ -12732,6 +12732,24 @@ html.wht #dashP .rd-ash img{filter:invert(1) hue-rotate(180deg)}
   // say hi once when the Overview opens
   setTimeout(async()=>{ if(!onOverview()||!road()) return; await agents(); show(briefText()+` <small style="color:#a39b9b">Click me any time for a briefing.</small>`,{ms:9000,kind:"jump"}); lastTip=Date.now(); },3500);
 })();
+</script>
+<style id="ashHeadCss">
+/* Ash: cartoon version, head moves on its own (nods while talking, looks toward your mouse, tilts when you hover) */
+#dashP .pp-road .rd-ash{height:146px!important;aspect-ratio:229/505;bottom:0!important}
+#dashP .pp-road .rd-ash img{position:absolute;left:0;width:100%;height:auto}
+#dashP .pp-road .rd-ash .ash-b{top:0;height:100%}
+#dashP .pp-road .rd-ash .ash-h{top:0;height:30.69%;transform-origin:64.2% 94.8%;transform:rotate(var(--look,0deg));transition:transform .35s ease}
+#dashP .pp-road .rd-ash.talk .ash-h{animation:ashNod .36s ease-in-out infinite}
+#dashP .pp-road .rd-ash:hover .ash-h{transform:rotate(-9deg)}
+#dashP .pp-road .rd-ash.cheer .ash-h{animation:ashNod .25s ease-in-out 5}
+@keyframes ashNod{0%,100%{transform:rotate(calc(var(--look,0deg) - 3deg))}50%{transform:rotate(calc(var(--look,0deg) + 4deg)) translateY(1px)}}
+#dashP .pp-road .rd-ash.talk{animation:ashTalk .5s ease-in-out infinite!important}
+@media (prefers-reduced-motion:reduce){#dashP .pp-road .rd-ash .ash-h{animation:none!important;transition:none}}
+</style>
+<script id="ashLookJs">
+/* Ash's head follows your mouse a little */
+(()=>{ let raf=0; document.addEventListener("mousemove",e=>{ if(raf) return; raf=requestAnimationFrame(()=>{ raf=0; const a=document.querySelector("#dashP .rd-ash"); if(!a||!a.offsetParent) return; const r=a.getBoundingClientRect(); const dx=e.clientX-(r.left+r.width*.64), dy=e.clientY-(r.top+r.height*.2);
+  const deg=Math.max(-10,Math.min(10,dx/45+(dy>0?0:dy/60))); a.style.setProperty("--look",deg.toFixed(1)+"deg"); }); },{passive:true}); })();
 </script>
 </body>
 </html>
