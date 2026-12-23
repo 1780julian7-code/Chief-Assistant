@@ -12899,5 +12899,11 @@ html.wht #ashLayer .ash-pole{filter:invert(1) hue-rotate(180deg)}
 (()=>{ window.ashSlide=()=>{}; window.ashGoTo=()=>{}; window.ashToJob=()=>{}; window.ashSay=()=>{};
   const kill=()=>{ document.querySelectorAll("#ashLayer,#ashBubble,#dashP .rd-ash").forEach(e=>e.remove()); }; kill(); setTimeout(kill,1500); setTimeout(kill,5000); })();
 </script>
+<script id="liveTokenJs">
+/* give the CHIEF Live extension its private token, so it can send SmartMoving statuses to CHIEF even when no CHIEF tab is open */
+(()=>{ let done=false; async function hand(){ if(done) return; if(typeof PASS!=="undefined"&&!PASS){ setTimeout(hand,3000); return; }
+  try{ const r=await api("/api/smlive"); if(r&&r.token){ window.postMessage({source:"chief-page",type:"live-token",token:r.token,base:location.origin},location.origin); done=true; } }catch(e){ setTimeout(hand,15000); } }
+  setTimeout(hand,4000); setInterval(()=>{ done=false; hand(); },6*3600e3); })();
+</script>
 </body>
 </html>

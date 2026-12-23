@@ -6,6 +6,7 @@
 import process from "node:process";
 import { initBlobs } from "./blobs-shim.mjs";
 import * as app from "../netlify/functions/app.mjs";
+import * as smlive from "../netlify/functions/smlive.mjs";
 import * as checkin from "../netlify/functions/checkin.mjs";
 import * as claims from "../netlify/functions/claims.mjs";
 import * as confirmations from "../netlify/functions/confirmations.mjs";
@@ -26,7 +27,7 @@ import * as bol from "../netlify/functions/bol.mjs";
 import * as vaults from "../netlify/functions/vaults.mjs";
 import { runAlerts } from "../netlify/functions/alerts.mjs";
 
-const ROUTES = [app, checkin, claims, confirmations, devices, eqevent, files, fleetWebhook, fuelcards, notifications, v1, vaults, progress, reviews, agents, forms, sales, groupme, bol]
+const ROUTES = [app, smlive, checkin, claims, confirmations, devices, eqevent, files, fleetWebhook, fuelcards, notifications, v1, vaults, progress, reviews, agents, forms, sales, groupme, bol]
   .flatMap((m) => [].concat((m.config && m.config.path) || []).map((p) => ({ p, h: m.default })));
 function route(path) {
   for (const r of ROUTES) {
