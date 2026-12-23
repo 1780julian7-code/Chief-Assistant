@@ -12597,5 +12597,36 @@ html:not(#_r1):not(#_r2):not(#_r3):not(#_r4):not(#_r5):not(#_r6):not(#_r7):not(#
   load(); setInterval(()=>{ if(location.hash==="#inspect") load(); },120e3); window.addEventListener("hashchange",()=>{ if(location.hash==="#inspect") load(); });
 })();
 </script>
+<style id="whiteLookCss">
+/* ===== White look (Dec 23): the whole app turned light. The dark design is flipped to white with dark lettering;
+   photos, the map, the truck and anything Firehouse red keep their real colors. Settings › Look switches back. ===== */
+html.wht{filter:invert(1) hue-rotate(180deg) brightness(1.06) contrast(1.06);background:#000}
+html.wht :is(img,video,canvas,iframe,.leaflet-tile-pane,.leaflet-marker-pane,.rd-truck,.wk){filter:invert(1) hue-rotate(180deg)}
+html.wht .wk :is(img,video,canvas,iframe){filter:none}
+html.wht .wk .wk{filter:none}
+</style>
+<script id="whiteLookJs">
+(()=>{ const KEY="chiefWhite"; const get=()=>{ try{ return localStorage.getItem(KEY)!=="0"; }catch(e){ return true; } };
+  const apply=()=>document.documentElement.classList.toggle("wht",get()); apply();
+  window.chiefSetWhite=v=>{ try{ localStorage.setItem(KEY,v?"1":"0"); }catch(e){} apply(); };
+  // Firehouse red buttons, badges and tags keep their real red (with white lettering) instead of turning light
+  const rgb=s=>{ const m=String(s).match(/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/); return m?[+m[1],+m[2],+m[3],m[4]==null?1:+m[4]]:null; };
+  const isRed=c=>c&&c[3]>0.6&&c[0]>150&&c[0]>c[1]*1.9&&c[0]>c[2]*1.9;
+  function mark(root){ if(!document.documentElement.classList.contains("wht")) return;
+    (root||document).querySelectorAll("button,a,.dc-btn,[class*=chip],[class*=badge],[class*=pill],.ag-n,.al-tag,.ni-b,.ixc-txt,.ixc-all,.pp-btn,.pp-tag,.cj-stp,span[class*=tag]").forEach(el=>{
+      if(el.__wk!==undefined&&el.__wkBg===el.style.backgroundColor) return; el.__wkBg=el.style.backgroundColor;
+      const red=isRed(rgb(getComputedStyle(el).backgroundColor)); if(el.closest(".wk")&&!el.classList.contains("wk")) return;
+      if(red!==el.classList.contains("wk")) el.classList.toggle("wk",red); el.__wk=red; }); }
+  let t=0; new MutationObserver(()=>{ clearTimeout(t); t=setTimeout(()=>mark(),250); }).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});
+  window.addEventListener("hashchange",()=>setTimeout(()=>mark(),400)); setTimeout(()=>mark(),1500);
+  // Settings › Look
+  const addSetting=()=>{ const sec=document.getElementById("pg-settings"); if(!sec){ setTimeout(addSetting,1000); return; } if(document.getElementById("lookCard")) return;
+    const c=document.createElement("div"); c.id="lookCard"; c.style.cssText="margin:0 0 20px;border:1px solid #3a3434;border-radius:16px;padding:16px 20px;background:#1b1919";
+    c.innerHTML=`<h3 style="margin:0 0 4px;font:700 18px Inter,system-ui,sans-serif">🎨 Look</h3><p style="margin:0 0 12px;color:#d6d0d0;font-size:13.5px">White pages with dark lettering, or the dark look.</p><div style="display:flex;gap:8px"><button type="button" data-look="1" class="ni-b" style="border:0;border-radius:10px;padding:8px 16px;font:600 13px Inter,system-ui,sans-serif;cursor:pointer">☀ White</button><button type="button" data-look="0" style="border:0;border-radius:10px;padding:8px 16px;font:600 13px Inter,system-ui,sans-serif;cursor:pointer;background:#3a3636;color:#fff">🌙 Dark</button></div>`;
+    const head=sec.querySelector(".pg-head"); head?head.after(c):sec.prepend(c);
+    c.addEventListener("click",e=>{ const b=e.target.closest("[data-look]"); if(b){ window.chiefSetWhite(b.dataset.look==="1"); setTimeout(()=>mark(),300); } }); };
+  addSetting();
+})();
+</script>
 </body>
 </html>
