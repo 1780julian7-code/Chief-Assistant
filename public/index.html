@@ -6,7 +6,7 @@
 (()=>{ const d=Object.getOwnPropertyDescriptor(Element.prototype,"innerHTML"); if(!d||!d.set) return;
   const IN="#pg-crewjobs,#pg-jobtrack,#dashP";
   Object.defineProperty(Element.prototype,"innerHTML",{configurable:true,enumerable:d.enumerable,get(){ return d.get.call(this); },
-    set(v){ const h=String(v); if(this.__h===h && this.isConnected && this.closest && this.closest(IN)) return; this.__h=h; d.set.call(this,h); } });
+    set(v){ const h=String(v); if(this.__h===h && this.__t===this.textContent && this.isConnected && this.closest && this.closest(IN)) return; this.__h=h; d.set.call(this,h); this.__t=this.textContent; } }); // skip only if nothing changed its text since (a number animation may have)
 })();
 </script>
 <script>try{if(localStorage.getItem("chiefTheme")!=="dark")document.documentElement.classList.add("lt")}catch(e){document.documentElement.classList.add("lt")}</script>
