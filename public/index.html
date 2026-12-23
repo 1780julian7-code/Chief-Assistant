@@ -12119,7 +12119,7 @@ html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-purple #proSide .ps-f
   let D={alerts:[],agents:null,bol:null}, tries=0;
   const dash=document.createElement("section"); dash.id="dashP"; ov.prepend(dash);
   dash.innerHTML=`<div class="pp-hd"><div class="pp-ttl"><h1>Dispatch Dashboard</h1><p>Stay on top of today's moves, crews and paperwork.</p></div><div class="pp-srch" data-pgo="crewjobs">${svg(IC.search,15)}Search jobs, crews, customers…</div><div class="pp-sp"></div><div class="pp-stats" id="pS"></div><div class="pp-ib" data-pgo="alerts">${svg(IC.bell)}<i id="pBell" style="display:none"></i></div><button class="pp-btn" data-pgo="crewjobs">${svg(IC.plus,15)}New job</button></div><div class="pp-road" aria-hidden="true"><div class="rd-sky"></div><div class="rd-city"></div><div class="rd-asph"></div><div class="rd-line"></div><span class="rd-tag">🚚 Firehouse Movers · on the road</span>
-<div class="rd-ash" title="Ash · click me for a briefing"><img class="ash-b" src="/ash-body.png" alt="Ash, the Firehouse Movers dalmatian"><img class="ash-h" src="/ash-head.png" alt=""></div></div>
+<div class="rd-ash" title="Ash · click me for a briefing"><img class="ash-l" src="/ash-legL.png" alt=""><img class="ash-r" src="/ash-legR.png" alt=""><img class="ash-b" src="/ash-body.png" alt="Ash, the Firehouse Movers dalmatian"><img class="ash-h" src="/ash-head.png" alt=""></div></div>
     <div class="pp-c pp-ov"><div class="pp-ch"><h3>${svg(IC.chart)}Moves overview</h3><span class="pp-sel">Last 14 days</span></div><div id="pOv"></div></div>
     <div class="pp-c pp-don"><div class="pp-ch"><h3>${svg(IC.pie)}Jobs by status</h3><span class="pp-sel" data-pgo="jobtrack">Today</span></div><div class="pp-dw" id="pDon"></div></div>
     <div class="pp-sum" id="pSum"></div>
@@ -12656,9 +12656,10 @@ html:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7):not(#
 /* Ash, the Firehouse Movers dalmatian, stands on the Overview road (no more driving truck) */
 #dashP .pp-road{overflow:hidden!important;height:150px!important}
 #dashP .pp-road .rd-sky,#dashP .pp-road .rd-city,#dashP .pp-road .rd-asph,#dashP .pp-road .rd-line{border-radius:16px}
-#dashP .pp-road .rd-ash{position:absolute;right:70px;bottom:2px;height:144px;transform-origin:50% 100%;animation:ashSway 3.2s ease-in-out infinite;z-index:2;filter:drop-shadow(0 6px 8px rgba(0,0,0,.35))}
+#dashP .pp-road .rd-ash{position:absolute;right:70px;bottom:2px;height:144px;transform-origin:50% 100%;animation:ashBreathe 3.2s ease-in-out infinite;z-index:2;filter:drop-shadow(0 6px 8px rgba(0,0,0,.35))}
 #dashP .pp-road .rd-ash img{height:100%;width:auto;display:block}
 #dashP .pp-road .rd-tag{right:auto!important;left:16px}
+@keyframes ashBreathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.005,1.012)}}
 @keyframes ashSway{0%,100%{transform:rotate(-1.5deg) translateY(0)}50%{transform:rotate(1.5deg) translateY(-3px)}}
 #an3Truck,#truck{display:none!important}
 html.wht #dashP .rd-ash img{filter:invert(1) hue-rotate(180deg)}
@@ -12759,9 +12760,18 @@ html.wht #dashP .rd-ash img{filter:invert(1) hue-rotate(180deg)}
 /* Ash walks around the top of the Overview: waddles left and right, turns around, stops to talk */
 #dashP .pp-road .rd-ash{right:auto!important;left:0}
 #dashP .pp-road .rd-ash.flip{scale:-1 1}
-#dashP .pp-road .rd-ash.walking{animation:ashWalk .42s ease-in-out infinite!important}
-@keyframes ashWalk{0%,100%{transform:translateY(0) rotate(-4deg)}25%{transform:translateY(-6px) rotate(0deg)}50%{transform:translateY(0) rotate(4deg)}75%{transform:translateY(-6px) rotate(0deg)}}
-#dashP .pp-road .rd-ash.walking .ash-h{animation:ashNod .42s ease-in-out infinite}
+/* real steps: each leg swings from the hip, the body rises a little on every step (no wobble) */
+#dashP .pp-road .rd-ash :is(.ash-l,.ash-r){top:0;height:100%}
+#dashP .pp-road .rd-ash .ash-l{transform-origin:43.7% 59.4%}
+#dashP .pp-road .rd-ash .ash-r{transform-origin:66.4% 59.4%}
+#dashP .pp-road .rd-ash.walking{animation:none!important}
+#dashP .pp-road .rd-ash.walking :is(.ash-b,.ash-h){animation:ashStep .32s ease-in-out infinite}
+#dashP .pp-road .rd-ash.walking .ash-h{animation:ashStepHead .32s ease-in-out infinite}
+#dashP .pp-road .rd-ash.walking .ash-l{animation:legSwing .64s ease-in-out infinite}
+#dashP .pp-road .rd-ash.walking .ash-r{animation:legSwing .64s ease-in-out infinite reverse}
+@keyframes legSwing{0%,100%{transform:rotate(13deg)}50%{transform:rotate(-13deg)}}
+@keyframes ashStep{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes ashStepHead{0%,100%{transform:rotate(var(--look,0deg)) translateY(0)}50%{transform:rotate(var(--look,0deg)) translateY(-3px)}}
 </style>
 <script id="ashWalkJs">
 (()=>{ const road=()=>document.querySelector("#dashP .pp-road"), ash=()=>document.querySelector("#dashP .rd-ash"), bub=()=>document.getElementById("ashBubble");
