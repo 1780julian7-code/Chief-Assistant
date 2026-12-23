@@ -12544,6 +12544,8 @@ html:not(#_r1):not(#_r2):not(#_r3):not(#_r4):not(#_r5):not(#_r6):not(#_r7):not(#
 <style id="ixCleanCss">
 /* Inspections, cleaned up: one list of crews (with Text buttons), the table and history tucked away until opened */
 #pg-inspect #niCard{display:none!important}
+#pg-inspect.on,#pg-inspect[style*="block"]{display:flex!important;flex-direction:column}
+#pg-inspect>.pg-head{order:0}#pg-inspect>.in-body{order:1}#pg-inspect>#ixAttn{order:2}#pg-inspect>#ixHist{order:3}#pg-inspect>#ixApp{order:4}#pg-inspect>*{order:5}
 #pg-inspect #ixAttn .it.ixc-dup{display:none!important}
 #pg-inspect:not(.ixc-combos) .ix-combos > :not(.ixc-tog):not(h2):not(h3):not(.ixc-head){display:none!important}
 #pg-inspect:not(.ixc-hist) #ixHist > :not(h3):not(.ixc-tog){display:none!important}
