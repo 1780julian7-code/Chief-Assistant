@@ -12634,5 +12634,22 @@ html.wht :is(.leaflet-tile-pane,.leaflet-marker-pane,img,video,iframe).wk{filter
   addSetting();
 })();
 </script>
+<style id="realTruckCss">
+/* the real Firehouse truck & trailer (from Julian's photo) everywhere a truck drives; it faces left, so it drives right to left */
+#an3Truck{width:250px!important;height:81px!important}
+#an3Truck.go{animation:an3DriveL 3.6s cubic-bezier(.4,.1,.6,.9) forwards!important}
+@keyframes an3DriveL{0%{transform:translateX(calc(100vw + 20px))}100%{transform:translateX(-290px)}}
+#an3Truck img,#truck img{width:100%;height:100%;object-fit:contain;display:block;animation:rdBob .4s ease-in-out infinite alternate}
+#an3Truck .puff{left:auto!important;right:-4px}
+#truck{aspect-ratio:447/145!important;animation-name:driveL!important}
+@keyframes driveL{0%{transform:translateX(calc(100vw + 10%))}30%{transform:translateX(-110%)}30.01%,100%{transform:translateX(-120%)}}
+@keyframes rdBob{to{transform:translateY(-1.5px)}}
+</style>
+<script id="realTruckJs">
+(()=>{ const img='<img src="/fh-truck.png" alt="">';
+  const swap=()=>{ const a=document.getElementById("an3Truck"); if(a&&!a.__real){ a.__real=1; a.innerHTML='<span class="puff"></span><span class="puff"></span><span class="puff"></span>'+img; }
+    const t=document.getElementById("truck"); if(t&&!t.__real){ t.__real=1; t.innerHTML=img; } };
+  swap(); setTimeout(swap,1500); setTimeout(swap,5000); })();
+</script>
 </body>
 </html>
