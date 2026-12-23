@@ -12602,14 +12602,15 @@ html:not(#_r1):not(#_r2):not(#_r3):not(#_r4):not(#_r5):not(#_r6):not(#_r7):not(#
 /* ===== White look (Dec 23): the whole app turned light. The dark design is flipped to white with dark lettering;
    photos, the map, the truck and anything Firehouse red keep their real colors. Settings › Look switches back. ===== */
 html.wht{filter:invert(1) hue-rotate(180deg) brightness(1.06) contrast(1.06);background:#000}
-html.wht :is(img,video,iframe,.leaflet-tile-pane,.leaflet-marker-pane,.wk){filter:invert(1) hue-rotate(180deg)}
-html.wht .wk :is(img,video,iframe){filter:none}
-html.wht .wk .wk{filter:none}
-html.wht :is(.leaflet-tile-pane,.leaflet-marker-pane,img,video,iframe).wk{filter:invert(1) hue-rotate(180deg)}
+html.wht :is(img,video,iframe,.leaflet-tile-pane,.leaflet-marker-pane,.fhk){filter:invert(1) hue-rotate(180deg)}
+html.wht .fhk :is(img,video,iframe){filter:none}
+html.wht .fhk .fhk{filter:none}
+html.wht :is(.leaflet-tile-pane,.leaflet-marker-pane,img,video,iframe).fhk{filter:invert(1) hue-rotate(180deg)}
 /* Inspections progress ring: its inner disc was plain white (shows black once flipped) and its colored ring was wiped */
 #pg-inspect .ix-ring{position:relative;isolation:isolate}
 #pg-inspect .ix-ring::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--rc,#c62828) calc(var(--p,0)*1%),#3a3636 0);z-index:-2}
-#pg-inspect .ix-ring::before{background:#232020!important;z-index:-1}
+html:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7):not(#_x8):not(#_x9):not(#_x10) body #pg-inspect .ix-ring::before{background:#232020!important;background-image:none!important;z-index:-1}
+html:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7):not(#_x8):not(#_x9):not(#_x10) body #pg-inspect .ix-ring b{position:relative;z-index:1}
 </style>
 <script id="whiteLookJs">
 (()=>{ const KEY="chiefWhite"; const get=()=>{ try{ return localStorage.getItem(KEY)!=="0"; }catch(e){ return true; } };
@@ -12621,8 +12622,8 @@ html.wht :is(.leaflet-tile-pane,.leaflet-marker-pane,img,video,iframe).wk{filter
   function mark(root){ if(!document.documentElement.classList.contains("wht")) return;
     (root||document).querySelectorAll("button,a,.dc-btn,[class*=chip],[class*=badge],[class*=pill],.ag-n,.al-tag,.ni-b,.ixc-txt,.ixc-all,.pp-btn,.pp-tag,.cj-stp,span[class*=tag]").forEach(el=>{
       if(el.__wk!==undefined&&el.__wkBg===el.style.backgroundColor) return; el.__wkBg=el.style.backgroundColor;
-      const cs=getComputedStyle(el); const red=isRed(rgb(cs.backgroundColor))||isRed(rgb((String(cs.backgroundImage).match(/rgba?\([^)]*\)/)||[""])[0])); if(el.closest(".wk")&&!el.classList.contains("wk")) return;
-      if(red!==el.classList.contains("wk")) el.classList.toggle("wk",red); el.__wk=red; }); }
+      const cs=getComputedStyle(el); const red=isRed(rgb(cs.backgroundColor))||isRed(rgb((String(cs.backgroundImage).match(/rgba?\([^)]*\)/)||[""])[0])); if(el.closest(".fhk")&&!el.classList.contains("fhk")) return;
+      if(red!==el.classList.contains("fhk")) el.classList.toggle("fhk",red); el.__wk=red; }); }
   let t=0; new MutationObserver(()=>{ clearTimeout(t); t=setTimeout(()=>mark(),250); }).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});
   window.addEventListener("hashchange",()=>setTimeout(()=>mark(),400)); setTimeout(()=>mark(),1500);
   // Settings › Look
