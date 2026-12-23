@@ -12697,7 +12697,8 @@ html.wht #dashP .rd-ash img{filter:invert(1) hue-rotate(180deg)}
   function ensure(){ const r=document.getElementById("ashLayer")||road(); if(!r) return null; if(!bubble||!r.contains(bubble)){ bubble=document.createElement("div"); bubble.id="ashBubble"; r.appendChild(bubble);
       bubble.addEventListener("click",e=>{ const b=e.target.closest("[data-ab]"); if(e.target.closest(".ab-x")){ hide(); return; } if(!b) return; act(b.dataset.ab); }); } return bubble; }
   function move(kind){ const a=ash(); if(!a) return; a.classList.remove("jump","cheer","talk"); void a.offsetWidth; a.classList.add(kind); if(kind!=="talk") setTimeout(()=>a.classList.remove(kind),1500); }
-  function show(html,{ms=7000,kind="jump",acts=""}={}){ const b=ensure(); if(!b) return; b.innerHTML=`<span class="ab-x">✕</span>${html}${acts?`<div class="ab-acts">${acts}</div>`:""}`; b.classList.add("on"); move(kind); clearTimeout(hideT); if(ms) hideT=setTimeout(hide,ms); busyUntil=Date.now()+(ms||15000); }
+  const QUIET=true; // Ash doesn't talk: no speech bubble, no voice, he just moves
+  function show(html,{ms=7000,kind="jump",acts=""}={}){ if(QUIET){ move(kind); if(kind==="talk") setTimeout(()=>{ const a=ash(); if(a) a.classList.remove("talk"); },2500); return; } const b=ensure(); if(!b) return; b.innerHTML=`<span class="ab-x">✕</span>${html}${acts?`<div class="ab-acts">${acts}</div>`:""}`; b.classList.add("on"); move(kind); clearTimeout(hideT); if(ms) hideT=setTimeout(hide,ms); busyUntil=Date.now()+(ms||15000); }
   window.ashSay=(h,o)=>show(h,o||{});
   function hide(){ if(bubble) bubble.classList.remove("on"); const a=ash(); if(a) a.classList.remove("talk"); }
   // live numbers
@@ -12712,7 +12713,7 @@ html.wht #dashP .rd-ash img{filter:invert(1) hue-rotate(180deg)}
     if(ok.n) parts.push(`<b>${ok.n}</b> text${ok.n===1?"":"s"} waiting for your OK.`);
     return parts.join(" "); }
   const plain=h=>h.replace(/<[^>]+>/g,"");
-  function act(k){ if(k==="brief"){ const t=briefText(); show(t,{ms:12000,kind:"talk",acts:`<button data-ab="inspect">🛡 Inspections</button><button data-ab="ok">✋ Agent Desk</button><button data-ab="ask" class="r">💬 Ask CHIEF</button>`}); try{ if(typeof jvSpeak==="function") jvSpeak(plain(t)); }catch(e){} setTimeout(()=>{ const a=ash(); if(a) a.classList.remove("talk"); },6000); return; }
+  function act(k){ if(k==="brief"){ const t=briefText(); show(t,{ms:12000,kind:"talk",acts:`<button data-ab="inspect">🛡 Inspections</button><button data-ab="ok">✋ Agent Desk</button><button data-ab="ask" class="r">💬 Ask CHIEF</button>`});  setTimeout(()=>{ const a=ash(); if(a) a.classList.remove("talk"); },6000); return; }
     if(k==="inspect"){ location.hash="inspect"; hide(); return; } if(k==="ok"){ location.hash="agents"; hide(); return; } if(k==="jobs"){ location.hash="jobtrack"; hide(); return; }
     if(k==="ask"){ hide(); const i=document.getElementById("cmdInput"); if(i){ i.scrollIntoView({behavior:"smooth",block:"center"}); setTimeout(()=>i.focus(),400); } else location.hash="overview"; return; } }
   document.addEventListener("click",e=>{ if(e.target.closest("#dashP .rd-ash")){ agents().then(()=>act("brief")); } });
@@ -12840,7 +12841,7 @@ html.wht #dashP .rd-ash img{filter:invert(1) hue-rotate(180deg)}
     else if(/Recent activity/i.test(h)){ const f=el.querySelector(".pp-a,div div"); msg=f?`Latest: <b>${E(f.innerText.split("\n")[0])}</b>`:""; }
     else msg=E(txt.slice(0,140));
     if(msg) say(msg,{ms:8000,kind:"jump"}); }
-  document.addEventListener("click",e=>{ if(!onOv()) return; const c=e.target.closest("#dashP > .pp-c, #dashP .pp-sum .pp-mini, #dashP .pp-sum > div"); if(!c||e.target.closest("a,button,[data-pgo],.leaflet-container")) return; window.ashGoTo(c,()=>cardTalk(c)); },true);
+  document.addEventListener("click",e=>{ if(!onOv()) return; const c=e.target.closest("#dashP > .pp-c, #dashP .pp-sum .pp-mini, #dashP .pp-sum > div"); if(!c||e.target.closest("a,button,[data-pgo],.leaflet-container")) return; window.ashGoTo(c,()=>{ c.classList.remove("ash-spot"); void c.offsetWidth; c.classList.add("ash-spot"); setTimeout(()=>c.classList.remove("ash-spot"),5200); const a=document.querySelector("#dashP .rd-ash"); if(a){ a.classList.remove("jump"); void a.offsetWidth; a.classList.add("jump"); setTimeout(()=>a.classList.remove("jump"),900); } }); },true);
   // a job changed: Ash goes to that job in "Today's jobs" and points it out
   window.ashToJob=(customer)=>{ const up=document.getElementById("pUp"); if(!up) return; const li=[...up.querySelectorAll("li")].find(l=>customer&&l.innerText.includes(customer)); const tgt=li||up;
     window.ashGoTo(tgt,()=>{ if(li){ li.classList.remove("ash-spot"); void li.offsetWidth; li.classList.add("ash-spot"); setTimeout(()=>li.classList.remove("ash-spot"),5200); } }); };
