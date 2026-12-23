@@ -12722,7 +12722,7 @@ html.wht #dashP .rd-ash img{filter:invert(1) hue-rotate(180deg)}
   function watch(){ if(typeof state==="undefined") return; const J=(state.jobs||[]).filter(j=>j.date===dk()&&!j.smCancelled); const now={}; J.forEach(j=>now[j.id]=j.stage||"");
     if(last){ const ch=J.filter(j=>(last[j.id]||"")!==(j.stage||"")&&j.stage); if(ch.length&&onOverview()){
         const d=ch.find(j=>j.stage==="Done");
-        if(window.ashToJob) window.ashToJob((d||ch[0]).customer||"");
+        if(d&&window.ashSlide&&Math.random()<.5) window.ashSlide(); else if(window.ashToJob) window.ashToJob((d||ch[0]).customer||"");
         if(d) show(`✅ <b>${E(first(d.lead))}</b> is done with ${E(d.customer||"#"+d.smNum)}! Nice work, crew.`,{kind:"cheer",acts:`<button data-ab="jobs">🚚 Job Tracker</button>`});
         else { const j=ch[0]; show(`🚚 <b>${E(first(j.lead))}</b> · ${E(j.customer||"#"+j.smNum)}: <b>${E(j.stage)}</b>${j.truck?" · "+E(j.truck):""}${ch.length>1?` <small>(+${ch.length-1} more)</small>`:""}`,{kind:"jump"}); } } }
     last=now; }
@@ -12798,7 +12798,9 @@ html.wht #dashP .rd-ash img{filter:invert(1) hue-rotate(180deg)}
   const SPEED=85;
   function setup(){ const d=dash(); if(!d) return false; if(!layer||!d.contains(layer)){ layer=document.createElement("div"); layer.id="ashLayer"; d.appendChild(layer); }
     const inRoad=d.querySelector(".pp-road .rd-ash"); if(inRoad){ const mine=layer.querySelector(".rd-ash"); if(mine&&mine!==inRoad) inRoad.remove(); else layer.appendChild(inRoad); }
-    A=layer.querySelector(".rd-ash"); return !!A; }
+    A=layer.querySelector(".rd-ash");
+    if(!layer.querySelector(".ash-pole")){ const pl=document.createElement("div"); pl.className="ash-pole"; pl.title="Fire pole: click to send Ash down"; layer.prepend(pl); }
+    return !!A; }
   // places Ash can stand: the floor of the top strip and the top edge of every card
   function platforms(){ const d=dash(), dr=d.getBoundingClientRect(), out=[];
     const road=d.querySelector(".pp-road"); if(road){ const r=road.getBoundingClientRect(); out.push({el:road,name:"top",x0:r.left-dr.left+10,x1:r.right-dr.left-10,y:r.bottom-dr.top-4}); }
@@ -12815,10 +12817,22 @@ html.wht #dashP .rd-ash img{filter:invert(1) hue-rotate(180deg)}
     hop={fx:x,fy:y,tx,ty:p.y,t:0,dur:.75+Math.min(.6,Math.abs(tx-x)/900),p}; path=[]; }
   function wander(){ const P=platforms(); if(!P.length) return; const p=P[Math.floor(Math.random()*P.length)]; goTo(p,p.x0+Math.random()*(p.x1-p.x0)); }
   function talking(){ const b=document.getElementById("ashBubble"); return b&&b.classList.contains("on"); }
+  // the fire pole: on the right side, from the top of the page down to the cards in that column
+  let slide=null;
+  function poleSpot(){ const P=platforms(), lw=layer.clientWidth, px=lw-18; const top=P[0]; const col=P.filter(q=>q.x1>lw-140&&q!==top).sort((a,b)=>b.y-a.y); const base=col[col.length-1]||top; // the first card under the top strip
+    return {px,topY:top?top.y:120,top,base}; }
+  function placePole(){ const pl=layer.querySelector(".ash-pole"); if(!pl) return; const sp=poleSpot(); pl.style.left=(sp.px-4)+"px"; pl.style.top="0px"; pl.style.height=(sp.base?sp.base.y+18:300)+"px"; }
+  window.ashSlide=()=>{ if(!setup()||slide||hop) return; const sp=poleSpot(); if(!sp.top||!sp.base) return; mission=null; path=[];
+    slide={phase:"walk",sp}; goTo(sp.top,sp.px-W()/2-2); };
   function frame(t){ requestAnimationFrame(frame); if(!onOv()||document.hidden||!setup()){ lastT=t; return; } const dt=Math.min(.05,(t-(lastT||t))/1000); lastT=t;
     if(x==null){ const P=platforms(); const p=P[0]; if(!p) return; plat=p; x=p.x1-W(); y=p.y; place(); return; }
     // stay on the card under me if the page moved (cards resize as data comes in)
     if(plat&&!hop){ const P=platforms(), same=P.find(q=>q.el===plat.el); if(same){ plat=same; y=same.y; x=Math.max(same.x0+W()/2,Math.min(same.x1-W()/2,x)); } }
+    if(layer) placePole();
+    if(slide&&slide.phase==="walk"&&!hop&&!path.length){ slide.phase="grab"; slide.t=0; A.classList.add("air"); A.classList.remove("walking"); A.classList.remove("flip"); slide.fx=x; }
+    if(slide&&slide.phase==="grab"){ slide.t+=dt/.35; const k=Math.min(1,slide.t); x=slide.fx+(slide.sp.px-W()*.18-slide.fx)*k; y=slide.sp.topY-28*Math.sin(Math.PI*k); if(k>=1){ slide.phase="down"; slide.v=0; A.classList.remove("air"); A.classList.add("sliding"); } place(); return; }
+    if(slide&&slide.phase==="down"){ slide.v=Math.min(900,slide.v+1400*dt); y+=slide.v*dt; const by=slide.sp.base.y; if(y>=by){ y=by; plat=slide.sp.base; A.classList.remove("sliding"); A.classList.remove("jump"); void A.offsetWidth; A.classList.add("jump"); setTimeout(()=>A.classList.remove("jump"),800);
+        slide=null; path=[{x:Math.max(plat.x0+W()/2,Math.min(plat.x1-W()/2,x-60))}]; pauseUntil=Date.now()+4000; } place(); return; }
     if(hop){ hop.t+=dt/hop.dur; const k=Math.min(1,hop.t); x=hop.fx+(hop.tx-hop.fx)*k; const peak=Math.min(hop.fy,hop.ty)-70; y=(1-k)*(1-k)*hop.fy+2*(1-k)*k*peak+k*k*hop.ty;
       A.classList.add("air"); A.classList.remove("walking"); A.classList.toggle("flip",hop.tx<hop.fx); if(k>=1){ plat=hop.p; y=plat.y; hop=null; A.classList.remove("air"); arrive(); } place(); return; }
     const hold=!mission&&(talking()||A.matches(":hover")||A.classList.contains("jump")||A.classList.contains("cheer"));
@@ -12845,6 +12859,9 @@ html.wht #dashP .rd-ash img{filter:invert(1) hue-rotate(180deg)}
   // a job changed: Ash goes to that job in "Today's jobs" and points it out
   window.ashToJob=(customer)=>{ const up=document.getElementById("pUp"); if(!up) return; const li=[...up.querySelectorAll("li")].find(l=>customer&&l.innerText.includes(customer)); const tgt=li||up;
     window.ashGoTo(tgt,()=>{ if(li){ li.classList.remove("ash-spot"); void li.offsetWidth; li.classList.add("ash-spot"); setTimeout(()=>li.classList.remove("ash-spot"),5200); } }); };
+  setTimeout(()=>window.ashSlide(),6000);
+  setInterval(()=>{ if(onOv()&&!document.hidden&&Math.random()<.5) window.ashSlide(); },70000);
+  document.addEventListener("click",e=>{ if(e.target.closest("#ashLayer .ash-pole")) window.ashSlide(); });
   requestAnimationFrame(frame);
 })();
 </script>
@@ -12859,5 +12876,15 @@ html.wht #dashP .rd-ash img{filter:invert(1) hue-rotate(180deg)}
       setTimeout(()=>{ const a=document.querySelector("#dashP .rd-ash"); if(a) a.classList.remove("talk"); },Math.min(12000,2500+txt.length*45)); },400); }).observe(log,{childList:true,subtree:true,characterData:true}); };
   hook(); })();
 </script>
+<style id="ashPoleCss">
+/* the fire pole Ash slides down */
+#ashLayer .ash-pole{position:absolute;width:8px;border-radius:4px;pointer-events:auto;cursor:pointer;z-index:-1;
+  background:linear-gradient(90deg,#8a6a1f 0%,#f6d77a 35%,#fff3c4 50%,#d9b04a 70%,#7a5a14 100%);box-shadow:0 0 0 1px rgba(0,0,0,.15),2px 0 6px rgba(0,0,0,.25)}
+#ashLayer .ash-pole:before{content:"";position:absolute;left:-10px;top:-2px;width:28px;height:10px;border-radius:5px;background:#3a3434}
+#ashLayer .ash-pole:after{content:"";position:absolute;left:-12px;bottom:-4px;width:32px;height:8px;border-radius:50%;background:rgba(0,0,0,.25)}
+#ashLayer .rd-ash.sliding .ash-l{transform:rotate(-10deg)} #ashLayer .rd-ash.sliding .ash-r{transform:rotate(10deg)}
+#ashLayer .rd-ash.sliding .ash-h{transform:rotate(-8deg)}
+#ashLayer .rd-ash.sliding{animation:none!important}
+</style>
 </body>
 </html>
