@@ -12567,23 +12567,24 @@ html:not(#_r1):not(#_r2):not(#_r3):not(#_r4):not(#_r5):not(#_r6):not(#_r7):not(#
     if(window.chiefOnPhone&&window.chiefOnPhone()){ location.href=location.origin+"/sms.html#n="+encodeURIComponent(nums.map(n=>n.phone).join(","))+"&b="+encodeURIComponent(a.body||""); }
     else if(window.chiefPhoneLink) window.chiefPhoneLink(nums,a.body||"");
     api("/api/agents",{method:"POST",body:{act:{id:a.id,status:"sent",body:a.body||"",by}}}).catch(()=>{}); sent[a.id]=1; return true; }
+  const T=(el,t)=>{ if(el&&el.textContent!==t) el.textContent=t; }, AT=(el,k,v)=>{ if(el&&el.getAttribute(k)!==v) el.setAttribute(k,v); };
   function tidy(){
     // Needs attention: the "missed inspections" notices repeat the waiting crews below
-    sec.querySelectorAll("#ixAttn .it").forEach(it=>{ const b=it.querySelector("b"); if(b&&/missed inspection|crews missing inspection/i.test(b.textContent+" "+(it.querySelector("p")||{}).textContent)) it.classList.add("ixc-dup"); });
+    sec.querySelectorAll("#ixAttn .it").forEach(it=>{ const b=it.querySelector("b"); if(b&&/missed inspection|crews missing inspection/i.test(b.textContent+" "+(it.querySelector("p")||{}).textContent)) (it.classList.contains("ixc-dup")||it.classList.add("ixc-dup")); });
     // truck & trailer table: closed unless opened
     const cb=sec.querySelector(".ix-combos"); if(cb&&!cb.querySelector(".ixc-tog")){ const t=document.createElement("button"); t.type="button"; t.className="ixc-tog"; t.dataset.ixc="combos"; cb.prepend(t); }
-    if(cb){ const t=cb.querySelector(".ixc-tog"); t.textContent=sec.classList.contains("ixc-combos")?"▾ Hide truck & trailer table":"▸ Show truck & trailer table (every unit, parked ones too)"; }
+    if(cb){ const t=cb.querySelector(".ixc-tog"); T(t,sec.classList.contains("ixc-combos")?"▾ Hide truck & trailer table":"▸ Show truck & trailer table (every unit, parked ones too)"); }
     // history & repairs: closed unless opened
     const h=document.getElementById("ixHist"); if(h&&!h.querySelector(".ixc-tog")){ const t=document.createElement("button"); t.type="button"; t.className="ixc-tog"; t.dataset.ixc="hist"; const h3=h.querySelector("h3"); h3?h3.after(t):h.prepend(t); }
-    if(h){ const n=h.querySelectorAll(".iss.open").length, t=h.querySelector(".ixc-tog"); t.textContent=sec.classList.contains("ixc-hist")?"▾ Hide history":`▸ Show history & repairs${n?` (${n} open)`:""}`; }
+    if(h){ const n=h.querySelectorAll(".iss.open").length, t=h.querySelector(".ixc-tog"); T(t,sec.classList.contains("ixc-hist")?"▾ Hide history":`▸ Show history & repairs${n?` (${n} open)`:""}`); }
     // Text buttons on the waiting crews
     let waiting=0; sec.querySelectorAll(".ix-bay.wait").forEach(card=>{ const lead=(card.querySelector(".ix-who b")||{}).textContent||""; const a=actFor(lead); const foot=card.querySelector(".ix-foot")||card; let b=card.querySelector(".ixc-txt");
       if(!a){ if(b) b.remove(); return; } waiting++;
       if(!b){ b=document.createElement("button"); b.type="button"; b.className="ixc-txt"; foot.appendChild(b); }
-      b.dataset.act=a.id; b.textContent=sent[a.id]?"✓ Opened":"📱 Text "+(lead.split(" ")[0]||"crew"); b.classList.toggle("sent",!!sent[a.id]); b.title=a.body||""; });
+      AT(b,"data-act",a.id); T(b,sent[a.id]?"✓ Opened":"📱 Text "+(lead.split(" ")[0]||"crew")); b.classList.toggle("sent",!!sent[a.id]); AT(b,"title",a.body||""); });
     const bays=sec.querySelector(".ix-bays"); let all=sec.querySelector(".ixc-all");
     const left=A.filter(a=>!sent[a.id]&&(a.to||[]).length);
-    if(bays&&left.length>1){ if(!all){ all=document.createElement("button"); all.type="button"; all.className="ixc-all"; bays.before(all); } all.textContent=`📱 Text all ${left.length} crews that haven't inspected`; } else if(all) all.remove(); }
+    if(bays&&left.length>1){ if(!all){ all=document.createElement("button"); all.type="button"; all.className="ixc-all"; bays.before(all); } T(all,`📱 Text all ${left.length} crews that haven't inspected`); } else if(all) all.remove(); }
   sec.addEventListener("click",e=>{ const t=e.target.closest("[data-ixc]"); if(t){ const k=t.dataset.ixc, c="ixc-"+k; sec.classList.toggle(c); setLS(k==="combos"?"ixcCombos":"ixcHist",sec.classList.contains(c)); tidy(); return; }
     const b=e.target.closest(".ixc-txt"); if(b){ const a=A.find(x=>x.id===b.dataset.act); if(a&&!sent[a.id]) sendOne(a); tidy(); return; }
     if(e.target.closest(".ixc-all")){ const left=A.filter(a=>!sent[a.id]&&(a.to||[]).length); const list=[]; left.forEach(a=>{ (a.to||[]).forEach(t=>list.push({phone:t.phone,name:t.name,body:a.body})); });
