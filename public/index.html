@@ -12119,7 +12119,7 @@ html:not(#_s1):not(#_s2):not(#_s3):not(#_s4) body.pro.look-purple #proSide .ps-f
   let D={alerts:[],agents:null,bol:null}, tries=0;
   const dash=document.createElement("section"); dash.id="dashP"; ov.prepend(dash);
   dash.innerHTML=`<div class="pp-hd"><div class="pp-ttl"><h1>Dispatch Dashboard</h1><p>Stay on top of today's moves, crews and paperwork.</p></div><div class="pp-srch" data-pgo="crewjobs">${svg(IC.search,15)}Search jobs, crews, customers…</div><div class="pp-sp"></div><div class="pp-stats" id="pS"></div><div class="pp-ib" data-pgo="alerts">${svg(IC.bell)}<i id="pBell" style="display:none"></i></div><button class="pp-btn" data-pgo="crewjobs">${svg(IC.plus,15)}New job</button></div><div class="pp-road" aria-hidden="true"><div class="rd-sky"></div><div class="rd-city"></div><div class="rd-asph"></div><div class="rd-line"></div><span class="rd-tag">🚚 Firehouse Movers · on the road</span>
-<div class="rd-truck"><span class="rd-puff"></span><span class="rd-puff b"></span><img src="/fh-boxtruck.png" alt="Firehouse Movers box truck"></div></div>
+<div class="rd-ash" title="Ash · Firehouse Movers"><img src="/ash.png" alt="Ash, the Firehouse Movers dalmatian"></div></div>
     <div class="pp-c pp-ov"><div class="pp-ch"><h3>${svg(IC.chart)}Moves overview</h3><span class="pp-sel">Last 14 days</span></div><div id="pOv"></div></div>
     <div class="pp-c pp-don"><div class="pp-ch"><h3>${svg(IC.pie)}Jobs by status</h3><span class="pp-sel" data-pgo="jobtrack">Today</span></div><div class="pp-dw" id="pDon"></div></div>
     <div class="pp-sum" id="pSum"></div>
@@ -12647,10 +12647,22 @@ html:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7):not(#
 @keyframes rdBob{to{transform:translateY(-1.5px)}}
 </style>
 <script id="realTruckJs">
-(()=>{ const img='<img src="/fh-boxtruck.png" alt="">';
+(()=>{ const img='';
   const swap=()=>{ const a=document.getElementById("an3Truck"); if(a&&!a.__real){ a.__real=1; a.innerHTML='<span class="puff"></span><span class="puff"></span><span class="puff"></span>'+img; }
     const t=document.getElementById("truck"); if(t&&!t.__real){ t.__real=1; t.innerHTML=img; } };
   swap(); setTimeout(swap,1500); setTimeout(swap,5000); })();
 </script>
+<style id="ashCss">
+/* Ash, the Firehouse Movers dalmatian, stands on the Overview road (no more driving truck) */
+#dashP .pp-road{overflow:visible!important;height:96px!important}
+#dashP .pp-road .rd-sky,#dashP .pp-road .rd-city,#dashP .pp-road .rd-asph,#dashP .pp-road .rd-line{border-radius:16px}
+#dashP .pp-road .rd-ash{position:absolute;right:28px;bottom:6px;height:138px;transform-origin:50% 100%;animation:ashSway 3.2s ease-in-out infinite;z-index:2;filter:drop-shadow(0 6px 8px rgba(0,0,0,.35))}
+#dashP .pp-road .rd-ash img{height:100%;width:auto;display:block}
+#dashP .pp-road .rd-tag{right:auto!important;left:16px}
+@keyframes ashSway{0%,100%{transform:rotate(-1.5deg) translateY(0)}50%{transform:rotate(1.5deg) translateY(-3px)}}
+#an3Truck,#truck{display:none!important}
+html.wht #dashP .rd-ash img{filter:invert(1) hue-rotate(180deg)}
+@media (prefers-reduced-motion:reduce){#dashP .pp-road .rd-ash{animation:none}}
+</style>
 </body>
 </html>
