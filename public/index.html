@@ -12755,5 +12755,33 @@ html.wht #dashP .rd-ash img{filter:invert(1) hue-rotate(180deg)}
 #dashP .pp-road{background:none!important;border:0!important;box-shadow:none!important;height:150px!important}
 #dashP .pp-road :is(.rd-sky,.rd-city,.rd-asph,.rd-line,.rd-tag,.rd-puff){display:none!important}
 </style>
+<style id="ashWalkCss">
+/* Ash walks around the top of the Overview: waddles left and right, turns around, stops to talk */
+#dashP .pp-road .rd-ash{right:auto!important;left:0}
+#dashP .pp-road .rd-ash.flip{scale:-1 1}
+#dashP .pp-road .rd-ash.walking{animation:ashWalk .42s ease-in-out infinite!important}
+@keyframes ashWalk{0%,100%{transform:translateY(0) rotate(-4deg)}25%{transform:translateY(-6px) rotate(0deg)}50%{transform:translateY(0) rotate(4deg)}75%{transform:translateY(-6px) rotate(0deg)}}
+#dashP .pp-road .rd-ash.walking .ash-h{animation:ashNod .42s ease-in-out infinite}
+</style>
+<script id="ashWalkJs">
+(()=>{ const road=()=>document.querySelector("#dashP .pp-road"), ash=()=>document.querySelector("#dashP .rd-ash"), bub=()=>document.getElementById("ashBubble");
+  let x=null, target=null, pauseUntil=Date.now()+4000, lastT=0; const SPEED=70; // pixels a second
+  function frame(t){ requestAnimationFrame(frame); const r=road(), a=ash(); if(!r||!a||!a.offsetParent||document.hidden){ lastT=t; return; }
+    const W=r.clientWidth, w=a.offsetWidth||70, max=Math.max(0,W-w-8); const dt=Math.min(.05,(t-(lastT||t))/1000); lastT=t;
+    if(x==null) x=max; const b=bub(), talking=b&&b.classList.contains("on");
+    if(talking||a.matches(":hover")||a.classList.contains("jump")||a.classList.contains("cheer")){ target=null; a.classList.remove("walking"); pauseUntil=Math.max(pauseUntil,Date.now()+2500); }
+    else if(Date.now()>pauseUntil){ if(target==null) target=Math.random()*max;
+      const d=target-x; if(Math.abs(d)<2){ target=null; a.classList.remove("walking"); pauseUntil=Date.now()+2500+Math.random()*5000; }
+      else { a.classList.add("walking"); a.classList.toggle("flip",d<0); x+=Math.sign(d)*Math.min(Math.abs(d),SPEED*dt); } }
+    x=Math.max(0,Math.min(max,x)); a.style.left=x.toFixed(1)+"px";
+    // the speech bubble stays beside him, on the side with more room
+    if(b){ const right=x>W/2; if(right){ b.style.left="auto"; b.style.right=(W-x+12)+"px"; b.classList.add("pt-r"); b.classList.remove("pt-l"); } else { b.style.right="auto"; b.style.left=(x+w+12)+"px"; b.classList.add("pt-l"); b.classList.remove("pt-r"); }
+      if(talking) a.classList.toggle("flip",right); } }
+  requestAnimationFrame(frame);
+})();
+</script>
+<style id="ashBubbleSideCss">
+#ashBubble.pt-l:after{right:auto;left:-8px;border-left:0;border-right:8px solid #3a3434;border-top-color:transparent;border-bottom-color:transparent}
+</style>
 </body>
 </html>
