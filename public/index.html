@@ -12694,10 +12694,11 @@ html.wht #dashP .rd-ash img{filter:invert(1) hue-rotate(180deg)}
   const dk=()=>{ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
   const first=s=>String(s||"").replace(/^(A&H|AMG|JNM|STJ|QD|RWH)\s+/i,"").trim().split(/\s+/)[0]||"The crew";
   let bubble=null, hideT=0, busyUntil=0;
-  function ensure(){ const r=road(); if(!r) return null; if(!bubble||!r.contains(bubble)){ bubble=document.createElement("div"); bubble.id="ashBubble"; r.appendChild(bubble);
+  function ensure(){ const r=document.getElementById("ashLayer")||road(); if(!r) return null; if(!bubble||!r.contains(bubble)){ bubble=document.createElement("div"); bubble.id="ashBubble"; r.appendChild(bubble);
       bubble.addEventListener("click",e=>{ const b=e.target.closest("[data-ab]"); if(e.target.closest(".ab-x")){ hide(); return; } if(!b) return; act(b.dataset.ab); }); } return bubble; }
   function move(kind){ const a=ash(); if(!a) return; a.classList.remove("jump","cheer","talk"); void a.offsetWidth; a.classList.add(kind); if(kind!=="talk") setTimeout(()=>a.classList.remove(kind),1500); }
   function show(html,{ms=7000,kind="jump",acts=""}={}){ const b=ensure(); if(!b) return; b.innerHTML=`<span class="ab-x">✕</span>${html}${acts?`<div class="ab-acts">${acts}</div>`:""}`; b.classList.add("on"); move(kind); clearTimeout(hideT); if(ms) hideT=setTimeout(hide,ms); busyUntil=Date.now()+(ms||15000); }
+  window.ashSay=(h,o)=>show(h,o||{});
   function hide(){ if(bubble) bubble.classList.remove("on"); const a=ash(); if(a) a.classList.remove("talk"); }
   // live numbers
   let insp={n:null,at:0}, ok={n:0};
@@ -12720,6 +12721,7 @@ html.wht #dashP .rd-ash img{filter:invert(1) hue-rotate(180deg)}
   function watch(){ if(typeof state==="undefined") return; const J=(state.jobs||[]).filter(j=>j.date===dk()&&!j.smCancelled); const now={}; J.forEach(j=>now[j.id]=j.stage||"");
     if(last){ const ch=J.filter(j=>(last[j.id]||"")!==(j.stage||"")&&j.stage); if(ch.length&&onOverview()){
         const d=ch.find(j=>j.stage==="Done");
+        if(window.ashToJob) window.ashToJob((d||ch[0]).customer||"");
         if(d) show(`✅ <b>${E(first(d.lead))}</b> is done with ${E(d.customer||"#"+d.smNum)}! Nice work, crew.`,{kind:"cheer",acts:`<button data-ab="jobs">🚚 Job Tracker</button>`});
         else { const j=ch[0]; show(`🚚 <b>${E(first(j.lead))}</b> · ${E(j.customer||"#"+j.smNum)}: <b>${E(j.stage)}</b>${j.truck?" · "+E(j.truck):""}${ch.length>1?` <small>(+${ch.length-1} more)</small>`:""}`,{kind:"jump"}); } } }
     last=now; }
@@ -12756,42 +12758,86 @@ html.wht #dashP .rd-ash img{filter:invert(1) hue-rotate(180deg)}
 #dashP .pp-road{background:none!important;border:0!important;box-shadow:none!important;height:150px!important}
 #dashP .pp-road :is(.rd-sky,.rd-city,.rd-asph,.rd-line,.rd-tag,.rd-puff){display:none!important}
 </style>
-<style id="ashWalkCss">
-/* Ash walks around the top of the Overview: waddles left and right, turns around, stops to talk */
-#dashP .pp-road .rd-ash{right:auto!important;left:0}
-#dashP .pp-road .rd-ash.flip{scale:-1 1}
-/* real steps: each leg swings from the hip, the body rises a little on every step (no wobble) */
-#dashP .pp-road .rd-ash :is(.ash-l,.ash-r){top:0;height:100%}
-#dashP .pp-road .rd-ash .ash-l{transform-origin:43.7% 59.4%}
-#dashP .pp-road .rd-ash .ash-r{transform-origin:66.4% 59.4%}
-#dashP .pp-road .rd-ash.walking{animation:none!important}
-#dashP .pp-road .rd-ash.walking :is(.ash-b,.ash-h){animation:ashStep .32s ease-in-out infinite}
-#dashP .pp-road .rd-ash.walking .ash-h{animation:ashStepHead .32s ease-in-out infinite}
-#dashP .pp-road .rd-ash.walking .ash-l{animation:legSwing .64s ease-in-out infinite}
-#dashP .pp-road .rd-ash.walking .ash-r{animation:legSwing .64s ease-in-out infinite reverse}
-@keyframes legSwing{0%,100%{transform:rotate(13deg)}50%{transform:rotate(-13deg)}}
-@keyframes ashStep{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
-@keyframes ashStepHead{0%,100%{transform:rotate(var(--look,0deg)) translateY(0)}50%{transform:rotate(var(--look,0deg)) translateY(-3px)}}
+
+
+
+<style id="ashRoamCss">
+/* Ash roams the Overview: walks along the tops of the cards, hops from card to card, goes to whatever changed */
+#dashP{position:relative}
+#ashLayer{position:absolute;inset:0;pointer-events:none;z-index:40}
+#ashLayer .rd-ash{position:absolute!important;left:0;top:0;right:auto!important;bottom:auto!important;height:120px!important;pointer-events:auto;transform-origin:50% 100%;will-change:left,top}
+#ashLayer .rd-ash.flip{scale:-1 1}
+#ashLayer .rd-ash :is(.ash-l,.ash-r){top:0;height:100%}
+#ashLayer .rd-ash .ash-l{transform-origin:43.7% 59.4%}
+#ashLayer .rd-ash .ash-r{transform-origin:66.4% 59.4%}
+#ashLayer .rd-ash.walking{animation:none!important}
+#ashLayer .rd-ash.walking :is(.ash-b){animation:ashStep .32s ease-in-out infinite}
+#ashLayer .rd-ash.walking .ash-h{animation:ashStepHead .32s ease-in-out infinite}
+#ashLayer .rd-ash.walking .ash-l{animation:legSwing .64s ease-in-out infinite}
+#ashLayer .rd-ash.walking .ash-r{animation:legSwing .64s ease-in-out infinite reverse}
+#ashLayer .rd-ash.air .ash-l{transform:rotate(16deg)} #ashLayer .rd-ash.air .ash-r{transform:rotate(-16deg)}
+#ashLayer #ashBubble{position:absolute;bottom:auto;right:auto}
+#ashBubble.pt-l:after{right:auto;left:-8px;border-left:0;border-right:8px solid #3a3434;border-top-color:transparent;border-bottom-color:transparent}
+.ash-spot{animation:ashSpot 1.6s ease-in-out 3!important;border-radius:10px}
+@keyframes ashSpot{0%,100%{box-shadow:0 0 0 0 rgba(229,57,53,0)}50%{box-shadow:0 0 0 4px rgba(229,57,53,.55)}}
+#dashP .pp-road{height:120px!important}
 </style>
-<script id="ashWalkJs">
-(()=>{ const road=()=>document.querySelector("#dashP .pp-road"), ash=()=>document.querySelector("#dashP .rd-ash"), bub=()=>document.getElementById("ashBubble");
-  let x=null, target=null, pauseUntil=Date.now()+4000, lastT=0; const SPEED=70; // pixels a second
-  function frame(t){ requestAnimationFrame(frame); const r=road(), a=ash(); if(!r||!a||!a.offsetParent||document.hidden){ lastT=t; return; }
-    const W=r.clientWidth, w=a.offsetWidth||70, max=Math.max(0,W-w-8); const dt=Math.min(.05,(t-(lastT||t))/1000); lastT=t;
-    if(x==null) x=max; const b=bub(), talking=b&&b.classList.contains("on");
-    if(talking||a.matches(":hover")||a.classList.contains("jump")||a.classList.contains("cheer")){ target=null; a.classList.remove("walking"); pauseUntil=Math.max(pauseUntil,Date.now()+2500); }
-    else if(Date.now()>pauseUntil){ if(target==null) target=Math.random()*max;
-      const d=target-x; if(Math.abs(d)<2){ target=null; a.classList.remove("walking"); pauseUntil=Date.now()+2500+Math.random()*5000; }
-      else { a.classList.add("walking"); a.classList.toggle("flip",d<0); x+=Math.sign(d)*Math.min(Math.abs(d),SPEED*dt); } }
-    x=Math.max(0,Math.min(max,x)); a.style.left=x.toFixed(1)+"px";
-    // the speech bubble stays beside him, on the side with more room
-    if(b){ const right=x>W/2; if(right){ b.style.left="auto"; b.style.right=(W-x+12)+"px"; b.classList.add("pt-r"); b.classList.remove("pt-l"); } else { b.style.right="auto"; b.style.left=(x+w+12)+"px"; b.classList.add("pt-l"); b.classList.remove("pt-r"); }
-      if(talking) a.classList.toggle("flip",right); } }
+<script id="ashRoamJs">
+(()=>{ const dash=()=>document.getElementById("dashP"), onOv=()=>!location.hash||/^#(overview)?$/.test(location.hash);
+  const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  let layer=null, A=null, x=null, y=null, plat=null, path=[], hop=null, pauseUntil=Date.now()+5000, lastT=0, mission=null;
+  const SPEED=85;
+  function setup(){ const d=dash(); if(!d) return false; if(!layer||!d.contains(layer)){ layer=document.createElement("div"); layer.id="ashLayer"; d.appendChild(layer); }
+    const inRoad=d.querySelector(".pp-road .rd-ash"); if(inRoad){ const mine=layer.querySelector(".rd-ash"); if(mine&&mine!==inRoad) inRoad.remove(); else layer.appendChild(inRoad); }
+    A=layer.querySelector(".rd-ash"); return !!A; }
+  // places Ash can stand: the floor of the top strip and the top edge of every card
+  function platforms(){ const d=dash(), dr=d.getBoundingClientRect(), out=[];
+    const road=d.querySelector(".pp-road"); if(road){ const r=road.getBoundingClientRect(); out.push({el:road,name:"top",x0:r.left-dr.left+10,x1:r.right-dr.left-10,y:r.bottom-dr.top-4}); }
+    d.querySelectorAll(":scope > .pp-c, :scope > .pp-sum .pp-mini, :scope > .pp-sum > div").forEach(el=>{ const r=el.getBoundingClientRect(); if(r.width<120||r.height<40) return; out.push({el,name:(el.querySelector("h3")||{}).textContent||"",x0:r.left-dr.left+6,x1:r.right-dr.left-6,y:r.top-dr.top}); });
+    return out; }
+  const W=()=>A.offsetWidth||54, H=()=>A.offsetHeight||120;
+  function place(){ A.style.left=(x-W()/2).toFixed(1)+"px"; A.style.top=(y-H()).toFixed(1)+"px"; bubbleFollow(); }
+  function bubbleFollow(){ const b=document.getElementById("ashBubble"); if(!b||!layer.contains(b)) return; const lw=layer.clientWidth, right=x>lw*.55, bw=b.offsetWidth||300;
+    b.style.top=Math.max(4,y-H()+6)+"px"; if(right){ b.style.left=Math.max(4,x-W()/2-12-bw)+"px"; b.classList.remove("pt-l"); } else { b.style.left=Math.min(lw-bw-4,x+W()/2+12)+"px"; b.classList.add("pt-l"); } }
+  function goTo(p,tx){ // walk on this platform, or hop over to another one
+    tx=Math.max(p.x0+W()/2,Math.min(p.x1-W()/2,tx));
+    if(plat&&Math.abs(p.y-y)<3&&p.el===plat.el){ path=[{x:tx}]; return; }
+    // hop: walk to the nearest edge of my platform toward the target first, then jump
+    hop={fx:x,fy:y,tx,ty:p.y,t:0,dur:.75+Math.min(.6,Math.abs(tx-x)/900),p}; path=[]; }
+  function wander(){ const P=platforms(); if(!P.length) return; const p=P[Math.floor(Math.random()*P.length)]; goTo(p,p.x0+Math.random()*(p.x1-p.x0)); }
+  function talking(){ const b=document.getElementById("ashBubble"); return b&&b.classList.contains("on"); }
+  function frame(t){ requestAnimationFrame(frame); if(!onOv()||document.hidden||!setup()){ lastT=t; return; } const dt=Math.min(.05,(t-(lastT||t))/1000); lastT=t;
+    if(x==null){ const P=platforms(); const p=P[0]; if(!p) return; plat=p; x=p.x1-W(); y=p.y; place(); return; }
+    // stay on the card under me if the page moved (cards resize as data comes in)
+    if(plat&&!hop){ const P=platforms(), same=P.find(q=>q.el===plat.el); if(same){ plat=same; y=same.y; x=Math.max(same.x0+W()/2,Math.min(same.x1-W()/2,x)); } }
+    if(hop){ hop.t+=dt/hop.dur; const k=Math.min(1,hop.t); x=hop.fx+(hop.tx-hop.fx)*k; const peak=Math.min(hop.fy,hop.ty)-70; y=(1-k)*(1-k)*hop.fy+2*(1-k)*k*peak+k*k*hop.ty;
+      A.classList.add("air"); A.classList.remove("walking"); A.classList.toggle("flip",hop.tx<hop.fx); if(k>=1){ plat=hop.p; y=plat.y; hop=null; A.classList.remove("air"); arrive(); } place(); return; }
+    const hold=talking()||A.matches(":hover")||A.classList.contains("jump")||A.classList.contains("cheer");
+    if(path.length&&!hold){ const tgt=path[0].x, d=tgt-x; if(Math.abs(d)<2){ path.shift(); if(!path.length){ A.classList.remove("walking"); arrive(); } }
+      else { A.classList.add("walking"); A.classList.toggle("flip",d<0); x+=Math.sign(d)*Math.min(Math.abs(d),SPEED*dt); } }
+    else { A.classList.remove("walking"); if(!hold&&!mission&&Date.now()>pauseUntil){ wander(); pauseUntil=Date.now()+6000+Math.random()*7000; } }
+    place(); }
+  function arrive(){ if(mission){ const m=mission; mission=null; try{ m(); }catch(e){} } }
+  // go to a card (or a row inside it), then do something there
+  window.ashGoTo=(el,then)=>{ if(!setup()) return; const P=platforms(); let card=el.closest&&el.closest(".pp-c,.pp-mini,.pp-sum > div,.pp-road"); const p=P.find(q=>q.el===card)||P[0]; if(!p) return;
+    const r=el.getBoundingClientRect(), dr=dash().getBoundingClientRect(); mission=then||null; goTo(p,r.left-dr.left+Math.min(r.width,200)/2); pauseUntil=Date.now()+15000; };
+  // click a card: Ash goes there and tells you about it
+  const say=(h,o)=>{ const b=document.getElementById("ashBubble"); if(!b) document.querySelector("#dashP .rd-ash")&&0; window.ashSay&&window.ashSay(h,o); };
+  function cardTalk(el){ const h=(el.querySelector("h3")||{}).textContent||"", txt=el.innerText.replace(/\s+/g," ").trim();
+    let msg=""; if(/Today's jobs/i.test(h)){ const li=el.querySelector("li"); msg=li?`First on the list: <b>${E(li.innerText.split("\n").slice(0,2).join(" · "))}</b>.`:"No jobs on the list."; }
+    else if(/Crew progress/i.test(h)){ const m=txt.match(/(\d+)%/); msg=m?`Crews are <b>${m[1]}%</b> through today's moves on average.`:""; }
+    else if(/Jobs by status/i.test(h)){ msg=E(txt.replace(/^Jobs by status\s*Today\s*/i,"").slice(0,140)); }
+    else if(/Moves overview/i.test(h)){ const m=txt.match(/(\d+)\s*moves/); msg=m?`<b>${m[1]}</b> moves in the last 14 days.`:""; }
+    else if(/map/i.test(h)){ msg="Every dot is one of today's moves. Click a dot to see the trailer and crew."; }
+    else if(/Recent activity/i.test(h)){ const f=el.querySelector(".pp-a,div div"); msg=f?`Latest: <b>${E(f.innerText.split("\n")[0])}</b>`:""; }
+    else msg=E(txt.slice(0,140));
+    if(msg) say(msg,{ms:8000,kind:"jump"}); }
+  document.addEventListener("click",e=>{ if(!onOv()) return; const c=e.target.closest("#dashP > .pp-c, #dashP .pp-sum .pp-mini, #dashP .pp-sum > div"); if(!c||e.target.closest("a,button,[data-pgo],.leaflet-container")) return; window.ashGoTo(c,()=>cardTalk(c)); },true);
+  // a job changed: Ash goes to that job in "Today's jobs" and points it out
+  window.ashToJob=(customer)=>{ const up=document.getElementById("pUp"); if(!up) return; const li=[...up.querySelectorAll("li")].find(l=>customer&&l.innerText.includes(customer)); const tgt=li||up;
+    window.ashGoTo(tgt,()=>{ if(li){ li.classList.remove("ash-spot"); void li.offsetWidth; li.classList.add("ash-spot"); setTimeout(()=>li.classList.remove("ash-spot"),5200); } }); };
   requestAnimationFrame(frame);
 })();
 </script>
-<style id="ashBubbleSideCss">
-#ashBubble.pt-l:after{right:auto;left:-8px;border-left:0;border-right:8px solid #3a3434;border-top-color:transparent;border-bottom-color:transparent}
-</style>
 </body>
 </html>
