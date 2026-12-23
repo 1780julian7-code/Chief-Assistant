@@ -12664,5 +12664,74 @@ html:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7):not(#
 html.wht #dashP .rd-ash img{filter:invert(1) hue-rotate(180deg)}
 @media (prefers-reduced-motion:reduce){#dashP .pp-road .rd-ash{animation:none}}
 </style>
+<style id="ashLiveCss">
+/* Ash comes alive: jumps when a job changes, cheers when a crew is done, talks in a bubble, click him for a briefing */
+#dashP .pp-road .rd-ash{cursor:pointer;pointer-events:auto}
+#dashP .pp-road .rd-ash:hover{animation:ashWave .9s ease-in-out infinite}
+#dashP .pp-road .rd-ash.jump{animation:ashJump .7s cubic-bezier(.3,.7,.4,1) 1!important}
+#dashP .pp-road .rd-ash.cheer{animation:ashCheer 1.4s ease-in-out 1!important}
+#dashP .pp-road .rd-ash.talk{animation:ashTalk .32s ease-in-out infinite!important}
+@keyframes ashWave{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg) translateY(-4px)}}
+@keyframes ashJump{0%{transform:translateY(0) scale(1,1)}20%{transform:translateY(2px) scale(1.04,.94)}50%{transform:translateY(-26px) scale(.97,1.04)}80%{transform:translateY(0) scale(1.03,.96)}100%{transform:translateY(0) scale(1,1)}}
+@keyframes ashCheer{0%,100%{transform:translateY(0) rotate(0)}15%{transform:translateY(-24px) rotate(-6deg)}30%{transform:translateY(0) rotate(0)}45%{transform:translateY(-24px) rotate(6deg)}60%{transform:translateY(0)}75%{transform:translateY(-12px)}}
+@keyframes ashTalk{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-3px) rotate(1deg)}}
+#ashBubble{position:absolute;right:190px;bottom:52px;max-width:min(460px,55%);background:#1b1919;color:#f0eeee;border:1px solid #3a3434;border-radius:14px;padding:10px 14px;font:600 13.5px/1.4 Inter,system-ui,sans-serif;box-shadow:0 10px 26px rgba(0,0,0,.35);opacity:0;transform:translateY(6px) scale(.98);transition:opacity .25s ease,transform .25s ease;pointer-events:none;z-index:3}
+#ashBubble.on{opacity:1;transform:none;pointer-events:auto}
+#ashBubble:after{content:"";position:absolute;right:-8px;bottom:18px;border:8px solid transparent;border-left-color:#3a3434;border-right:0}
+#ashBubble b{color:#ff8a80}
+#ashBubble .ab-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+#ashBubble .ab-acts button{border:0;border-radius:9px;padding:6px 11px;font:600 12.5px Inter,system-ui,sans-serif;cursor:pointer;background:#3a3636;color:#fff}
+#ashBubble .ab-acts button.r{background:#c62828}
+#ashBubble .ab-x{position:absolute;top:4px;right:8px;cursor:pointer;color:#a39b9b;font-size:14px}
+@media (max-width:820px){#ashBubble{right:120px;max-width:60%}}
+@media (prefers-reduced-motion:reduce){#dashP .pp-road .rd-ash,#dashP .pp-road .rd-ash.jump,#dashP .pp-road .rd-ash.cheer,#dashP .pp-road .rd-ash.talk{animation:none!important}}
+</style>
+<script id="ashLiveJs">
+(()=>{ const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const road=()=>document.querySelector("#dashP .pp-road"), ash=()=>document.querySelector("#dashP .rd-ash");
+  const onOverview=()=>!location.hash||/^#(overview)?$/.test(location.hash);
+  const dk=()=>{ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
+  const first=s=>String(s||"").replace(/^(A&H|AMG|JNM|STJ|QD|RWH)\s+/i,"").trim().split(/\s+/)[0]||"The crew";
+  let bubble=null, hideT=0, busyUntil=0;
+  function ensure(){ const r=road(); if(!r) return null; if(!bubble||!r.contains(bubble)){ bubble=document.createElement("div"); bubble.id="ashBubble"; r.appendChild(bubble);
+      bubble.addEventListener("click",e=>{ const b=e.target.closest("[data-ab]"); if(e.target.closest(".ab-x")){ hide(); return; } if(!b) return; act(b.dataset.ab); }); } return bubble; }
+  function move(kind){ const a=ash(); if(!a) return; a.classList.remove("jump","cheer","talk"); void a.offsetWidth; a.classList.add(kind); if(kind!=="talk") setTimeout(()=>a.classList.remove(kind),1500); }
+  function show(html,{ms=7000,kind="jump",acts=""}={}){ const b=ensure(); if(!b) return; b.innerHTML=`<span class="ab-x">✕</span>${html}${acts?`<div class="ab-acts">${acts}</div>`:""}`; b.classList.add("on"); move(kind); clearTimeout(hideT); if(ms) hideT=setTimeout(hide,ms); busyUntil=Date.now()+(ms||15000); }
+  function hide(){ if(bubble) bubble.classList.remove("on"); const a=ash(); if(a) a.classList.remove("talk"); }
+  // live numbers
+  let insp={n:null,at:0}, ok={n:0};
+  async function agents(){ if(Date.now()-insp.at<120e3) return; try{ const r=await api("/api/agents"); const A=r.actions||[]; insp={n:A.filter(a=>String(a.key||"").startsWith("act:insp:"+dk())&&(a.status==="ready"||a.status==="sent")).length,at:Date.now()}; ok.n=A.filter(a=>a.status==="ready").length; }catch(e){ insp.at=Date.now(); } }
+  function stats(){ const J=(typeof state!=="undefined"&&state.jobs||[]).filter(j=>j.date===dk()&&!j.smCancelled&&!j.gone);
+    const done=J.filter(j=>j.stage==="Done").length, going=J.filter(j=>j.stage&&j.stage!=="Done").length, waiting=J.length-done-going;
+    return {total:J.length,done,going,waiting}; }
+  function briefText(){ const s=stats(); const h=new Date().getHours(); const hi=h<12?"Good morning":h<17?"Good afternoon":"Good evening";
+    const parts=[`${hi}! <b>${s.total}</b> jobs today: <b>${s.done}</b> done, <b>${s.going}</b> in progress${s.waiting?`, <b>${s.waiting}</b> not started`:""}.`];
+    if(insp.n) parts.push(`<b>${insp.n}</b> crew${insp.n===1?"":"s"} haven't inspected.`);
+    if(ok.n) parts.push(`<b>${ok.n}</b> text${ok.n===1?"":"s"} waiting for your OK.`);
+    return parts.join(" "); }
+  const plain=h=>h.replace(/<[^>]+>/g,"");
+  function act(k){ if(k==="brief"){ const t=briefText(); show(t,{ms:12000,kind:"talk",acts:`<button data-ab="inspect">🛡 Inspections</button><button data-ab="ok">✋ Agent Desk</button><button data-ab="ask" class="r">💬 Ask CHIEF</button>`}); try{ if(typeof jvSpeak==="function") jvSpeak(plain(t)); }catch(e){} setTimeout(()=>{ const a=ash(); if(a) a.classList.remove("talk"); },6000); return; }
+    if(k==="inspect"){ location.hash="inspect"; hide(); return; } if(k==="ok"){ location.hash="agents"; hide(); return; } if(k==="jobs"){ location.hash="jobtrack"; hide(); return; }
+    if(k==="ask"){ hide(); const i=document.getElementById("cmdInput"); if(i){ i.scrollIntoView({behavior:"smooth",block:"center"}); setTimeout(()=>i.focus(),400); } else location.hash="overview"; return; } }
+  document.addEventListener("click",e=>{ if(e.target.closest("#dashP .rd-ash")){ agents().then(()=>act("brief")); } });
+  // react to job changes: jump for a new status, cheer when a crew finishes
+  let last=null;
+  function watch(){ if(typeof state==="undefined") return; const J=(state.jobs||[]).filter(j=>j.date===dk()&&!j.smCancelled); const now={}; J.forEach(j=>now[j.id]=j.stage||"");
+    if(last){ const ch=J.filter(j=>(last[j.id]||"")!==(j.stage||"")&&j.stage); if(ch.length&&onOverview()){
+        const d=ch.find(j=>j.stage==="Done");
+        if(d) show(`✅ <b>${E(first(d.lead))}</b> is done with ${E(d.customer||"#"+d.smNum)}! Nice work, crew.`,{kind:"cheer",acts:`<button data-ab="jobs">🚚 Job Tracker</button>`});
+        else { const j=ch[0]; show(`🚚 <b>${E(first(j.lead))}</b> · ${E(j.customer||"#"+j.smNum)}: <b>${E(j.stage)}</b>${j.truck?" · "+E(j.truck):""}${ch.length>1?` <small>(+${ch.length-1} more)</small>`:""}`,{kind:"jump"}); } } }
+    last=now; }
+  setInterval(watch,4000);
+  // CHIEF's own pop-up messages also come from Ash while you're on the Overview
+  const t0=window.toast; if(typeof t0==="function"){ window.toast=function(m,u){ try{ if(onOverview()&&m&&String(m).length<160&&road()) show(E(m),{ms:5000,kind:"jump"}); }catch(e){} return t0.apply(this,arguments); }; try{ toast=window.toast; }catch(e){} }
+  // now and then, Ash shares where the day stands
+  let lastTip=0; setInterval(async()=>{ if(!onOverview()||document.hidden||Date.now()<busyUntil||Date.now()-lastTip<180e3) return; lastTip=Date.now(); await agents();
+    const s=stats(); const tips=[()=>briefText(), ()=>insp.n?`🛡 <b>${insp.n}</b> crew${insp.n===1?"":"s"} still need${insp.n===1?"s":""} an inspection.`:"🛡 Every crew has inspected. 👏", ()=>s.going?`🚚 <b>${s.going}</b> crew${s.going===1?" is":"s are"} out working right now.`:"", ()=>ok.n?`✋ <b>${ok.n}</b> text${ok.n===1?" is":"s are"} ready for your OK on the Agent Desk.`:""].map(f=>f()).filter(Boolean);
+    const t=tips[Math.floor(Math.random()*tips.length)]; if(t) show(t+` <small style="color:#a39b9b">(click me for a briefing)</small>`,{ms:8000,kind:"jump"}); },30e3);
+  // say hi once when the Overview opens
+  setTimeout(async()=>{ if(!onOverview()||!road()) return; await agents(); show(briefText()+` <small style="color:#a39b9b">Click me any time for a briefing.</small>`,{ms:9000,kind:"jump"}); lastTip=Date.now(); },3500);
+})();
+</script>
 </body>
 </html>
