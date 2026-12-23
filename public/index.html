@@ -12812,7 +12812,7 @@ html.wht #dashP .rd-ash img{filter:invert(1) hue-rotate(180deg)}
     if(plat&&!hop){ const P=platforms(), same=P.find(q=>q.el===plat.el); if(same){ plat=same; y=same.y; x=Math.max(same.x0+W()/2,Math.min(same.x1-W()/2,x)); } }
     if(hop){ hop.t+=dt/hop.dur; const k=Math.min(1,hop.t); x=hop.fx+(hop.tx-hop.fx)*k; const peak=Math.min(hop.fy,hop.ty)-70; y=(1-k)*(1-k)*hop.fy+2*(1-k)*k*peak+k*k*hop.ty;
       A.classList.add("air"); A.classList.remove("walking"); A.classList.toggle("flip",hop.tx<hop.fx); if(k>=1){ plat=hop.p; y=plat.y; hop=null; A.classList.remove("air"); arrive(); } place(); return; }
-    const hold=talking()||A.matches(":hover")||A.classList.contains("jump")||A.classList.contains("cheer");
+    const hold=!mission&&(talking()||A.matches(":hover")||A.classList.contains("jump")||A.classList.contains("cheer"));
     if(path.length&&!hold){ const tgt=path[0].x, d=tgt-x; if(Math.abs(d)<2){ path.shift(); if(!path.length){ A.classList.remove("walking"); arrive(); } }
       else { A.classList.add("walking"); A.classList.toggle("flip",d<0); x+=Math.sign(d)*Math.min(Math.abs(d),SPEED*dt); } }
     else { A.classList.remove("walking"); if(!hold&&!mission&&Date.now()>pauseUntil){ wander(); pauseUntil=Date.now()+6000+Math.random()*7000; } }
