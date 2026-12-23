@@ -12819,9 +12819,12 @@ html.wht #dashP .rd-ash img{filter:invert(1) hue-rotate(180deg)}
   function talking(){ const b=document.getElementById("ashBubble"); return b&&b.classList.contains("on"); }
   // the fire pole: on the right side, from the top of the page down to the cards in that column
   let slide=null;
-  function poleSpot(){ const P=platforms(), lw=layer.clientWidth, px=lw-18; const top=P[0]; const col=P.filter(q=>q.x1>lw-140&&q!==top).sort((a,b)=>b.y-a.y); const base=col[col.length-1]||top; // the first card under the top strip
-    return {px,topY:top?top.y:120,top,base}; }
-  function placePole(){ const pl=layer.querySelector(".ash-pole"); if(!pl) return; const sp=poleSpot(); pl.style.left=(sp.px-4)+"px"; pl.style.top="0px"; pl.style.height=(sp.base?sp.base.y+18:300)+"px"; }
+  function poleSpot(){ const P=platforms(), top=P[0]; if(!top) return {}; const rest=P.filter(q=>q!==top);
+    // the pole stands in the gap just left of the right-hand column of small cards, from the top strip down to the card below
+    const col=rest.filter(q=>q.x1>layer.clientWidth-60).sort((a,b)=>a.y-b.y)[0]; const px=col?col.x0-9:layer.clientWidth-18;
+    const base=rest.filter(q=>q.x0<=px+4&&q.x1>=px-4&&q.y>top.y+60).sort((a,b)=>a.y-b.y)[0]||col||top;
+    return {px,topY:top.y,top,base}; }
+  function placePole(){ const pl=layer.querySelector(".ash-pole"); if(!pl) return; const sp=poleSpot(); pl.style.left=(sp.px-4)+"px"; pl.style.top=Math.max(0,sp.topY-150)+"px"; pl.style.height=(sp.base?sp.base.y+14-Math.max(0,sp.topY-150):300)+"px"; }
   window.ashSlide=()=>{ if(!setup()||slide||hop) return; const sp=poleSpot(); if(!sp.top||!sp.base) return; mission=null; path=[];
     slide={phase:"walk",sp}; goTo(sp.top,sp.px-W()/2-2); };
   function frame(t){ requestAnimationFrame(frame); if(!onOv()||document.hidden||!setup()){ lastT=t; return; } const dt=Math.min(.05,(t-(lastT||t))/1000); lastT=t;
