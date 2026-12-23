@@ -12751,5 +12751,9 @@ html.wht #dashP .rd-ash img{filter:invert(1) hue-rotate(180deg)}
 (()=>{ let raf=0; document.addEventListener("mousemove",e=>{ if(raf) return; raf=requestAnimationFrame(()=>{ raf=0; const a=document.querySelector("#dashP .rd-ash"); if(!a||!a.offsetParent) return; const r=a.getBoundingClientRect(); const dx=e.clientX-(r.left+r.width*.64), dy=e.clientY-(r.top+r.height*.2);
   const deg=Math.max(-10,Math.min(10,dx/45+(dy>0?0:dy/60))); a.style.setProperty("--look",deg.toFixed(1)+"deg"); }); },{passive:true}); })();
 </script>
+<style id="noRoadCss">/* no road: Ash and his speech bubble stay, the road, skyline and lane lines are gone */
+#dashP .pp-road{background:none!important;border:0!important;box-shadow:none!important;height:150px!important}
+#dashP .pp-road :is(.rd-sky,.rd-city,.rd-asph,.rd-line,.rd-tag,.rd-puff){display:none!important}
+</style>
 </body>
 </html>
