@@ -12766,6 +12766,14 @@ html.wht #dashP .rd-ash img{filter:invert(1) hue-rotate(180deg)}
 #dashP{position:relative}
 #ashLayer{position:absolute;inset:0;pointer-events:none;z-index:40}
 #ashLayer .rd-ash{position:absolute!important;left:0;top:0;right:auto!important;bottom:auto!important;height:120px!important;pointer-events:auto;transform-origin:50% 100%;will-change:left,top}
+#ashLayer .rd-ash{aspect-ratio:229/505;width:auto;cursor:pointer;filter:drop-shadow(0 6px 8px rgba(0,0,0,.3))}
+#ashLayer .rd-ash img{position:absolute;left:0;width:100%;height:auto;display:block}
+#ashLayer .rd-ash .ash-b{top:0;height:100%}
+#ashLayer .rd-ash .ash-h{top:0;height:30.69%;transform-origin:64.2% 94.8%;transform:rotate(var(--look,0deg));transition:transform .35s ease}
+#ashLayer .rd-ash.talk .ash-h{animation:ashNod .36s ease-in-out infinite}
+#ashLayer .rd-ash:hover .ash-h{transform:rotate(-9deg)}
+#ashLayer .rd-ash.jump{animation:ashJump .7s cubic-bezier(.3,.7,.4,1) 1!important}
+#ashLayer .rd-ash.cheer{animation:ashCheer 1.4s ease-in-out 1!important}
 #ashLayer .rd-ash.flip{scale:-1 1}
 #ashLayer .rd-ash :is(.ash-l,.ash-r){top:0;height:100%}
 #ashLayer .rd-ash .ash-l{transform-origin:43.7% 59.4%}
