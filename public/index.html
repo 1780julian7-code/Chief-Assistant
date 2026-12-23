@@ -12847,5 +12847,16 @@ html.wht #dashP .rd-ash img{filter:invert(1) hue-rotate(180deg)}
   requestAnimationFrame(frame);
 })();
 </script>
+<script id="ashChiefJs">
+/* Ash and CHIEF talk together: whatever CHIEF answers in its assistant box, Ash says in his bubble (and nods while CHIEF speaks) */
+(()=>{ let lastTxt="", t=0;
+  const hook=()=>{ const log=document.getElementById("log"); if(!log){ setTimeout(hook,1500); return; }
+    new MutationObserver(()=>{ clearTimeout(t); t=setTimeout(()=>{ const m=[...log.querySelectorAll(".msg.j .txt")].pop(); if(!m) return; const txt=m.textContent.trim(); if(!txt||txt===lastTxt) return; lastTxt=txt;
+      if(!(!location.hash||/^#(overview)?$/.test(location.hash))||!window.ashSay) return;
+      const E=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+      window.ashSay(`<b>CHIEF:</b> ${E(txt.length>220?txt.slice(0,217)+"…":txt)}`,{ms:Math.min(14000,4000+txt.length*45),kind:"talk"});
+      setTimeout(()=>{ const a=document.querySelector("#dashP .rd-ash"); if(a) a.classList.remove("talk"); },Math.min(12000,2500+txt.length*45)); },400); }).observe(log,{childList:true,subtree:true,characterData:true}); };
+  hook(); })();
+</script>
 </body>
 </html>
