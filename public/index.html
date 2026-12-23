@@ -12891,5 +12891,13 @@ html.wht #dashP .rd-ash img{filter:invert(1) hue-rotate(180deg)}
 html.wht #ashLayer .ash-pole{filter:invert(1) hue-rotate(180deg)}
 #ashLayer .ash-pole{width:10px!important}
 </style>
+<style id="noAshCss">/* Ash and the fire pole removed (Dec 23); the top strip is gone too */
+#ashLayer,#ashBubble,#dashP .rd-ash,#dashP .pp-road{display:none!important}
+</style>
+<script id="noAshJs">
+/* stop Ash's walking and talking loops from doing anything */
+(()=>{ window.ashSlide=()=>{}; window.ashGoTo=()=>{}; window.ashToJob=()=>{}; window.ashSay=()=>{};
+  const kill=()=>{ document.querySelectorAll("#ashLayer,#ashBubble,#dashP .rd-ash").forEach(e=>e.remove()); }; kill(); setTimeout(kill,1500); setTimeout(kill,5000); })();
+</script>
 </body>
 </html>
