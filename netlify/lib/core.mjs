@@ -477,6 +477,31 @@ export function fileReport(desk, agent, r) {
 // a request off at about 28 seconds, Peter's app at 8), even though CHIEF had already saved the update.
 // Now each outside call gets at most OUTSIDE_MS, and handlers answer right away and send alerts in the background.
 export const OUTSIDE_MS = 8000;
+
+// ntfy.sh sometimes says "too many messages" (429) or is slow. Don't drop the alert: try again a few times right away,
+// and if it still won't take it, keep it and the 5-minute check sends it (up to 45 minutes later).
+export async function ntfyPush(server, topic, headers, message, tries = [0, 2000, 4000, 8000, 10000]) {
+  let last = "";
+  for (const wait of tries) {
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    try { const r = await fetch(`${server}/${encodeURIComponent(topic)}`, { method: "POST", headers, body: message, signal: AbortSignal.timeout(OUTSIDE_MS) });
+      last = `ntfy:${r.status}`; if (r.ok) return last + (wait ? "(retry)" : ""); if (r.status !== 429 && r.status < 500) return last; }
+    catch (e) { last = `ntfy:${e && e.name === "TimeoutError" ? "timeout" : "failed"}`; }
+  }
+  try { const st = strongStore(), q = (await st.get("push-retry", { type: "json" })) || []; q.push({ at: Date.now(), server, topic, headers, message }); await st.setJSON("push-retry", q.slice(-60)); } catch (e) {}
+  return last + "(queued)";
+}
+export async function retryPushes() {
+  const st = strongStore(); let q = []; try { q = (await st.get("push-retry", { type: "json" })) || []; } catch (e) { return { left: 0 }; }
+  if (!q.length) return { left: 0 };
+  const keep = [], cut = Date.now() - 45 * 60e3; let sentN = 0;
+  for (const it of q) { if (it.at < cut) continue;
+    try { const h = { ...it.headers }; const ago = Math.round((Date.now() - it.at) / 60e3); if (ago >= 1) h.Title = String(h.Title || "") + ` (${ago} min ago)`;
+      const r = await fetch(`${it.server}/${encodeURIComponent(it.topic)}`, { method: "POST", headers: h, body: it.message, signal: AbortSignal.timeout(OUTSIDE_MS) });
+      if (r.ok) { sentN++; continue; } } catch (e) {}
+    keep.push(it); }
+  await st.setJSON("push-retry", keep); return { sent: sentN, left: keep.length };
+}
 export function inBackground(context, work) {
   const p = Promise.resolve().then(work).catch((e) => console.log("CHIEF background alert failed", String((e && e.message) || e)));
   if (context && typeof context.waitUntil === "function") { context.waitUntil(p); return null; }
@@ -569,8 +594,7 @@ export async function notify({ title, message, callName, callPhone, click, click
     if (click) { actions.push(`view, ${asciiHeader(clickLabel || "Open")}, ${click}`); headers.Click = click; }
     else if (site) { actions.push(`view, Open CHIEF, ${site}`); headers.Click = site; }
     if (actions.length) headers.Actions = actions.join("; ");
-    try { const r = await fetch(`${server}/${encodeURIComponent(topic)}`, { method: "POST", headers, body: message, signal: AbortSignal.timeout(OUTSIDE_MS) }); sent.push(`ntfy:${r.status}`); }
-    catch (e) { sent.push(`ntfy:${e && e.name === "TimeoutError" ? "timeout" : "failed"}`); }
+    sent.push(await ntfyPush(server, topic, headers, message));
   }
   // keep a copy of every alert so CHIEF's Alerts page (🔔) can list them
   const at = Date.now(); let entry = null;

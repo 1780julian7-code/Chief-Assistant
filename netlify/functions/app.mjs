@@ -1,7 +1,7 @@
 // Endpoints used by the CHIEF web app itself (signed in with CHIEF_PASSWORD).
 import { json, isAppUser, isApiClient, loadState, updateState, mergeStates, dedupeCrew, CORS, fetchEquipment, fetchFleet, fleetEvents, jobChanges, announceJobChanges, rememberCrews, driveData, driveForJob, jobPoints, crewLegPairs, legBetween, dateToLocal, OUT_OF_TOWN_MINS, updateDriveTimes, strongStore, syncInspIssues, fleetPush, recordInspections, inspRace } from "../lib/core.mjs";
 
-export default async (req) => {
+export default async (req, context) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   const path = new URL(req.url).pathname.replace(/\/+$/, "");
 
@@ -27,7 +27,8 @@ export default async (req) => {
         Object.assign(cur, merged);
       });
       // every save: tell your phone (and Peter's app) what changed on today's and tomorrow's jobs
-      try { await announceJobChanges(jobChanges(before, state), state.settings || {}); } catch (e) {}
+      // sent in the background so the save answers right away (a slow or busy ntfy is retried without holding CHIEF up)
+      { const ch = jobChanges(before, state), set = state.settings || {}; const p = announceJobChanges(ch, set).catch(() => {}); if (context && typeof context.waitUntil === "function") context.waitUntil(p); else await p; }
       // keep who worked each job (6 months), so a claim that comes in weeks later still shows its crew
       try { await rememberCrews(state); } catch (e) {}
       return json({ state, rev: state.rev });
