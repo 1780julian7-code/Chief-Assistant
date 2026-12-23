@@ -12700,7 +12700,7 @@ html.wht #dashP .rd-ash img{filter:invert(1) hue-rotate(180deg)}
   function hide(){ if(bubble) bubble.classList.remove("on"); const a=ash(); if(a) a.classList.remove("talk"); }
   // live numbers
   let insp={n:null,at:0}, ok={n:0};
-  async function agents(){ if(Date.now()-insp.at<120e3) return; try{ const r=await api("/api/agents"); const A=r.actions||[]; insp={n:A.filter(a=>String(a.key||"").startsWith("act:insp:"+dk())&&(a.status==="ready"||a.status==="sent")).length,at:Date.now()}; ok.n=A.filter(a=>a.status==="ready").length; }catch(e){ insp.at=Date.now(); } }
+  async function agents(){ if(Date.now()-insp.at<120e3) return; try{ const r=await api("/api/agents"); const A=r.actions||[]; const fm=((r.status||{}).fleet||{}).metrics||[]; const ni=(fm.find(m=>/not inspected now/i.test(m[0]))||[])[1]; insp={n:ni==null?A.filter(a=>String(a.key||"").startsWith("act:insp:"+dk())&&a.status==="ready").length:(/^none$/i.test(String(ni))?0:String(ni).split(/,\s*(?![^()]*\))/).filter(Boolean).length),at:Date.now()}; ok.n=A.filter(a=>a.status==="ready").length; }catch(e){ insp.at=Date.now(); } }
   function stats(){ const J=(typeof state!=="undefined"&&state.jobs||[]).filter(j=>j.date===dk()&&!j.smCancelled&&!j.gone);
     const done=J.filter(j=>j.stage==="Done").length, going=J.filter(j=>j.stage&&j.stage!=="Done").length, waiting=J.length-done-going;
     return {total:J.length,done,going,waiting}; }
