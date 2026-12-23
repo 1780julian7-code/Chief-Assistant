@@ -12541,5 +12541,57 @@ html:not(#_r1):not(#_r2):not(#_r3):not(#_r4):not(#_r5):not(#_r6):not(#_r7):not(#
 })();
 </script>
 <style id="agGrpCss">.ag-grp{margin:0 0 16px;padding:12px 14px;border:1px solid #2e2a2a;border-radius:14px;background:#141212}.ag-gh{display:flex;align-items:center;gap:8px;margin:0 0 10px;font:700 15px Inter,system-ui,sans-serif!important;color:#f0eeee!important;text-transform:none!important;letter-spacing:0!important}</style>
+<style id="ixCleanCss">
+/* Inspections, cleaned up: one list of crews (with Text buttons), the table and history tucked away until opened */
+#pg-inspect #niCard{display:none!important}
+#pg-inspect #ixAttn .it.ixc-dup{display:none!important}
+#pg-inspect:not(.ixc-combos) .ix-combos > :not(.ixc-tog):not(h2):not(h3):not(.ixc-head){display:none!important}
+#pg-inspect:not(.ixc-hist) #ixHist > :not(h3):not(.ixc-tog){display:none!important}
+#pg-inspect .ixc-tog{display:inline-block;margin:6px 0 2px;border:1px solid #3a3434;background:#1f1c1c;color:#f0eeee;border-radius:10px;padding:7px 12px;font:600 12.5px Inter,system-ui,sans-serif;cursor:pointer}
+#pg-inspect .ixc-txt{border:0;border-radius:9px;padding:6px 12px;font:600 12.5px Inter,system-ui,sans-serif;cursor:pointer;background:#c62828;color:#fff;margin-left:auto}
+#pg-inspect .ixc-txt.sent{background:#1f3a2a;color:#4ade80;cursor:default}
+#pg-inspect .ixc-all{border:0;border-radius:10px;padding:8px 14px;font:600 13px Inter,system-ui,sans-serif;cursor:pointer;background:#c62828;color:#fff;margin:4px 0 10px}
+#pg-inspect .ix-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+</style>
+<script id="ixCleanJs">
+(()=>{ const sec=document.getElementById("pg-inspect"); if(!sec||typeof api!=="function") return;
+  const LS=k=>{ try{ return localStorage.getItem(k)==="1"; }catch(e){ return false; } }, setLS=(k,v)=>{ try{ localStorage.setItem(k,v?"1":"0"); }catch(e){} };
+  if(LS("ixcCombos")) sec.classList.add("ixc-combos"); if(LS("ixcHist")) sec.classList.add("ixc-hist");
+  const dk=()=>{ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
+  let A=[], at=0; const sent={};
+  async function load(){ try{ const r=await api("/api/agents"); A=(r.actions||[]).filter(a=>String(a.key||"").startsWith("act:insp:"+dk())&&a.status==="ready"); at=Date.now(); }catch(e){} tidy(); }
+  const fn=s=>String(s||"").replace(/^(A&H|AMG|JNM|STJ|QD|RWH)\s+/i,"").trim().split(/\s+/)[0].toLowerCase();
+  const actFor=lead=>A.find(a=>fn((a.crew&&a.crew.lead)||"")===fn(lead)||(a.to||[]).some(t=>fn(t.name)===fn(lead)));
+  function sendOne(a){ const nums=(a.to||[]).map(t=>({phone:t.phone,name:t.name})); if(!nums.length){ toast("No phone number for this crew lead"); return false; }
+    const by=(typeof state!=="undefined"&&state.settings&&state.settings.name)||"Dispatch";
+    if(window.chiefOnPhone&&window.chiefOnPhone()){ location.href=location.origin+"/sms.html#n="+encodeURIComponent(nums.map(n=>n.phone).join(","))+"&b="+encodeURIComponent(a.body||""); }
+    else if(window.chiefPhoneLink) window.chiefPhoneLink(nums,a.body||"");
+    api("/api/agents",{method:"POST",body:{act:{id:a.id,status:"sent",body:a.body||"",by}}}).catch(()=>{}); sent[a.id]=1; return true; }
+  function tidy(){
+    // Needs attention: the "missed inspections" notices repeat the waiting crews below
+    sec.querySelectorAll("#ixAttn .it").forEach(it=>{ const b=it.querySelector("b"); if(b&&/missed inspection|crews missing inspection/i.test(b.textContent+" "+(it.querySelector("p")||{}).textContent)) it.classList.add("ixc-dup"); });
+    // truck & trailer table: closed unless opened
+    const cb=sec.querySelector(".ix-combos"); if(cb&&!cb.querySelector(".ixc-tog")){ const t=document.createElement("button"); t.type="button"; t.className="ixc-tog"; t.dataset.ixc="combos"; cb.prepend(t); }
+    if(cb){ const t=cb.querySelector(".ixc-tog"); t.textContent=sec.classList.contains("ixc-combos")?"▾ Hide truck & trailer table":"▸ Show truck & trailer table (every unit, parked ones too)"; }
+    // history & repairs: closed unless opened
+    const h=document.getElementById("ixHist"); if(h&&!h.querySelector(".ixc-tog")){ const t=document.createElement("button"); t.type="button"; t.className="ixc-tog"; t.dataset.ixc="hist"; const h3=h.querySelector("h3"); h3?h3.after(t):h.prepend(t); }
+    if(h){ const n=h.querySelectorAll(".iss.open").length, t=h.querySelector(".ixc-tog"); t.textContent=sec.classList.contains("ixc-hist")?"▾ Hide history":`▸ Show history & repairs${n?` (${n} open)`:""}`; }
+    // Text buttons on the waiting crews
+    let waiting=0; sec.querySelectorAll(".ix-bay.wait").forEach(card=>{ const lead=(card.querySelector(".ix-who b")||{}).textContent||""; const a=actFor(lead); const foot=card.querySelector(".ix-foot")||card; let b=card.querySelector(".ixc-txt");
+      if(!a){ if(b) b.remove(); return; } waiting++;
+      if(!b){ b=document.createElement("button"); b.type="button"; b.className="ixc-txt"; foot.appendChild(b); }
+      b.dataset.act=a.id; b.textContent=sent[a.id]?"✓ Opened":"📱 Text "+(lead.split(" ")[0]||"crew"); b.classList.toggle("sent",!!sent[a.id]); b.title=a.body||""; });
+    const bays=sec.querySelector(".ix-bays"); let all=sec.querySelector(".ixc-all");
+    const left=A.filter(a=>!sent[a.id]&&(a.to||[]).length);
+    if(bays&&left.length>1){ if(!all){ all=document.createElement("button"); all.type="button"; all.className="ixc-all"; bays.before(all); } all.textContent=`📱 Text all ${left.length} crews that haven't inspected`; } else if(all) all.remove(); }
+  sec.addEventListener("click",e=>{ const t=e.target.closest("[data-ixc]"); if(t){ const k=t.dataset.ixc, c="ixc-"+k; sec.classList.toggle(c); setLS(k==="combos"?"ixcCombos":"ixcHist",sec.classList.contains(c)); tidy(); return; }
+    const b=e.target.closest(".ixc-txt"); if(b){ const a=A.find(x=>x.id===b.dataset.act); if(a&&!sent[a.id]) sendOne(a); tidy(); return; }
+    if(e.target.closest(".ixc-all")){ const left=A.filter(a=>!sent[a.id]&&(a.to||[]).length); const list=[]; left.forEach(a=>{ (a.to||[]).forEach(t=>list.push({phone:t.phone,name:t.name,body:a.body})); });
+      // every crew gets its own message: open them one by one in Phone Link
+      const q=left.slice(); const next=()=>{ const a=q.shift(); if(!a){ tidy(); return; } sendOne(a); tidy(); if(q.length) toast("Press Send in Phone Link, then tap the next crew's 📱 Text button"); }; next(); } });
+  new MutationObserver(()=>{ clearTimeout(tidy.t); tidy.t=setTimeout(tidy,120); }).observe(sec,{childList:true,subtree:true});
+  load(); setInterval(()=>{ if(location.hash==="#inspect") load(); },120e3); window.addEventListener("hashchange",()=>{ if(location.hash==="#inspect") load(); });
+})();
+</script>
 </body>
 </html>
