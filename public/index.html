@@ -12824,7 +12824,7 @@ html.wht #dashP .rd-ash img{filter:invert(1) hue-rotate(180deg)}
     const col=rest.filter(q=>q.x1>layer.clientWidth-60).sort((a,b)=>a.y-b.y)[0]; const px=col?col.x0-9:layer.clientWidth-18;
     const base=rest.filter(q=>q.x0<=px+4&&q.x1>=px-4&&q.y>top.y+60).sort((a,b)=>a.y-b.y)[0]||col||top;
     return {px,topY:top.y,top,base}; }
-  function placePole(){ const pl=layer.querySelector(".ash-pole"); if(!pl) return; const sp=poleSpot(); pl.style.left=(sp.px-4)+"px"; pl.style.top=Math.max(0,sp.topY-150)+"px"; pl.style.height=(sp.base?sp.base.y+14-Math.max(0,sp.topY-150):300)+"px"; }
+  function placePole(){ const pl=layer.querySelector(".ash-pole"); if(!pl) return; const sp=poleSpot(); pl.style.left=(sp.px-4)+"px"; pl.style.top=Math.max(0,sp.topY-118)+"px"; pl.style.height=(sp.base?sp.base.y+14-Math.max(0,sp.topY-118):300)+"px"; }
   window.ashSlide=()=>{ if(!setup()||slide||hop) return; const sp=poleSpot(); if(!sp.top||!sp.base) return; mission=null; path=[];
     slide={phase:"walk",sp}; goTo(sp.top,sp.px-W()/2-2); };
   function frame(t){ requestAnimationFrame(frame); if(!onOv()||document.hidden||!setup()){ lastT=t; return; } const dt=Math.min(.05,(t-(lastT||t))/1000); lastT=t;
@@ -12888,6 +12888,8 @@ html.wht #dashP .rd-ash img{filter:invert(1) hue-rotate(180deg)}
 #ashLayer .rd-ash.sliding .ash-l{transform:rotate(-10deg)} #ashLayer .rd-ash.sliding .ash-r{transform:rotate(10deg)}
 #ashLayer .rd-ash.sliding .ash-h{transform:rotate(-8deg)}
 #ashLayer .rd-ash.sliding{animation:none!important}
+html.wht #ashLayer .ash-pole{filter:invert(1) hue-rotate(180deg)}
+#ashLayer .ash-pole{width:10px!important}
 </style>
 </body>
 </html>
