@@ -819,7 +819,13 @@ export async function announceJobChanges(events, settings = {}) {
   const want = (k) => (k === "status" ? settings.alertJobStatus !== false : k === "crew" ? settings.alertJobCrew !== false : settings.alertJobs !== false);
   try { const feed = await jobChangeFeed(); await setJSON("job-changes", [...events.slice().reverse(), ...feed].slice(0, 300)); } catch (e) {}
   // in-between steps (arrived, loading, unloading) don't ring on their own: one alert when the crew leaves, one when they're done
-  const all = events.filter((e) => want(e.kind)), step = (e) => e.kind === "status" && /^(Arrived|Loading|Unloading|At Origin|At Destination|In Transit)$/i.test(String(e.status || "").trim());
+  // each job status rings once: the same job + same status (or the same ETA text / crew change) is never alerted twice, even if it flips back and forth
+  let seen = {}; try { seen = (await getJSON("job-alerted", {})) || {}; } catch (e) {}
+  const now = Date.now(), cut = now - 2 * 864e5; for (const k of Object.keys(seen)) if (seen[k] < cut) delete seen[k];
+  const akey = (e) => [e.date, e.smNum || e.id, e.kind, e.kind === "status" ? String(e.status || "").toLowerCase() : e.kind === "eta" ? (e.here ? "here" : "eta") : e.text].join("|");
+  const fresh = events.filter((e) => { const k = akey(e); if (seen[k]) return false; seen[k] = now; return true; });
+  try { await setJSON("job-alerted", seen); } catch (e) {}
+  const all = fresh.filter((e) => want(e.kind)), step = (e) => e.kind === "status" && /^(Arrived|Loading|Unloading|At Origin|At Destination|In Transit)$/i.test(String(e.status || "").trim());
   const etas = all.filter((e) => e.kind === "eta"), steps = all.filter(step), mine = all.filter((e) => !step(e) && e.kind !== "eta");
   if (etas.length && process.env.NTFY_TOPIC) { try { await notify({ kind: "eta", title: etas.length === 1 ? (etas[0].here ? `📍 ${etas[0].lead} arrived` : `📱 ${etas[0].lead} on the way${etas[0].eta ? " · ETA " + etas[0].eta : ""}`) : `📱 ${etas.length} customer texts`, message: etas.slice(0, 10).map((e) => e.text).join("\n") }); } catch (e) {} }
   if (steps.length && process.env.NTFY_TOPIC) { try { await notify({ kind: "jobstep", title: steps.length === 1 ? "Job step" : `${steps.length} job steps`, message: steps.slice(0, 10).map((e) => e.text).join("\n") }); } catch (e) {} }
