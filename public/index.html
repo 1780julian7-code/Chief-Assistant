@@ -12647,7 +12647,10 @@ html:not(#_r1):not(#_r2):not(#_r3):not(#_r4):not(#_r5):not(#_r6):not(#_r7):not(#
 <style id="whiteLookCss">
 /* ===== White look (Dec 23): the whole app turned light. The dark design is flipped to white with dark lettering;
    photos, the map, the truck and anything Firehouse red keep their real colors. Settings › Look switches back. ===== */
-html.wht{filter:invert(1) hue-rotate(180deg) brightness(1.06) contrast(1.06);background:#000}
+html.wht{background:#f3f3f5}
+html.wht body{background:#f3f3f5!important}
+/* the white look flips everything except the sidebar, so the sidebar keeps its true navy and red (no washed-out pink) */
+html.wht body > :not(#proSide):not(script):not(style){filter:invert(1) hue-rotate(180deg) brightness(1.06) contrast(1.06)}
 html.wht :is(img,video,iframe,.leaflet-tile-pane,.leaflet-marker-pane,.fhk){filter:invert(1) hue-rotate(180deg)}
 html.wht .fhk :is(img,video,iframe){filter:none}
 html.wht .fhk .fhk{filter:none}
@@ -12954,7 +12957,7 @@ html.wht #ashLayer .ash-pole{filter:invert(1) hue-rotate(180deg)}
 <style id="rwbCss">
 /* Red, white & blue look. Sidebar is flipped back to true colors (navy + red). Dashboard colors below are pre-flip values:
    #bdd8ff shows as navy, #a0beff as blue, #6fa6ff as bright blue, #1e2b3d as light blue tint, #151515 as white. No pink anywhere. */
-html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #proSide{filter:invert(1) hue-rotate(180deg)!important;background:#0b2a5b!important;background-image:none!important;color:#fff!important;border-right:4px solid #c8102e!important;box-shadow:none!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #proSide{filter:none!important;background:#0b2a5b!important;background-image:none!important;color:#fff!important;border-right:4px solid #c8102e!important;box-shadow:none!important}
 html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #proSide :is(img,.fhk){filter:none!important}
 html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #proSide .ps-logo{filter:none!important;background:#fff url(/sig-logo.png) center/88% no-repeat!important;border-radius:50%!important;width:46px!important;height:46px!important;box-shadow:0 0 0 2px #fff,0 0 0 4px #c8102e!important;image-rendering:auto}
 html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #proSide .ps-brand{border-bottom-color:rgba(255,255,255,.15)!important}
