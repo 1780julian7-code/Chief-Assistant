@@ -605,7 +605,8 @@ export async function notify({ title, message, callName, callPhone, click, click
   if (!/^(brief|agent-)/.test(String(kind || ""))) { try { const d = await deskLoad(); if (mode !== "off") fileReport(d, agentOf(kind, title), { level: ring ? "sent" : "quiet", title, text: message, link: click || "" }); await deskSave(d); } catch (e) {} }
   // job changes already reach the Fleet App as jobs.changed, so their phone alert isn't pushed again as an alert
   // alerts that came from the Fleet App are not sent back to it (that echo was a second alert on your phone)
-  if (forFleet(title) && kind !== "job" && kind !== "claim" && !String(kind || "").startsWith("fleet")) { try { await fleetPush("alert", { alert: { id: entry ? entry.id : at.toString(36), at: new Date(at).toISOString(), title, message, link: click || "" } }); } catch (e) {} }
+  // Julian 12/24: stop the fleet alerts — CHIEF no longer copies its alerts into the Fleet App (that made the Fleet App ring your phone a second time)
+  if (process.env.FLEET_ALERT_COPY === "1" && forFleet(title) && kind !== "job" && kind !== "claim" && !String(kind || "").startsWith("fleet")) { try { await fleetPush("alert", { alert: { id: entry ? entry.id : at.toString(36), at: new Date(at).toISOString(), title, message, link: click || "" } }); } catch (e) {} }
   const { TWILIO_ACCOUNT_SID: sid, TWILIO_AUTH_TOKEN: tok, TWILIO_FROM: from, ALERT_PHONE: to } = process.env;
   if (ring && sid && tok && from && to) {
     for (const num of to.split(",").map((s) => s.trim()).filter(Boolean)) {
