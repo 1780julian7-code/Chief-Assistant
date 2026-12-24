@@ -10131,7 +10131,7 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
       ${H(`All days worked (${p.days.length})`)}<p style="font-size:11px;line-height:1.6">${p.days.slice().reverse().map(d=>E(d)+(p.led.includes(d)?" (lead)":"")).join(" · ")||"None yet."}</p></div>`; }
   // Employee files: open the person's whole file as a full page, right where you are (no jump to Progress)
   let fullMode=false;
-  window.chiefOpenPersonFull=key=>{ fullMode=true; const go=()=>{ if(D&&people().some(x=>x.key===key)){ detail(key); const b=document.getElementById("prBg"); if(b){ b.classList.add("full"); b.scrollTop=0; const bx=document.getElementById("prBox"); if(bx) bx.scrollTop=0; } } else setTimeout(go,400); }; go(); };
+  window.chiefOpenPersonFull=key=>{ fullMode=true; const go=()=>{ if(!D&&window.__prData) D=window.__prData; if(D&&people().some(x=>x.key===key)){ detail(key); const b=document.getElementById("prBg"); if(b){ b.classList.add("full"); b.scrollTop=0; const bx=document.getElementById("prBox"); if(bx) bx.scrollTop=0; } } else setTimeout(go,400); }; go(); };
   const FHF={}; function fhFaces(){ document.querySelectorAll("#prBox img[data-fhface]:not([src])").forEach(async im=>{ const id=im.dataset.fhface; try{ if(!FHF[id]){ const r=await api("/api/progress/face?id="+encodeURIComponent(id)); FHF[id]=(r&&r.data)||""; } if(FHF[id]) im.src=FHF[id]; }catch(e){} }); }
   function fullHead(p){ if(!fullMode) return ""; setTimeout(fhFaces,0); const f=p.file||{}, qs=f.quals||{}, T=new Date().toLocaleDateString("en-CA",{timeZone:"America/Chicago"});
     const rc=(state.crew||[]).find(c=>window.samePerson?window.samePerson(c.name,p.name):String(c.name).toLowerCase()===String(p.name).toLowerCase())||{};
