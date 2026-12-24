@@ -12951,5 +12951,37 @@ html.wht #ashLayer .ash-pole{filter:invert(1) hue-rotate(180deg)}
   try{ const r=await api("/api/smlive"); if(r&&r.token){ window.postMessage({source:"chief-page",type:"live-token",token:r.token,base:location.origin},location.origin); done=true; } }catch(e){ setTimeout(hand,15000); } }
   setTimeout(hand,4000); setInterval(()=>{ done=false; hand(); },6*3600e3); })();
 </script>
+<style id="rwbCss">
+/* Red, white & blue look (white look). The sidebar is flipped back to true colors; the dashboard uses colors that come out right after the page's white-look flip. */
+html.wht #proSide{filter:invert(1) hue-rotate(180deg)!important;background:#0b2a5b!important;background-image:none!important;color:#fff!important;border-right:4px solid #c8102e!important}
+html.wht #proSide :is(img,.fhk,.ps-logo){filter:none!important}
+html.wht #proSide .ps-brand b{color:#fff!important}
+html.wht #proSide .ps-brand span{color:#b9c8e6!important}
+html.wht #proSide :is(.ps-sec,.ps-grp){color:#9fb6e0!important}
+html.wht #proSide .ps-item{background:transparent!important;color:#eef3fc!important;box-shadow:none!important}
+html.wht #proSide .ps-item *{color:inherit!important}
+html.wht #proSide .ps-item:hover{background:rgba(255,255,255,.10)!important}
+html.wht #proSide .ps-item.on{background:#c8102e!important;color:#fff!important}
+html.wht #proSide .ps-item.on::before{display:none!important}
+html.wht #proSide :is(.ct,.in-ct){background:#fff!important;color:#0b2a5b!important;border-color:#fff!important}
+html.wht #proSide :is(.ct.hot,.in-ct.bad){background:#c8102e!important;color:#fff!important;border-color:#fff!important}
+html.wht #proSide .ps-btn:not(.primary){background:rgba(255,255,255,.10)!important;color:#fff!important;border:1px solid rgba(255,255,255,.28)!important}
+html.wht #proSide .ps-status{color:#b9c8e6!important}
+html.wht #proSide ::-webkit-scrollbar-thumb{background:#c8102e}
+/* dashboard: navy titles, blue accents (colors below are pre-flip values) */
+html.wht #dashP :is(h1,.pp-ttl b,.pp-ttl h1){color:#bdd8ff!important}
+html.wht #dashP .pp-ch{color:#bdd8ff!important}
+html.wht #dashP .pp-ch *:not(.pp-sel):not(a){color:#bdd8ff!important}
+html.wht #dashP .pp-ov{background-image:linear-gradient(160deg,#1e2b3d 0%,#171a1f 55%,#151515 100%)!important;border-top:4px solid #a0beff!important}
+html.wht #dashP .pp-c{border-top:3px solid #a0beff}
+html.wht #dashP .pp-c:nth-child(even){border-top-color:#ffa0bb}
+html.wht #dashP .pp-pr .pp-bar > *{background:#6fa6ff!important;background-image:none!important}
+html.wht #dashP .pp-chip.pp-p{background:#1e2b3d!important;color:#bdd8ff!important}
+html.wht #dashP .pp-hd{border-bottom:3px solid #a0beff;padding-bottom:10px}
+/* every page's title in navy */
+html.wht .pg-head :is(h1,h2){color:#bdd8ff!important}
+/* splash logo in its real colors */
+html.wht #an3Splash .logo{filter:invert(1) hue-rotate(180deg)}
+</style>
 </body>
 </html>
