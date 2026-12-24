@@ -12952,36 +12952,48 @@ html.wht #ashLayer .ash-pole{filter:invert(1) hue-rotate(180deg)}
   setTimeout(hand,4000); setInterval(()=>{ done=false; hand(); },6*3600e3); })();
 </script>
 <style id="rwbCss">
-/* Red, white & blue look (white look). The sidebar is flipped back to true colors; the dashboard uses colors that come out right after the page's white-look flip. */
-html.wht #proSide{filter:invert(1) hue-rotate(180deg)!important;background:#0b2a5b!important;background-image:none!important;color:#fff!important;border-right:4px solid #c8102e!important}
-html.wht #proSide :is(img,.fhk,.ps-logo){filter:none!important}
-html.wht #proSide .ps-brand b{color:#fff!important}
-html.wht #proSide .ps-brand span{color:#b9c8e6!important}
-html.wht #proSide :is(.ps-sec,.ps-grp){color:#9fb6e0!important}
-html.wht #proSide .ps-item{background:transparent!important;color:#eef3fc!important;box-shadow:none!important}
-html.wht #proSide .ps-item *{color:inherit!important}
-html.wht #proSide .ps-item:hover{background:rgba(255,255,255,.10)!important}
-html.wht #proSide .ps-item.on{background:#c8102e!important;color:#fff!important}
-html.wht #proSide .ps-item.on::before{display:none!important}
-html.wht #proSide :is(.ct,.in-ct){background:#fff!important;color:#0b2a5b!important;border-color:#fff!important}
-html.wht #proSide :is(.ct.hot,.in-ct.bad){background:#c8102e!important;color:#fff!important;border-color:#fff!important}
-html.wht #proSide .ps-btn:not(.primary){background:rgba(255,255,255,.10)!important;color:#fff!important;border:1px solid rgba(255,255,255,.28)!important}
-html.wht #proSide .ps-status{color:#b9c8e6!important}
-html.wht #proSide ::-webkit-scrollbar-thumb{background:#c8102e}
-/* dashboard: navy titles, blue accents (colors below are pre-flip values) */
-html.wht #dashP :is(h1,.pp-ttl b,.pp-ttl h1){color:#bdd8ff!important}
-html.wht #dashP .pp-ch{color:#bdd8ff!important}
-html.wht #dashP .pp-ch *:not(.pp-sel):not(a){color:#bdd8ff!important}
-html.wht #dashP .pp-ov{background-image:linear-gradient(160deg,#1e2b3d 0%,#171a1f 55%,#151515 100%)!important;border-top:4px solid #a0beff!important}
-html.wht #dashP .pp-c{border-top:3px solid #a0beff}
-html.wht #dashP .pp-c:nth-child(even){border-top-color:#ffa0bb}
-html.wht #dashP .pp-pr .pp-bar > *{background:#6fa6ff!important;background-image:none!important}
-html.wht #dashP .pp-chip.pp-p{background:#1e2b3d!important;color:#bdd8ff!important}
-html.wht #dashP .pp-hd{border-bottom:3px solid #a0beff;padding-bottom:10px}
+/* Red, white & blue look. Sidebar is flipped back to true colors (navy + red). Dashboard colors below are pre-flip values:
+   #bdd8ff shows as navy, #a0beff as blue, #6fa6ff as bright blue, #1e2b3d as light blue tint, #151515 as white. No pink anywhere. */
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #proSide{filter:invert(1) hue-rotate(180deg)!important;background:#0b2a5b!important;background-image:none!important;color:#fff!important;border-right:4px solid #c8102e!important;box-shadow:none!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #proSide :is(img,.fhk){filter:none!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #proSide .ps-logo{filter:none!important;background:#fff url(/sig-logo.png) center/88% no-repeat!important;border-radius:50%!important;width:46px!important;height:46px!important;box-shadow:0 0 0 2px #fff,0 0 0 4px #c8102e!important;image-rendering:auto}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #proSide .ps-brand{border-bottom-color:rgba(255,255,255,.15)!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #proSide .ps-brand b{color:#fff!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #proSide .ps-brand span{color:#b9c8e6!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #proSide :is(.ps-sec,.ps-grp){color:#9fb6e0!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #proSide .ps-item{background:transparent!important;color:#eef3fc!important;box-shadow:none!important;border-color:transparent!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #proSide .ps-item *{color:inherit!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #proSide .ps-item:hover{background:rgba(255,255,255,.10)!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #proSide .ps-item.on{background:#c8102e!important;color:#fff!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #proSide .ps-item.on::before{display:none!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #proSide :is(.ct,.in-ct){background:#fff!important;color:#0b2a5b!important;border-color:#fff!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #proSide :is(.ct.hot,.in-ct.bad){background:#c8102e!important;color:#fff!important;border-color:#fff!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #proSide .ps-btn:not(.primary){background:rgba(255,255,255,.10)!important;color:#fff!important;border:1px solid rgba(255,255,255,.28)!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #proSide .ps-btn.primary{background:#c8102e!important;color:#fff!important;border:0!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #proSide .ps-status,html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #proSide .ps-status *{color:#b9c8e6!important}
+/* dashboard */
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #dashP :is(h1,.pp-ttl b){color:#bdd8ff!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #dashP .pp-ch,html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #dashP .pp-ch :is(b,span,svg){color:#bdd8ff!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #dashP .pp-hd{border-bottom:3px solid #a0beff!important;padding-bottom:10px}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #dashP .pp-ov{background-image:linear-gradient(160deg,#1e2b3d 0%,#171a1f 55%,#151515 100%)!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #dashP .pp-c{border-top:3px solid #bdd8ff!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #dashP .pp-bar > *{background:#6fa6ff!important;background-image:none!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #dashP :is(.pp-chip.pp-p,.pp-chip.pp-r){background:#1e2b3d!important;color:#bdd8ff!important;border-color:#a0beff!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #dashP .pp-chip{border-color:#a0beff!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #dashP span[style*="255, 122, 114"],html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #dashP span[style*="ff7a72"]{color:#a0beff!important;border-color:#a0beff!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #dashP :is(.pp-more,a){color:#a0beff!important;border-color:#a0beff!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #dashP .pp-tg:not(.pp-ok):not([class*="done"]){background:#1e2b3d!important;color:#bdd8ff!important;border-color:#a0beff!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #dashP .pp-ck.pp-on{background:#bdd8ff!important;border-color:#bdd8ff!important;color:#151515!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #dashP .pp-av{background:#bdd8ff!important;color:#151515!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #dashP rect[fill*="239, 128, 128"],html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #dashP rect[fill*="ef8080"],html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #dashP rect{fill:#6fa6ff!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #dashP text{fill:#a0beff!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #dashP circle[stroke*="236, 102, 102"],html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #dashP circle[stroke="#ec6666"]{stroke:#6fa6ff!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #dashP .pp-lgd i[style*="248, 113, 113"],html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #dashP .pp-lgd i[style*="ec6666"],html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #dashP .pp-lgd i[style*="236, 102, 102"]{background:#6fa6ff!important}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #dashP .rd-sky{display:none!important}
 /* every page's title in navy */
-html.wht .pg-head :is(h1,h2){color:#bdd8ff!important}
-/* splash logo in its real colors */
-html.wht #an3Splash .logo{filter:invert(1) hue-rotate(180deg)}
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body .pg-head :is(h1,h2){color:#bdd8ff!important}
+/* splash logo in real colors */
+html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht #an3Splash .logo{filter:invert(1) hue-rotate(180deg);background-image:url(/sig-logo.png)!important;background-size:contain!important}
 </style>
 </body>
 </html>
