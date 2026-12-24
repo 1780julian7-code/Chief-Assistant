@@ -515,7 +515,7 @@ export async function ntfyPush(server, topic, headers, message, tries = [0, 2000
 export async function retryPushes() {
   let q = []; try { q = (await strongStore().get(RETRY_KEY, { type: "json" })) || []; } catch (e) { return { left: 0 }; }
   if (!q.length) return { left: 0 };
-  try { const lk = await st.get("push-retry-lock", { type: "json" }); if (lk && Date.now() - lk.at < 25000) return { left: q.length }; await st.setJSON("push-retry-lock", { at: Date.now() }); } catch (e) {} // one resend at a time, so a queued alert never goes out twice
+  try { const ls = strongStore(), lk = await ls.get("push-retry-lock", { type: "json" }); if (lk && Date.now() - lk.at < 25000) return { left: q.length }; await ls.setJSON("push-retry-lock", { at: Date.now() }); } catch (e) {} // one resend at a time, so a queued alert never goes out twice
   const same = (it) => it.id || it.at + ":" + it.message, done = new Set(), cut = Date.now() - RETRY_MS; let sentN = 0, expired = 0;
   for (const it of q) { if (it.at < cut) { done.add(same(it)); expired++; continue; }
     try { const h = withNtfyToken(it.headers); const ago = Math.round((Date.now() - it.at) / 60e3); if (ago >= 1) h.Title = String(h.Title || "") + ` (${ago} min ago)`;
