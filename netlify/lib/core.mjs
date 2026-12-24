@@ -855,7 +855,9 @@ export async function announceJobChanges(events, settings = {}) {
   if (mine.length && process.env.NTFY_TOPIC) {
     const kinds = new Set(mine.map((e) => e.kind));
     const title = mine.length === 1 && mine[0].kind === "status" && mine[0].status === "Done" ? `✅ ${mine[0].lead || "Crew"} ${/&/.test(mine[0].lead || "") ? "are" : "is"} done` : mine.length === 1 ? ({ status: "Job status", crew: "Crew change", added: "New job", removed: "Job off the schedule", moved: "Job moved" }[mine[0].kind] || "Job update") : `${mine.length} job updates` + (kinds.size === 1 ? "" : "");
-    try { await notify({ kind: "job", title, message: mine.slice(0, 10).map((e) => e.text).join("\n") + (mine.length > 10 ? `\n+${mine.length - 10} more` : "") }); } catch (e) {}
+    // one crew done: the title already says "Philip is done", so the line under it just says which job (no repeat)
+    const one = mine.length === 1 && mine[0].kind === "status" && mine[0].status === "Done" ? String(mine[0].text).replace(/^✅\s*.*?\b(is|are) done with\s*/, "") : "";
+    try { await notify({ kind: "job", title, message: one ? one : mine.slice(0, 10).map((e) => e.text).join("\n") + (mine.length > 10 ? `\n+${mine.length - 10} more` : "") }); } catch (e) {}
   }
   const dates = [...new Set(events.flatMap((e) => [e.date, e.from]).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d || "")))].sort();
   await fleetPush("jobs.changed", { ...(dates.length === 1 ? { date: dates[0] } : {}), dates, events });
