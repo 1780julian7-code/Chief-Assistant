@@ -1465,12 +1465,14 @@ function unlockAudio(){ try{ if(!actx){ const C=window.AudioContext||window.webk
 function beep(){ try{ if(!actx) return; [0,0.18].forEach(t=>{ const o=actx.createOscillator(), g=actx.createGain(); o.frequency.value=880; o.connect(g); g.connect(actx.destination); g.gain.setValueAtTime(.0001,actx.currentTime+t); g.gain.exponentialRampToValueAtTime(.25,actx.currentTime+t+.02); g.gain.exponentialRampToValueAtTime(.0001,actx.currentTime+t+.15); o.start(actx.currentTime+t); o.stop(actx.currentTime+t+.16); }); }catch(e){} }
 
 function showAlert({head,msg,buttons}){
-  const el=document.createElement("div"); el.className="alert";
+  const ev=/^(COMING UP|TOMORROW) /.test(head||""); // calendar heads-ups: one card at a time, no alarm, gone after a minute
+  if(ev) document.querySelectorAll("#alerts .alert.ev").forEach(x=>x.remove());
+  const el=document.createElement("div"); el.className="alert"+(ev?" ev":""); if(ev) setTimeout(()=>el.remove(),60000);
   el.innerHTML=`<div class="h">${esc(head)}</div><div class="m">${esc(msg)}</div><div class="acts"></div>`;
   const acts=el.querySelector(".acts");
   buttons.forEach(b=>{ let x; if(b.href){ x=document.createElement("a"); x.href=b.href; if(b.blank){x.target="_blank";x.rel="noopener";} } else x=document.createElement("button");
     x.className="btn"+(b.cls?" "+b.cls:""); x.textContent=b.label; x.addEventListener("click",()=>{ if(b.fn) b.fn(); if(!b.keep) el.remove(); }); acts.appendChild(x); });
-  $("alerts").appendChild(el); if(typeof fx!=="undefined") fx.alarm(); else beep();
+  $("alerts").appendChild(el); if(!ev){ if(typeof fx!=="undefined") fx.alarm(); else beep(); }
 }
 function checkDue(){
   const now=new Date(); let changed=false;
@@ -8527,7 +8529,7 @@ html.lt #bellPop .bp-e{color:#d9d9dd!important;-webkit-text-fill-color:#d9d9dd!i
   async function load(){ if(!live){ err="Open CHIEF on the website to see alerts."; return; } if(!PASS){ setTimeout(load,3000); return; }
     try{ const r=await api("/api/notifications"); A=r.alerts||[]; topic=r.topic||""; err="";
       const top=A[0]?A[0].at:0;
-      if(!first&&top>newest){ const fresh=A.filter(a=>a.at>newest&&!a.quiet&&!/^(Coming up|Tomorrow|Daily duty|Reminder)\b/i.test(a.title)&&claimOnce("al:"+(a.id||a.at))).slice(0,3); if(fresh.length) chime(); const bl=document.getElementById("chiefBell"); if(bl){ bl.classList.remove("ring"); void bl.offsetWidth; bl.classList.add("ring"); } fresh.forEach(a=>say("🔔 "+a.title));
+      if(!first&&top>newest){ const fresh=A.filter(a=>a.at>newest&&!a.quiet&&!/^(Coming up|Tomorrow|Daily duty|Reminder)\b/i.test(a.title)&&(a.cat==="claim"||a.cat==="help"||a.cat==="boldone"||/is done|are done|cancel|needs help|another truck|🚨|claim|missing/i.test(a.title+" "+(a.message||"")))&&claimOnce("al:"+(a.id||a.at))).slice(0,3); // computer pop-ups and chime only for what matters: crews done, cancellations, help, claims, missing BOL signatures if(fresh.length) chime(); const bl=document.getElementById("chiefBell"); if(bl){ bl.classList.remove("ring"); void bl.offsetWidth; bl.classList.add("ring"); } fresh.forEach(a=>say("🔔 "+a.title));
         if(typeof Notification!=="undefined"&&Notification.permission==="granted"&&document.visibilityState!=="visible") fresh.forEach(a=>{ try{ const n=new Notification(a.title,{body:a.message||"",tag:a.id}); n.onclick=()=>{ window.focus(); try{ proRoute("alerts"); }catch(x){} }; }catch(x){} }); }
       newest=Math.max(newest,top); first=false;
       if(sec.classList.contains("on")){ const a=document.activeElement; if(!(a&&a.id==="alQ")) paint(); markSeen(); } badge(); }catch(e){ err=String((e&&e.message)||e); if(sec.classList.contains("on")) paint(); } }
