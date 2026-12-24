@@ -1,7 +1,7 @@
 // SmartMoving → CHIEF, straight from the CHIEF Live Chrome extension (no CHIEF tab needed).
 // GET  /api/smlive        (signed in to CHIEF) → the extension's private token
 // POST /api/smlive        header x-live-token → { date, jobs:[{num,status,at}], sms:{ "151675-1":[{at,text}] } }
-import { json, CORS, isAppUser, loadState, updateState, jobChanges, announceJobChanges, strongStore } from "../lib/core.mjs";
+import { json, CORS, isAppUser, loadState, updateState, jobChanges, announceJobChanges, strongStore, retryPushes } from "../lib/core.mjs";
 
 const KEY = "smlive-token";
 function smStage(raw) { const t = String(raw || "").trim(); if (!t) return "";
@@ -27,6 +27,8 @@ export default async (req, context) => {
   if (req.method === "GET") { if (!isAppUser(req)) return json({ error: "sign in to CHIEF" }, 401); return json({ token: await token(new URL(req.url).searchParams.get("new") === "1") }); }
   if (req.method !== "POST") return json({ error: "method" }, 405);
   const given = req.headers.get("x-live-token") || ""; if (!given || given !== (await token(false))) return json({ error: "bad token" }, 401);
+  // alerts ntfy turned away ("too many") go out again on the next 30-second check instead of waiting 5 minutes
+  { const rp = retryPushes().catch(() => {}); if (context && typeof context.waitUntil === "function") context.waitUntil(rp); }
   let b = {}; try { b = await req.json(); } catch (e) { return json({ error: "bad json" }, 400); }
   const day = String(b.date || ""), list = Array.isArray(b.jobs) ? b.jobs.slice(0, 200) : [], sms = b.sms && typeof b.sms === "object" ? b.sms : {};
   let before = null, n = 0;
