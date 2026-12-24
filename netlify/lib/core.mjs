@@ -529,14 +529,15 @@ export const ALERT_CATS = [
   ["reviews", "Reviews", "New customer reviews (low ones and 5-stars)", "quiet"],
   ["vault", "Vault & POD moves", "Storage changes from the warehouse sheets", "quiet"],
   ["equip", "Equipment", "Equipment overdue or needing repair", "quiet"],
-  ["brief", "Briefs", "Morning, hourly and end-of-day briefs", "ring"],
+  ["brief", "Morning & end-of-day briefs", "The morning brief and the end-of-day brief", "ring"],
+  ["hourly", "Hourly briefs", "The hourly roundup of what came in", "quiet"],
   ["other", "Everything else", "Anything not listed above", "quiet"],
 ];
 export function alertCat(kind, title) {
   const k = String(kind || ""), t = String(title || "");
   if (/test alert|^Tap to text/i.test(t)) return "always";
   if (/out of service/i.test(t)) return "oos";
-  if (k === "brief") return "brief";
+  if (k === "brief") return /hourly/i.test(t) ? "hourly" : "brief";
   if (k === "claim") return "claim";
   if (k === "bol-done") return "boldone";
   if (k === "bol") return "bol";
