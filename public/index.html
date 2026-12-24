@@ -8072,16 +8072,14 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
 /* ===== iPADS page: the Field iPads from SimpleMDM, refreshed every 2 minutes ===== */
 (()=>{ const sec=document.getElementById("pg-devices"); if(!sec) return; const canLive=typeof api==="function" && typeof PASS!=="undefined";
   const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-  // the list you pasted from SimpleMDM on Dec 4 (shown until the SimpleMDM key is added)
-  const PASTED=[["iPad","iPad Pro (12.9-inch) (3rd gen)","17.7.1","","F8QCQ018KC5W","2 years ago",1884627],["iPad (1)","iPad (A16)","27.2.1","+1 (469) 476-6677","KW32Y9T04Y","4 days ago",2309072],["iPad (2)","iPad (A16)","27.2.1","+1 (469) 430-7826","K7DYY3J7M9","16 minutes ago",2330401],["iPad (3)","iPad Air 11-inch (M3)","26.6.1","+1 (469) 588-5929","D19TQV0W12","a few seconds ago",2330435,"iPad #7"],["iPad # 5","iPad Air (4th gen)","26.5.2","+1 (469) 604-7621","GG7FR50CQ19C","an hour ago",2278778],["iPad 1","iPad (10th gen)","26.5.2","+1 (972) 565-4520","L2X273W02J","4 months ago",1816964],["iPad 10","iPad (6th gen)","17.7.5","+1 (469) 486-4161","GG7X18XJJF88","9 months ago",1821791],["iPad 11","iPad","18.5","+1 (469) 430-7826","CJ2MG9D3W3","a year ago",1816797],["iPad 13","iPad (A16)","26.5","","L39Q3LCX6Y","6 months ago",1816840],["iPad 14","iPad (6th gen)","17.7.11","+1 (469) 768-4617","GG7X1FKMJF88","10 minutes ago",1821789],["iPad 15","iPad (10th gen)","18.7.7","+1 (469) 514-7595","T2G266R072","34 minutes ago",1816886],["iPad 16","iPad (6th gen)","17.7.11","+1 (469) 604-6464","F6QK900XJF88","14 days ago",1816785],["iPad 17","iPad (10th gen)","26.5","+1 (972) 565-4496","G7NDC6WYFY","10 minutes ago",1821792],["iPad 19","iPad (10th gen)","26.5","+1 (469) 971-3016","GPFX7H9JJL","5 months ago",1814383],["iPad 2","iPad (10th gen)","18.3.1","+1 (469) 768-4240","D74F6FJQG2","10 minutes ago",1821794],["iPad 20","iPad Air (3rd gen)","18.3.2","","F8QCQ008LMWV","a year ago",1816914],["iPad 21","iPad (10th gen)","26.6.1","+1 (469) 971-8196","KX77N2X1WT","9 minutes ago",1821804],["iPad 3","iPad Air (5th gen)","26.6.1","+1 (945) 289-7191","KY7KC74M0P","35 minutes ago",1816858],["iPad 4","iPad (6th gen)","17.7.11","","GG7X15WUJF88","35 minutes ago",1816852],["iPad 6","iPad (6th gen)","17.7.11","+1 (469) 492-4034","DMPWG0STJF8D","3 months ago",1821784]]
-    .map(r=>({id:r[6],name:r[0],model:r[1],os:r[2],phone:r[3],serial:r[4],enrolledAgo:r[5],deviceName:r[7]||"",group:"Field",status:"enrolled",lastSeen:"",battery:""}));
+  // the list comes from CHIEF's server (/api/devices), never from this page: anyone can read the page's code
   let D=null, err="", code="", flt="all", q="", busy=false;
   const ago=iso=>{ const t=Date.parse(iso); if(!t) return ""; const m=Math.round((Date.now()-t)/60000); if(m<1) return "just now"; if(m<60) return m+" min ago"; const h=Math.round(m/60); if(h<48) return h+" h ago"; return Math.round(h/24)+" days ago"; };
   const age=iso=>{ const t=Date.parse(iso); return t?(Date.now()-t)/3600000:null; };
   const maj=v=>parseInt(String(v||"0"),10)||0;
   const pct=b=>{ const n=parseInt(String(b||""),10); return isNaN(n)?null:n; };
   const digits=p=>String(p||"").replace(/\D/g,"");
-  function list(){ return (D&&D.source!=="pasted"&&D.devices)||PASTED; }
+  function list(){ return (D&&D.devices)||[]; }
   const cmpV=(x,y)=>{ const a=String(x||"0").split(".").map(Number), b=String(y||"0").split(".").map(Number); for(let i=0;i<Math.max(a.length,b.length);i++){ const d=(a[i]||0)-(b[i]||0); if(d) return d>0?1:-1; } return 0; };
   let map=null, mapLayer=null;
   function drawMap(pins){ const el=document.getElementById("dvMap"); if(!el) return;
@@ -8125,7 +8123,7 @@ html body.pg-inner:not(#_fh) #proHello{font-size:34px!important}
       ${pins.length?`<div class="dv-panel"><h4>Where they are <span>${pins.length} of ${all.length} sharing location</span></h4><div id="dvMap"></div></div>`:""}
       <div class="dv-bar"><input type="search" id="dvQ" placeholder="Find an iPad by name, number, serial or model" value="${E(q)}">${chip("all","All")}${chip("need","Needs update")}${chip("ok","Up to date")}${chip("maxed","Newest for model")}${live?chip("stale","Not seen")+chip("loc","Has location"):""}</div>
       <div class="dv-meta"><span>${live?"From SimpleMDM · updated "+E(new Date(D.asOf).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}))+" · refreshes every 2 minutes":"From your pasted list"}</span>${live?`<button type="button" class="dc-btn sm" id="dvRefresh">${busy?"Refreshing…":"↻ Refresh"}</button>`:""}</div>
-      <div class="dv-grid">${shown.map(card).join("")||`<div style="color:#dddbda">No iPads match.</div>`}</div>`;
+      <div class="dv-grid">${shown.map(card).join("")||`<div style="color:#dddbda">${D?"No iPads match.":err?E(err):"Loading the iPads…"}</div>`}</div>`;
     if(pins.length) drawMap(pins); else if(map){ try{ map.remove(); }catch(e){} map=null; }
   }
   async function load(fresh){ if(!canLive){ code="claude"; return; } if(!PASS){ setTimeout(()=>load(true),3000); return; }
