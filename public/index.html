@@ -812,6 +812,31 @@ body.pro #proSide .ps-foot .ps-btn{min-height:38px;font-size:12.5px!important}
 .cj-job .cj-addr{display:block;line-height:1.35;margin-top:3px;white-space:normal}
 .cj-job .cj-addr.stops{color:#e8a19f!important;font-size:11px!important}
 </style>
+<style id="fhFullCss">
+#prBg.full{background:#f4f2f2;justify-content:center}
+#prBg.full #prBox{width:100%;max-width:none;border-left:0;box-shadow:none;padding:22px max(22px,calc((100vw - 1120px)/2)) 60px}
+#prBg.full #prBox h2{font-size:30px}
+#prBg.full #prBox .x{position:sticky;top:0;float:left;margin:0 14px 0 0;z-index:3}
+#prBg.full #prBox .x::after{content:" Back to employee files";font-size:14px;font-weight:700}
+#prBox .fh-top{background:#fff;border:1px solid #e7e4e4;border-radius:16px;padding:16px 18px;margin:12px 0 16px}
+#prBox .fh-id{display:flex;gap:16px;align-items:flex-start}
+#prBox .fh-av{flex:none;width:96px;height:96px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#fff;border:3px solid #d4a017;font:900 30px Arial,sans-serif;color:#191717}
+#prBox .fh-av img{width:100%;height:100%;object-fit:cover}
+#prBox .fh-line{font-size:16px;font-weight:800;color:#191717}
+#prBox .fh-ct{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+#prBox .fh-ct a{border:1px solid #dad6d6;border-radius:999px;padding:5px 12px;text-decoration:none;color:#191717;font-weight:700;font-size:13.5px;background:#fbfafa}
+#prBox .fh-ct span{color:#3f3f46;font-size:14px}
+#prBox .fh-certs{display:flex;flex-wrap:wrap;gap:6px}
+#prBox .fh-chip{border:1px solid #e9d9a6;background:#fffaf0;border-radius:999px;padding:4px 10px;font-size:12.5px;font-weight:700;color:#191717}
+#prBox .fh-chip.ex{border-color:#f5c2c9;background:#fff3f4;color:#c8102e}
+#prBox .fh-chip.none{border-color:#e7e4e4;background:#f7f7f7;color:#3f3f46}
+#prBox .fh-kp{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:14px}
+@media(max-width:800px){#prBox .fh-kp{grid-template-columns:repeat(3,minmax(0,1fr))}#prBox .fh-av{width:68px;height:68px}}
+#prBox .fh-kp div{background:#f7f7f7;border:1px solid #efeded;border-radius:12px;padding:10px;text-align:center}
+#prBox .fh-kp b{display:block;font-size:24px;font-weight:900;color:#191717;line-height:1.15}
+#prBox .fh-kp span{font-size:12px;color:#3f3f46;font-weight:600}
+#prBox .fh-today{margin-top:12px;padding:8px 12px;border-radius:10px;background:#fff3f4;border:1px solid #f5c2c9;font-size:13.5px;color:#191717}
+</style>
 </head>
 <body>
 <div id="boot"><div class="bootring"></div><div class="big">C.H.I.E.F.</div>
@@ -10104,7 +10129,27 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
       ${(f.notes||[]).length?H(`All notes (${f.notes.length})`)+f.notes.map(n=>`<p style="font-size:12px;margin:3px 0"><b>${E(new Date(n.at).toLocaleDateString())}</b>${n.by?" ("+E(n.by)+")":""}: ${E(n.text)}</p>`).join(""):""}
       ${(f.history||[]).length?H("Stage history")+f.history.map(h=>`<p style="font-size:12px;margin:3px 0">${E(new Date(h.at).toLocaleDateString())}: ${E(h.from||"—")} → <b>${E(h.to)}</b></p>`).join(""):""}
       ${H(`All days worked (${p.days.length})`)}<p style="font-size:11px;line-height:1.6">${p.days.slice().reverse().map(d=>E(d)+(p.led.includes(d)?" (lead)":"")).join(" · ")||"None yet."}</p></div>`; }
-  window.chiefOpenPerson=key=>{ if(window.proRoute) window.proRoute("progress"); else location.hash="progress"; const go=()=>{ if(D) detail(key); else setTimeout(go,500); }; setTimeout(go,150); };
+  // Employee files: open the person's whole file as a full page, right where you are (no jump to Progress)
+  let fullMode=false;
+  window.chiefOpenPersonFull=key=>{ fullMode=true; const go=()=>{ if(D&&people().some(x=>x.key===key)){ detail(key); const b=document.getElementById("prBg"); if(b){ b.classList.add("full"); b.scrollTop=0; const bx=document.getElementById("prBox"); if(bx) bx.scrollTop=0; } } else setTimeout(go,400); }; go(); };
+  const FHF={}; function fhFaces(){ document.querySelectorAll("#prBox img[data-fhface]:not([src])").forEach(async im=>{ const id=im.dataset.fhface; try{ if(!FHF[id]){ const r=await api("/api/progress/face?id="+encodeURIComponent(id)); FHF[id]=(r&&r.data)||""; } if(FHF[id]) im.src=FHF[id]; }catch(e){} }); }
+  function fullHead(p){ if(!fullMode) return ""; setTimeout(fhFaces,0); const f=p.file||{}, qs=f.quals||{}, T=new Date().toLocaleDateString("en-CA",{timeZone:"America/Chicago"});
+    const rc=(state.crew||[]).find(c=>window.samePerson?window.samePerson(c.name,p.name):String(c.name).toLowerCase()===String(p.name).toLowerCase())||{};
+    const ph=f.phone||rc.phone||"", d=String(ph).replace(/[^\d+]/g,""), em=f.email||rc.email||"";
+    const QL=[["trainer","🏅 Trainer"],["lead","🎖 Crew Leader"],["verified","✅ Verified crew member"],["warehouse","📦 Warehouse & yard"],["driver","🚗 Driver"]];
+    const certs=QL.filter(([k])=>qs[k]).map(([k,l])=>{ const v=qs[k]||{}, ex=v.expires&&v.expires<T; return `<span class="fh-chip ${ex?"ex":""}">${E(l)}${v.at?" · since "+E(dl(v.at)):""}${v.expires?(ex?" · EXPIRED "+E(dl(v.expires)):" · until "+E(dl(v.expires))):""}</span>`; }).join("")||`<span class="fh-chip none">No certifications yet</span>`;
+    const tr=(f.trainings||[]).map(t=>t.date).sort().pop()||"";
+    const rv=p.revAll||[], avg=rv.length?(rv.reduce((t,r)=>t+(+r.stars||5),0)/rv.length).toFixed(1):"—";
+    const jobsT=(state.jobs||[]).filter(j=>j.date===T&&[j.lead,j.lead2,...(j.movers||[])].filter(Boolean).some(n=>window.samePerson?window.samePerson(n,p.name):String(n).toLowerCase()===p.name.toLowerCase()));
+    return `<div class="fh-top">
+      <div class="fh-id">${p.photo?`<span class="fh-av"><img data-fhface="${E(p.photo)}" alt=""></span>`:`<span class="fh-av">${E(String(p.name).split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase())}</span>`}
+        <div><div class="fh-line">${E(f.title||p.role||"Crew member")}${p.company?" · "+E(p.company):""}</div>
+          <div class="fh-ct">${d?`<a href="tel:${E(d)}">📞 Call</a><a href="sms:${E(d)}">💬 Text</a><span>${E(ph)}</span>`:`<span>No phone on file</span>`}${em?`<a href="mailto:${E(em)}">✉ ${E(em)}</a>`:""}</div>
+          <div class="fh-certs">${certs}</div></div></div>
+      <div class="fh-kp"><div><b>${p.days.length}</b><span>Jobs worked</span></div><div><b>${p.led.length}</b><span>As lead</span></div><div><b>${rv.length}</b><span>Reviews · ${avg}★</span></div><div><b>${p.claims.length}</b><span>Claims (all time)</span></div><div><b>${p.score==null?"–":E(String(p.score))}</b><span>Score</span></div><div><b style="font-size:15px">${tr?E(dl(tr)):"None"}</b><span>Last training</span></div></div>
+      ${jobsT.length?`<div class="fh-today"><b>Today:</b> ${jobsT.map(j=>E((j.customer||j.name||"Job")+(j.smNum?" #"+j.smNum:"")+(j.stage?" · "+j.stage:""))).join(" &nbsp;·&nbsp; ")}</div>`:""}
+    </div>`; }
+  window.chiefOpenPerson=key=>{ fullMode=false; if(window.proRoute) window.proRoute("progress"); else location.hash="progress"; const go=()=>{ if(D) detail(key); else setTimeout(go,500); }; setTimeout(go,150); };
   window.progressCompute=data=>{ const keep=D; D=data; try{ return people(); } finally{ D=keep; } }; // used by the Weekly Report
   const isoOf=d=>{ const m=String(d||"").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m?`${m[3]}-${m[1].padStart(2,"0")}-${m[2].padStart(2,"0")}`:String(d||""); };
   const dl=d=>d?new Date((d.length===10?d+"T12:00":d)).toLocaleDateString([],{month:"short",day:"numeric",year:"numeric"}):"";
@@ -10138,7 +10183,7 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
   function detail(key){ const p=people().find(x=>x.key===key); if(!p) return; open=key;
     let bg=document.getElementById("prBg"); if(!bg){ document.body.insertAdjacentHTML("beforeend",`<div id="prBg"><div id="prBox"></div></div>`); bg=document.getElementById("prBg"); bg.addEventListener("click",e=>{ if(e.target===bg) closeD(); }); bgEvents(bg); }
     const f=p.file, ck=f.checks||{};
-    document.getElementById("prBox").innerHTML=`<button class="x" data-prx>✕</button><button class="nb" data-prprint style="float:right;margin:0 8px 0 0">🖨 Print report</button>${p.removed?`<button class="nb" data-prrestore style="float:right;margin:0 8px 0 0;background:#16a34a">↩ Restore</button>`:`<button class="nb prrm" data-prremove style="float:right;margin:0 8px 0 0">🗑 Remove</button>`}<h2>${E(p.name)}</h2>${coPick(p)}<div class="sub">${E([p.company,p.role,p.alias.length?"also listed as "+p.alias.join(", "):""].filter(Boolean).join(" · "))}</div>
+    document.getElementById("prBox").innerHTML=`<button class="x" data-prx>✕</button><button class="nb" data-prprint style="float:right;margin:0 8px 0 0">🖨 Print report</button>${p.removed?`<button class="nb" data-prrestore style="float:right;margin:0 8px 0 0;background:#16a34a">↩ Restore</button>`:`<button class="nb prrm" data-prremove style="float:right;margin:0 8px 0 0">🗑 Remove</button>`}<h2>${E(p.name)}</h2>${coPick(p)}<div class="sub">${E([p.company,p.role,p.alias.length?"also listed as "+p.alias.join(", "):""].filter(Boolean).join(" · "))}</div>${fullHead(p)}
       <div class="kp"><div><b>${p.days.length}</b><span>Jobs</span></div><div><b>${p.led.length}</b><span>As lead</span></div><div><b class="${p.c90?"cl2":"cl0"}">${p.c90}</b><span>Claims 30 days</span></div><div><b>${p.rate}%</b><span>Claim rate</span></div></div>
       <h4>Path to crew lead</h4><div class="path">${STAGES.map((s,i)=>`<button data-prstage="${E(s)}" class="${i<p.si?"done":i===p.si?"cur":""}">${i<p.si?"✓ ":""}${E(s)}</button>`).join("")}</div>
       <div class="ready ${p.si<4&&p.ready>=.7?"go":""}" style="margin-top:10px">${p.si>=4?"✓ Crew lead.":`<b>${Math.round(p.ready*100)}% ready for crew lead.</b> Jobs ${p.days.length}/${LEAD_JOBS} · ${p.c90===0?"no claims in 30 days ✓":p.c90+" claim"+(p.c90>1?"s":"")+" in 30 days"} · reviews ${p.reviews.length?p.avg+"★ ("+p.reviews.length+")":"none yet"}`}</div>
@@ -10307,7 +10352,7 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
         await api("/api/progress",{method:"POST",body:{person:p.name,by:(state.settings&&state.settings.name)||"Dispatch",doc:{name:f.name,type:/^data:image\/jpeg/.test(data)?"image/jpeg":f.type,label,data}}}); n++; }catch(e){ toast("Couldn't add "+f.name+": "+(e.message||e)); } }
     if(n) toast(n+" file"+(n>1?"s":"")+" added to "+p.name+"'s folder"); tab="docs"; await load(); }
   async function openDoc(id,name){ const w=window.open("","_blank"); try{ const r=await api("/api/progress/doc?id="+encodeURIComponent(id)); const blob=await (await fetch(r.data)).blob(); const u=URL.createObjectURL(blob); if(w) w.location=u; else { const a=document.createElement("a"); a.href=u; a.download=name||"document"; a.click(); } }catch(e){ if(w) w.close(); toast("Couldn't open it"); } }
-  function closeD(){ const b=document.getElementById("prBg"); if(b) b.remove(); open=""; }
+  function closeD(){ const b=document.getElementById("prBg"); if(b) b.remove(); open=""; fullMode=false; }
   async function post(body,msg){ try{ await api("/api/progress",{method:"POST",body}); if(msg) toast(msg); await load(); }catch(e){ toast("Couldn't save, try again"); } }
   function bgEvents(bg){ bg.addEventListener("change",e=>{ const ac=e.target.closest("[data-achadd]"); if(ac&&ac.files.length){ const p=people().find(x=>x.key===open); if(p) addAch(p,ac.files); return; } const dc=e.target.closest("[data-prdocadd]"); if(dc&&dc.files.length){ const p=people().find(x=>x.key===open); if(p) addDocs(p,dc.files,(document.getElementById("prDocLabel")||{}).value||""); return; } const i=e.target.closest("[data-prphadd]"); if(!i||!i.files.length) return; const p=people().find(x=>x.key===open); if(p){ toast("Adding photos…"); addPhotos(p,i.dataset.prphadd,i.files); } });
     bg.addEventListener("click",e=>{ const p=people().find(x=>x.key===open); if(!p) return;
@@ -10522,7 +10567,7 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
     const ph=t.closest("[data-efphoto]"); if(ph){ e.stopPropagation(); const nm=ph.dataset.efphoto; const inp=document.createElement("input"); inp.type="file"; inp.accept="image/*"; inp.onchange=async()=>{ const f=inp.files[0]; if(!f) return; try{ const data=await new Promise((res,rej)=>{ const u=URL.createObjectURL(f), im=new Image(); im.onload=()=>{ const k=Math.min(1,400/Math.max(im.width,im.height)), c=document.createElement("canvas"); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext("2d").drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(u); res(c.toDataURL("image/jpeg",.82)); }; im.onerror=rej; im.src=u; }); await api("/api/progress",{method:"POST",body:{person:nm,by:who(),photo:data}}); toast("Photo saved"); load(); }catch(x){ toast("Couldn't add that photo"); } }; inp.click(); return; }
     const ed=t.closest("[data-efedit]"); if(ed){ e.stopPropagation(); return editDlg(ed.dataset.efedit); }
     const sl=t.closest("[data-efsel]"); if(sl){ e.stopPropagation(); const n=sl.dataset.efsel; sl.checked?sel.add(n):sel.delete(n); paint(); return; }
-    const op=t.closest("[data-efopen]"); if(op){ if(pick){ const p=people().find(x=>x.key===op.dataset.efopen); if(p){ sel.has(p.name)?sel.delete(p.name):sel.add(p.name); paint(); } return; } if(window.chiefOpenPerson) window.chiefOpenPerson(op.dataset.efopen); return; }
+    const op=t.closest("[data-efopen]"); if(op){ if(pick){ const p=people().find(x=>x.key===op.dataset.efopen); if(p){ sel.has(p.name)?sel.delete(p.name):sel.add(p.name); paint(); } return; } if(window.chiefOpenPersonFull) window.chiefOpenPersonFull(op.dataset.efopen); else if(window.chiefOpenPerson) window.chiefOpenPerson(op.dataset.efopen); return; }
     const f=t.closest("[data-eff]"); if(f){ flt=f.dataset.eff; paint(); return; }
     const v=t.closest("[data-efview]"); if(v){ view=v.dataset.efview; paint(); return; }
     const cz=t.closest("[data-efco]"); if(cz){ co=cz.dataset.efco; paint(); return; }
