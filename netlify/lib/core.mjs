@@ -486,7 +486,8 @@ export async function ntfyPush(server, topic, headers, message, tries = [0, 2000
     if (wait) await new Promise((r) => setTimeout(r, wait));
     try { const r = await fetch(`${server}/${encodeURIComponent(topic)}`, { method: "POST", headers, body: message, signal: AbortSignal.timeout(OUTSIDE_MS) });
       last = `ntfy:${r.status}`; if (r.ok) return last + (wait ? "(retry)" : ""); if (r.status !== 429 && r.status < 500) return last; }
-    catch (e) { last = `ntfy:${e && e.name === "TimeoutError" ? "timeout" : "failed"}`; }
+    catch (e) { if (e && e.name === "TimeoutError") return "ntfy:timeout(not resent)"; last = "ntfy:failed"; }
+    // a slow answer (timeout) usually means ntfy DID take the alert, so sending it again made the same alert ring 2-5 times; only 429 / 5xx / no connection are resent
   }
   try { const st = strongStore(), q = (await st.get("push-retry", { type: "json" })) || []; q.push({ at: Date.now(), server, topic, headers, message }); await st.setJSON("push-retry", q.slice(-60)); } catch (e) {}
   return last + "(queued)";
@@ -498,7 +499,7 @@ export async function retryPushes() {
   for (const it of q) { if (it.at < cut) continue;
     try { const h = { ...it.headers }; const ago = Math.round((Date.now() - it.at) / 60e3); if (ago >= 1) h.Title = String(h.Title || "") + ` (${ago} min ago)`;
       const r = await fetch(`${it.server}/${encodeURIComponent(it.topic)}`, { method: "POST", headers: h, body: it.message, signal: AbortSignal.timeout(OUTSIDE_MS) });
-      if (r.ok) { sentN++; continue; } } catch (e) {}
+      if (r.ok) { sentN++; continue; } } catch (e) { if (e && e.name === "TimeoutError") continue; }
     keep.push(it); }
   await st.setJSON("push-retry", keep); return { sent: sentN, left: keep.length };
 }
