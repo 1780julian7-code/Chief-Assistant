@@ -816,8 +816,9 @@ body.pro #proSide .ps-foot .ps-btn{min-height:38px;font-size:12.5px!important}
 #prBg.full{background:#f4f2f2;justify-content:center}
 #prBg.full #prBox{width:100%;max-width:none;border-left:0;box-shadow:none;padding:22px max(22px,calc((100vw - 1120px)/2)) 60px}
 #prBg.full #prBox h2{font-size:30px}
-#prBg.full #prBox .x{position:sticky;top:0;float:left;margin:0 14px 0 0;z-index:3}
-#prBg.full #prBox .x::after{content:" Back to employee files";font-size:14px;font-weight:700}
+#prBg.full #prBox .x{position:sticky!important;top:0;float:none!important;display:inline-flex!important;align-items:center;gap:6px;width:auto!important;height:auto!important;white-space:nowrap;border-radius:999px!important;padding:7px 14px!important;margin:0 0 10px!important;z-index:3;background:#fff!important;border:1px solid #dad6d6!important;font-size:0!important}
+#prBg.full #prBox .x::before{content:"← Back to employee files";font-size:14px;font-weight:800;color:#191717}
+#prBg.full #prBox .fh-top + .kp{display:none}
 #prBox .fh-top{background:#fff;border:1px solid #e7e4e4;border-radius:16px;padding:16px 18px;margin:12px 0 16px}
 #prBox .fh-id{display:flex;gap:16px;align-items:flex-start}
 #prBox .fh-av{flex:none;width:96px;height:96px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#fff;border:3px solid #d4a017;font:900 30px Arial,sans-serif;color:#191717}
