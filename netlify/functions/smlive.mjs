@@ -30,6 +30,9 @@ export default async (req, context) => {
   // alerts ntfy turned away ("too many") go out again on the next 30-second check instead of waiting 5 minutes
   { const rp = retryPushes().catch(() => {}); if (context && typeof context.waitUntil === "function") context.waitUntil(rp); }
   let b = {}; try { b = await req.json(); } catch (e) { return json({ error: "bad json" }, 400); }
+  const week = Array.isArray(b.week) ? b.week.slice(0, 10) : [];
+  const newId = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-6);
+  const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
   const day = String(b.date || ""), list = Array.isArray(b.jobs) ? b.jobs.slice(0, 200) : [], sms = b.sms && typeof b.sms === "object" ? b.sms : {};
   let before = null, n = 0;
   const apply = (cur) => { n = 0;
@@ -47,6 +50,27 @@ export default async (req, context) => {
           j.arrSms = { at: way.at, text: String(way.text || "").slice(0, 200), min, eta: at != null && min != null ? clockS(at + min) : "", t: Date.now() }; ch = true; }
         if (here && !(j.hereSms && j.hereSms.at === here.at)) { j.hereSms = { at: here.at, text: String(here.text || "").slice(0, 200), t: Date.now() }; ch = true; }
         if (ch) { j.edited = Date.now(); j.updatedAt = Date.now(); n++; } } }
+    // the coming days' schedule straight from SmartMoving (sent by the CHIEF Live extension every 10 minutes).
+    // Adds jobs CHIEF doesn't have yet and moves jobs whose day changed. It never removes a job and never
+    // overwrites a crew CHIEF already has (the SmartMoving board page has the full crew; this only fills gaps).
+    for (const d of week) { if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date || "")) continue;
+      for (const r of (d.rows || []).slice(0, 150)) { if (!r || !r.smNum) continue;
+        const all = cur.jobs || (cur.jobs = []); let j = all.find((x) => nk(x.smNum) === nk(r.smNum) && !x.gone);
+        if (!j) { const now = Date.now(); j = { id: newId(), added: now, source: "SmartMoving", status: "new", check: {}, log: [{ t: now, m: "Added from SmartMoving's schedule for " + d.date }], phone: "", email: "",
+            smNum: r.smNum, customer: r.customer || "", date: d.date, time: r.time || "", arrive: r.arrive || "", from: r.from || "", to: r.to || "", fromCity: r.fromCity || "", toCity: r.toCity || "",
+            type: r.type || "Move", hours: r.hours || "", trucks: String(r.trucks || 1), truck: r.truck || "", truck2: "", lead: r.lead || "", lead2: "", movers: r.movers || [], notes: r.notes || "",
+            order: 1, smSig: r.truck || "", weekAt: now, edited: now, updatedAt: now };
+          all.push(j); n++; continue; }
+        let ch = false; const set = (k, v) => { if (v && j[k] !== v) { j[k] = v; ch = true; } };
+        if (j.date !== d.date && !(j.date && j.date < today())) { (j.log = j.log || []).push({ t: Date.now(), m: "SmartMoving moved it from " + (j.date || "no day") + " to " + d.date }); j.date = d.date; if (j.offBoard) delete j.offBoard; ch = true; }
+        set("customer", r.customer); if (!j.time) set("time", r.time); if (!j.arrive) set("arrive", r.arrive);
+        if (!j.from) set("from", r.from); if (!j.to) set("to", r.to);
+        if (!j.truck && !j.lead) { set("truck", r.truck); set("lead", r.lead); }
+        if (!(j.movers || []).length && (r.movers || []).length) { j.movers = r.movers; ch = true; }
+        if (j.smCancelled && !(d.cancelled || []).includes(r.smNum)) { delete j.smCancelled; ch = true; }
+        if (ch) { j.edited = Date.now(); j.updatedAt = Date.now(); n++; } }
+      for (const no of (d.cancelled || []).slice(0, 100)) for (const j of (cur.jobs || []).filter((x) => nk(x.smNum) === nk(no) && x.date === d.date && !x.smCancelled)) {
+        j.smCancelled = { at: Date.now(), date: d.date }; (j.log = j.log || []).push({ t: Date.now(), m: "❌ Cancelled in SmartMoving" }); j.edited = Date.now(); j.updatedAt = Date.now(); n++; } }
     return n; };
   // nothing new: don't rewrite CHIEF's data every minute
   { const { state: peek } = await loadState(); if (!apply(peek)) return json({ ok: true, changed: 0 }); }
