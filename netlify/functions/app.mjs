@@ -22,6 +22,11 @@ export default async (req, context) => {
       let before = null;
       const { state } = await updateState((cur) => {
         before = { jobs: JSON.parse(JSON.stringify(cur.jobs || [])) };
+        // SAFEGUARD (12/26 wipe): one save may delete at most 15 items. A device that lost its copy (or a bug) used to
+        // send a deletion for everything it had seen, wiping jobs, events, reminders and notes. Bigger deletions are ignored.
+        { const inc = body.state.tombstones || {}, old = cur.tombstones || {}, have = new Set(); for (const c of ["events","reminders","notes","crew","emails","duties","docs","tips","jobs"]) for (const it of cur[c] || []) if (it && it.id) have.add(it.id);
+          const fresh = Object.keys(inc).filter((id) => have.has(id) && (inc[id] || 0) > (old[id] || 0));
+          if (fresh.length > 15) { const keep = {}; for (const [id, t] of Object.entries(inc)) if (!fresh.includes(id)) keep[id] = t; body.state.tombstones = keep; console.log("blocked mass delete of " + fresh.length + " items"); } }
         const merged = mergeStates(cur, body.state);
         Object.keys(cur).forEach((k) => delete cur[k]);
         Object.assign(cur, merged);
