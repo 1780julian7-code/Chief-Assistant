@@ -5,6 +5,12 @@ import { json, CORS, isAppUser, isApiClient, notify, alertLog, TZ, fleetPush, AL
 export default async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (!isAppUser(req) && !isApiClient(req)) return json({ error: "wrong password" }, 401);
+  // storage sizes (no values), to see what makes the app slow
+  if (req.method === "GET" && new URL(req.url).searchParams.get("diag") === "sizes" && isAppUser(req)) {
+    const D = globalThis.__CHIEF_ENV && globalThis.__CHIEF_ENV.DB; if (!D) return json({ error: "no db" });
+    const a = await D.prepare("SELECT b.store, b.key, b.parts, length(b.value) AS head, (SELECT SUM(length(p.value)) FROM blob_parts p WHERE p.store=b.store AND p.key=b.key) AS rest FROM blobs b ORDER BY (COALESCE(length(b.value),0)+COALESCE((SELECT SUM(length(p.value)) FROM blob_parts p WHERE p.store=b.store AND p.key=b.key),0)) DESC LIMIT 25").all();
+    return json({ sizes: (a.results || []).map((r) => ({ k: r.store + "/" + r.key, kb: Math.round(((r.head || 0) + (r.rest || 0)) / 1024), parts: r.parts })) });
+  }
   if (req.method === "GET") return json({ alerts: (await alertLog()).slice().reverse(), topic: process.env.NTFY_TOPIC || "", cats: ALERT_CATS, prefs: await alertPrefs(true), sms: !!(process.env.TWILIO_ACCOUNT_SID && process.env.ALERT_PHONE) });
   if (req.method === "POST") {
     const b = await req.json().catch(() => ({}));
