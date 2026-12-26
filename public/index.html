@@ -841,7 +841,7 @@ body.pro #proSide .ps-foot .ps-btn{min-height:38px;font-size:12.5px!important}
 <script id="sayTrlJs">
 // CHIEF's voice says "trailer" for TRL and "truck" for TRK (TRL 08 → "trailer 8")
 (()=>{ const U=window.SpeechSynthesisUtterance; if(!U||U.__fh) return;
-  const fix=t=>String(t==null?"":t).replace(/\bTRLs?\b\.?\s*0*(\d+)/gi,(m,n)=>"trailer "+n).replace(/\bTRLs?\b/gi,"trailer").replace(/\bTRKs?\b\.?\s*0*(\d+)/gi,(m,n)=>"truck "+n).replace(/\bTRKs?\b/gi,"truck");
+  const fix=t=>String(t==null?"":t).replace(/\bTRLs?\.?\s*0*(\d+)/gi,(m,n)=>"trailer "+n).replace(/\bTRLs?\b/gi,"trailer").replace(/\bTRKs?\.?\s*0*(\d+)/gi,(m,n)=>"truck "+n).replace(/\bTRKs?\b/gi,"truck");
   function F(text){ return new U(fix(text)); } F.prototype=U.prototype; F.__fh=1; window.SpeechSynthesisUtterance=F;
   const d=Object.getOwnPropertyDescriptor(U.prototype,"text"); if(d&&d.set) Object.defineProperty(U.prototype,"text",{get:d.get,set(v){ d.set.call(this,fix(v)); },configurable:true});
 })();
