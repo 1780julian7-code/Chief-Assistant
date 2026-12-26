@@ -11,6 +11,17 @@ export default async (req) => {
     const a = await D.prepare("SELECT b.store, b.key, b.parts, length(b.value) AS head, (SELECT SUM(length(p.value)) FROM blob_parts p WHERE p.store=b.store AND p.key=b.key) AS rest FROM blobs b ORDER BY (COALESCE(length(b.value),0)+COALESCE((SELECT SUM(length(p.value)) FROM blob_parts p WHERE p.store=b.store AND p.key=b.key),0)) DESC LIMIT 25").all();
     return json({ sizes: (a.results || []).map((r) => ({ k: r.store + "/" + r.key, kb: Math.round(((r.head || 0) + (r.rest || 0)) / 1024), parts: r.parts })) });
   }
+  // one-time: bring back the items deleted at 10:37 on 12/26 from the copy saved before it (state-restore-1226)
+  if (req.method === "POST" && new URL(req.url).searchParams.get("diag") === "restore1226" && isAppUser(req)) {
+    const { updateState, strongStore } = await import("../lib/core.mjs");
+    const old = await strongStore().get("state-restore-1226", { type: "json" }); if (!old) return json({ error: "no copy" }, 404);
+    const cut = Date.parse("2026-12-26T16:37:00Z"), now = Date.now(), back = {};
+    const { state } = await updateState((cur) => { cur.tombstones = cur.tombstones || {};
+      for (const c of ["events","reminders","notes","crew","emails","duties","docs","tips","jobs"]) { const have = new Set((cur[c] || []).map((x) => x.id)); cur[c] = cur[c] || [];
+        for (const it of old[c] || []) { if (!it || !it.id || have.has(it.id)) continue; const t = cur.tombstones[it.id] || 0; if (t && t < cut) continue;
+          delete cur.tombstones[it.id]; cur[c].push({ ...it, updatedAt: now }); back[c] = (back[c] || 0) + 1; } } });
+    return json({ back, jobs: state.jobs.length, events: state.events.length, crew: state.crew.length });
+  }
   if (req.method === "GET" && new URL(req.url).searchParams.get("diag") === "jobs" && isAppUser(req)) {
     const { loadState, jobChangeFeed } = await import("../lib/core.mjs"); const { state } = await loadState(); const feed = await jobChangeFeed();
     const ids = [...new Set(feed.map((e) => e.id).filter(Boolean))].slice(0, 400);
