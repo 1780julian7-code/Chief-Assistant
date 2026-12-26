@@ -3,7 +3,7 @@
 import { syncInspIssues, loadState, getJSON, setJSON, notify, localToDate, dateToLocal, fmtTime, fetchEquipment, equipSnap, equipChanges, fuelCardsDoc, fuelCardMoves, fcNorm, updateDriveTimes, driveForJob, fmtDrive, OUT_OF_TOWN_MINS, crewKindOfJob, strongStore } from "../lib/core.mjs";
 
 import { runAgents } from "../lib/agents.mjs";
-import { retryPushes } from "../lib/core.mjs";
+import { retryPushes, strongStore as _ss } from "../lib/core.mjs";
 
 const isWholeCrew = (n) => /^(the\s+)?(crew|whole crew|all|everyone|team|all crew)$/i.test(String(n || "").trim());
 
@@ -241,6 +241,10 @@ export async function runAlerts(now = new Date()) {
   }
   // CHIEF's sub-agents (every 15 min) and the briefings CHIEF sends you from their reports
   try { await retryPushes(); } catch (e) {}
+  // hourly backup of CHIEF's data (last 72 hours), so a wipe can be undone from inside CHIEF
+  try { const st = _ss(), hr = new Date().toISOString().slice(0, 13), idx = (await st.get("state-backups", { type: "json" })) || [];
+    if (!idx.includes(hr)) { const raw = await st.get("state"); if (raw && raw.length > 2000) { await st.set("state-backup:" + hr, raw); idx.push(hr);
+      while (idx.length > 72) { const old = idx.shift(); try { await st.delete("state-backup:" + old); } catch (e) {} } await st.setJSON("state-backups", idx); } } } catch (e) {}
   let agentRun = null; try { agentRun = await runAgents(state, now); } catch (e) { agentRun = { error: String(e.message || e) }; }
   // Keep the log small: forget entries older than 3 days.
   for (const [k, t] of Object.entries(log)) if (nowMs - t > 3 * 864e5) delete log[k];
