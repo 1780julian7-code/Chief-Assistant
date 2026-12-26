@@ -17,7 +17,8 @@ export default async (req) => {
     const tb = state.tombstones || {}; const hit = ids.map((id) => tb[id] || 0);
     const hist = {}; hit.forEach((t) => { const k = t ? new Date(t).toISOString().slice(0, 13) : "none"; hist[k] = (hist[k] || 0) + 1; });
     const D = globalThis.__CHIEF_ENV.DB; const row = await D.prepare("SELECT ver, parts, updated FROM blobs WHERE store='chief' AND key='state'").first();
-    return json({ feedIds: ids.length, tombHist: hist, row, feedLatest: feed.slice(0, 3).map((e) => ({ t: e.t, id: e.id, kind: e.kind, date: e.date })) });
+    const rm = {}; feed.forEach((e) => { const k = String(e.t || "").slice(0, 16) + " " + e.kind; rm[k] = (rm[k] || 0) + 1; });
+    return json({ feedKinds: rm, feedIds: ids.length, tombHist: hist, row, feedLatest: feed.slice(0, 3).map((e) => ({ t: e.t, id: e.id, kind: e.kind, date: e.date })) });
   }
   if (req.method === "GET") return json({ alerts: (await alertLog()).slice().reverse(), topic: process.env.NTFY_TOPIC || "", cats: ALERT_CATS, prefs: await alertPrefs(true), sms: !!(process.env.TWILIO_ACCOUNT_SID && process.env.ALERT_PHONE) });
   if (req.method === "POST") {
