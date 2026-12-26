@@ -838,6 +838,14 @@ body.pro #proSide .ps-foot .ps-btn{min-height:38px;font-size:12.5px!important}
 #prBox .fh-kp span{font-size:12px;color:#3f3f46;font-weight:600}
 #prBox .fh-today{margin-top:12px;padding:8px 12px;border-radius:10px;background:#fff3f4;border:1px solid #f5c2c9;font-size:13.5px;color:#191717}
 </style>
+<script id="sayTrlJs">
+// CHIEF's voice says "trailer" for TRL and "truck" for TRK (TRL 08 → "trailer 8")
+(()=>{ const U=window.SpeechSynthesisUtterance; if(!U||U.__fh) return;
+  const fix=t=>String(t==null?"":t).replace(/\bTRLs?\b\.?\s*0*(\d+)/gi,(m,n)=>"trailer "+n).replace(/\bTRLs?\b/gi,"trailer").replace(/\bTRKs?\b\.?\s*0*(\d+)/gi,(m,n)=>"truck "+n).replace(/\bTRKs?\b/gi,"truck");
+  function F(text){ return new U(fix(text)); } F.prototype=U.prototype; F.__fh=1; window.SpeechSynthesisUtterance=F;
+  const d=Object.getOwnPropertyDescriptor(U.prototype,"text"); if(d&&d.set) Object.defineProperty(U.prototype,"text",{get:d.get,set(v){ d.set.call(this,fix(v)); },configurable:true});
+})();
+</script>
 </head>
 <body>
 <div id="boot"><div class="bootring"></div><div class="big">C.H.I.E.F.</div>
