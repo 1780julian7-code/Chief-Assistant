@@ -11,6 +11,14 @@ export default async (req) => {
     const a = await D.prepare("SELECT b.store, b.key, b.parts, length(b.value) AS head, (SELECT SUM(length(p.value)) FROM blob_parts p WHERE p.store=b.store AND p.key=b.key) AS rest FROM blobs b ORDER BY (COALESCE(length(b.value),0)+COALESCE((SELECT SUM(length(p.value)) FROM blob_parts p WHERE p.store=b.store AND p.key=b.key),0)) DESC LIMIT 25").all();
     return json({ sizes: (a.results || []).map((r) => ({ k: r.store + "/" + r.key, kb: Math.round(((r.head || 0) + (r.rest || 0)) / 1024), parts: r.parts })) });
   }
+  if (req.method === "GET" && new URL(req.url).searchParams.get("diag") === "jobs" && isAppUser(req)) {
+    const { loadState, jobChangeFeed } = await import("../lib/core.mjs"); const { state } = await loadState(); const feed = await jobChangeFeed();
+    const ids = [...new Set(feed.map((e) => e.id).filter(Boolean))].slice(0, 400);
+    const tb = state.tombstones || {}; const hit = ids.map((id) => tb[id] || 0);
+    const hist = {}; hit.forEach((t) => { const k = t ? new Date(t).toISOString().slice(0, 13) : "none"; hist[k] = (hist[k] || 0) + 1; });
+    const D = globalThis.__CHIEF_ENV.DB; const row = await D.prepare("SELECT ver, parts, updated FROM blobs WHERE store='chief' AND key='state'").first();
+    return json({ feedIds: ids.length, tombHist: hist, row, feedLatest: feed.slice(0, 3).map((e) => ({ t: e.t, id: e.id, kind: e.kind, date: e.date })) });
+  }
   if (req.method === "GET") return json({ alerts: (await alertLog()).slice().reverse(), topic: process.env.NTFY_TOPIC || "", cats: ALERT_CATS, prefs: await alertPrefs(true), sms: !!(process.env.TWILIO_ACCOUNT_SID && process.env.ALERT_PHONE) });
   if (req.method === "POST") {
     const b = await req.json().catch(() => ({}));
