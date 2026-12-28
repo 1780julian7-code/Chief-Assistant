@@ -12619,12 +12619,22 @@ html:not(#_r1):not(#_r2):not(#_r3):not(#_r4):not(#_r5):not(#_r6):not(#_r7):not(#
   let A=[], at=0; const sent={};
   async function load(){ try{ const r=await api("/api/agents"); A=(r.actions||[]).filter(a=>String(a.key||"").startsWith("act:insp:"+dk())&&(a.status==="ready"||a.status==="sent")); A.forEach(a=>{ if(a.status==="sent") sent[a.id]=1; }); at=Date.now(); }catch(e){} tidy(); }
   const fn=s=>String(s||"").replace(/^(A&H|AMG|JNM|STJ|QD|RWH)\s+/i,"").trim().split(/\s+/)[0].toLowerCase();
-  const actFor=lead=>A.find(a=>fn((a.crew&&a.crew.lead)||"")===fn(lead)||(a.to||[]).some(t=>fn(t.name)===fn(lead)));
+  // a crew with no Agent Desk text ready still gets a Text button: the lead's number from the crew list (or a crew member's if the lead has none)
+  const FB={}; const nm=x=>String(x||"").toLowerCase().replace(/^(a&h|amg|jnm|stj|qd|rwh)\s+/i,"").replace(/\s*\(.*?\)\s*/g,"").trim();
+  const findCrew=n=>{ const q=nm(n); if(!q) return null; const C=(typeof state!=="undefined"&&state.crew)||[]; const [f,l]=q.split(/\s+/);
+    return C.find(c=>nm(c.name)===q||nm(c.short)===q)||C.find(c=>{ const a=nm(c.name).split(/\s+/); return a[0]===f&&(!l||(a[1]||"")[0]===l[0]); })||null; };
+  function fallback(card,lead){ const key="fb:"+dk()+":"+nm(lead); if(FB[key]) return FB[key];
+    const trl=[...card.querySelectorAll(".ix-unit.n b")].map(x=>x.textContent.trim()).join(" + ");
+    let c=findCrew(lead); let who=c&&c.phone?c:null;
+    if(!who){ const mem=String((card.querySelector(".ix-who small")||{}).textContent||"").split("·").map(x=>x.trim()).filter(Boolean); for(const m of mem){ const x=findCrew(m); if(x&&x.phone){ who=x; break; } } }
+    if(!who) return null;
+    return FB[key]={id:key,fb:true,to:[{phone:who.phone,name:who.name}],body:`Hi, this is ${(typeof state!=="undefined"&&state.settings&&state.settings.name)||"Julian"}. ${trl||"Your trailer"} hasn't been inspected yet today. Please do the trailer inspection in the Fleet App before you leave the yard. Thanks!`}; }
+  const actFor=(lead,card)=>A.find(a=>fn((a.crew&&a.crew.lead)||"")===fn(lead)||(a.to||[]).some(t=>fn(t.name)===fn(lead)))||(card?fallback(card,lead):null);
   function sendOne(a){ const nums=(a.to||[]).map(t=>({phone:t.phone,name:t.name})); if(!nums.length){ toast("No phone number for this crew lead"); return false; }
     const by=(typeof state!=="undefined"&&state.settings&&state.settings.name)||"Dispatch";
     if(window.chiefOnPhone&&window.chiefOnPhone()){ location.href=location.origin+"/sms.html#n="+encodeURIComponent(nums.map(n=>n.phone).join(","))+"&b="+encodeURIComponent(a.body||""); }
     else if(window.chiefPhoneLink) window.chiefPhoneLink(nums,a.body||"");
-    api("/api/agents",{method:"POST",body:{act:{id:a.id,status:"sent",body:a.body||"",by}}}).catch(()=>{}); sent[a.id]=1; return true; }
+    if(!a.fb) api("/api/agents",{method:"POST",body:{act:{id:a.id,status:"sent",body:a.body||"",by}}}).catch(()=>{}); sent[a.id]=1; try{ localStorage.setItem("ixSent:"+a.id,"1"); }catch(e){} return true; }
   const T=(el,t)=>{ if(el&&el.textContent!==t) el.textContent=t; }, AT=(el,k,v)=>{ if(el&&el.getAttribute(k)!==v) el.setAttribute(k,v); };
   function tidy(){
     // Needs attention: the "missed inspections" notices repeat the waiting crews below
@@ -12636,8 +12646,8 @@ html:not(#_r1):not(#_r2):not(#_r3):not(#_r4):not(#_r5):not(#_r6):not(#_r7):not(#
     const h=document.getElementById("ixHist"); if(h&&!h.querySelector(".ixc-tog")){ const t=document.createElement("button"); t.type="button"; t.className="ixc-tog"; t.dataset.ixc="hist"; const h3=h.querySelector("h3"); h3?h3.after(t):h.prepend(t); }
     if(h){ const n=h.querySelectorAll(".iss.open").length, t=h.querySelector(".ixc-tog"); T(t,sec.classList.contains("ixc-hist")?"▾ Hide history":`▸ Show history & repairs${n?` (${n} open)`:""}`); }
     // Text buttons on the waiting crews
-    let waiting=0; sec.querySelectorAll(".ix-bay.wait").forEach(card=>{ const lead=(card.querySelector(".ix-who b")||{}).textContent||""; const a=actFor(lead); const foot=card.querySelector(".ix-foot")||card; let b=card.querySelector(".ixc-txt");
-      if(!a){ if(b) b.remove(); return; } waiting++;
+    let waiting=0; sec.querySelectorAll(".ix-bay.wait").forEach(card=>{ const lead=(card.querySelector(".ix-who b")||{}).textContent||""; const a=actFor(lead,card); if(a&&a.fb&&!sent[a.id]){ try{ if(localStorage.getItem("ixSent:"+a.id)==="1") sent[a.id]=1; }catch(e){} } if(a) (A.includes(a)||A.push(a)); const foot=card.querySelector(".ix-foot")||card; let b=card.querySelector(".ixc-txt");
+      if(!a){ if(!b){ b=document.createElement("span"); b.className="ixc-txt nophone"; foot.appendChild(b); } T(b,"No phone number in CHIEF"); return; } if(b&&b.tagName!=="BUTTON"){ b.remove(); b=null; } waiting++;
       if(!b){ b=document.createElement("button"); b.type="button"; b.className="ixc-txt"; foot.appendChild(b); }
       AT(b,"data-act",a.id); T(b,sent[a.id]?"✓ Texted · text again":"📱 Text "+(lead.split(" ")[0]||"crew")); b.classList.toggle("sent",!!sent[a.id]); AT(b,"title",a.body||""); });
     const bays=sec.querySelector(".ix-bays"); let all=sec.querySelector(".ixc-all");
@@ -13032,6 +13042,7 @@ html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not
 })();
 </script>
 <style id="niDashCss">
+#pg-inspect .ixc-txt.nophone{font-size:12px;font-weight:700;opacity:.75;margin-left:auto}
 #niDashList{margin-top:8px;display:flex;flex-wrap:wrap;gap:5px}
 #niDashList .ndl-h{width:100%;font-size:12px;font-weight:800;color:#f87171}
 #niDashList .ndl-h.ok{color:#4ade80}
