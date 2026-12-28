@@ -13068,7 +13068,7 @@ html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not
     const T=l=>l.filter(r.isTruck), R=l=>l.filter(u=>!r.isTruck(u)); const lead=u=>[...r.use[u.id]].join(" & ");
     return `<h3>🚚 Trucks & trailers today</h3>
       <div class="tk-grid"><div class="tk-col ok"><h4>✅ Available (${r.avail.length})</h4><div class="tk-row"><b>Trucks (${T(r.avail).length})</b>${chips(T(r.avail),"y")}</div><div class="tk-row"><b>Trailers (${R(r.avail).length})</b>${chips(R(r.avail),"y")}</div></div>
-      <div class="tk-col no"><h4>⛔ Not available (${r.busy.length+r.down.length})</h4><div class="tk-row"><b>On a job today (${r.busy.length})</b>${chips(T(r.busy),"l",lead)} ${chips(R(r.busy),"l",lead)}</div><div class="tk-row"><b>Out of service (${r.down.length})</b>${chips(r.down,"x",r.why)}</div></div></div>`; }
+      <div class="tk-col no"><h4>⛔ Not available (${r.busy.length+r.down.length})</h4><div class="tk-row"><b>On a job today (${r.busy.length})</b>${chips(T(r.busy),"l",lead)} ${chips(R(r.busy),"l",lead)}</div><div class="tk-row"><b>Out of service (${r.down.length})</b>${chips(r.down,"x fhk",r.why)}</div></div></div>`; }
   function paint(){ const r=calc(); if(!r) return; const sec=document.getElementById("pg-inspect");
     if(sec){ let el=document.getElementById("tkAvail"); if(!el){ el=document.createElement("div"); el.id="tkAvail"; el.className="tk-card"; const h=sec.querySelector(".pg-head"); h?h.after(el):sec.prepend(el); }
       const h=html(r); if(el.__h!==h){ el.__h=h; el.innerHTML=h; } }
@@ -13080,8 +13080,8 @@ html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not
 })();
 </script>
 <style id="tkAvailCss">
-#tkAvail{background:#fff;border:1px solid #e7e4e4;border-top:4px solid #0b2a5b;border-radius:16px;padding:14px 16px;margin:0 0 16px;box-shadow:0 3px 12px rgba(26,24,24,.06)}
-#tkAvail h3{margin:0 0 10px;font-size:17px;font-weight:900;color:#191717}
+#tkAvail{order:-5;background:#fff;border:1px solid #e7e4e4;border-top:4px solid #0b2a5b;border-radius:16px;padding:14px 16px;margin:0 0 16px;box-shadow:0 3px 12px rgba(26,24,24,.06)}
+#tkAvail h3{margin:0 0 10px;font-size:17px;font-weight:900;color:#191717!important;-webkit-text-fill-color:#191717!important}
 #tkAvail .tk-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 @media(max-width:900px){#tkAvail .tk-grid{grid-template-columns:1fr}}
 #tkAvail h4{margin:0 0 8px;font-size:14px;font-weight:900;color:#191717}
