@@ -13014,5 +13014,28 @@ html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not
 html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #proSide .ps-item :is(.ct.hot,.in-ct.bad){-webkit-text-fill-color:#fff!important}
 html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not(#r9).wht body #proSide .ps-logo{width:54px!important;height:54px!important;flex:none!important}
 </style>
+<script id="niDashJs">
+// Overview: "Not inspected" and "Crews inspected" use the same list as the Inspections page (trailers too, LLC crews included),
+// and the crews still waiting are listed by name + trailer right on the Overview. Click a name → Inspections page.
+(()=>{ const setT=(el,t)=>{ if(el && el.textContent!==t) el.textContent=t; };
+  function run(){ const bays=[...document.querySelectorAll(".ix-bay")]; const dash=document.getElementById("dashP"); if(!bays.length||!dash) return;
+    const wait=bays.filter(b=>b.classList.contains("wait")).map(b=>{ const lead=(b.querySelector(".ix-who b")||{}).textContent||"Crew"; const u=[...b.querySelectorAll(".ix-unit.n b")].map(x=>x.textContent.trim()).filter(Boolean); return {lead:lead.trim(),units:u.join(" + ")}; });
+    const n=wait.length, tot=bays.length;
+    const st=[...dash.querySelectorAll(".pp-stat")].find(x=>/^Not inspected/.test((x.querySelector("span")||{}).textContent||""));
+    if(st){ setT(st.querySelector("b"),String(n)); const ch=st.querySelector(".pp-chip"); if(ch){ setT(ch,n?"crews":"all set"); ch.classList.toggle("pp-r",!!n); } st.style.cursor="pointer"; st.onclick=()=>window.proRoute&&window.proRoute("inspections"); }
+    const mini=dash.querySelector('#pSum .pp-mini[data-pgo="inspect"]');
+    if(mini){ setT(mini.querySelector("b"),(tot-n)+" / "+tot); const bar=mini.querySelector(".pp-bar i"); const w=Math.round((tot-n)/tot*100)+"%"; if(bar && bar.style.width!==w) bar.style.width=w;
+      let L=document.getElementById("niDashList"); if(!L){ L=document.createElement("div"); L.id="niDashList"; mini.appendChild(L); }
+      const html=n?`<div class="ndl-h">Not inspected yet (${n}):</div>`+wait.map(w=>`<span class="ndl" title="Open Inspections">${w.lead.replace(/[<>&]/g,"")}${w.units?` · ${w.units.replace(/[<>&]/g,"")}`:""}</span>`).join(""):`<div class="ndl-h ok">✓ Every crew inspected</div>`;
+      if(L.__h!==html){ L.__h=html; L.innerHTML=html; } } }
+  setInterval(run,5000); setTimeout(run,2500); setTimeout(run,6000);
+})();
+</script>
+<style id="niDashCss">
+#niDashList{margin-top:8px;display:flex;flex-wrap:wrap;gap:5px}
+#niDashList .ndl-h{width:100%;font-size:12px;font-weight:800;color:#f87171}
+#niDashList .ndl-h.ok{color:#4ade80}
+#niDashList .ndl{font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;border:1px solid #f87171;color:#f5f4f4;cursor:pointer}
+</style>
 </body>
 </html>
