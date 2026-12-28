@@ -13048,5 +13048,52 @@ html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not
 #niDashList .ndl-h.ok{color:#4ade80}
 #niDashList .ndl{font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;border:1px solid #f87171;color:#f5f4f4;cursor:pointer}
 </style>
+<script id="tkAvailJs">
+// Inspections + Overview: which trucks and trailers are available today, and which aren't (on a job today, or out of service)
+(()=>{ let F=null, at=0; const E2=x=>String(x==null?"":x).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const dk=()=>new Date().toLocaleDateString("en-CA",{timeZone:"America/Chicago"});
+  const code=(s,k)=>{ const m=String(s||"").toUpperCase().match(new RegExp("\\b"+k+"\\s*0*(\\d+)","g")); return (m||[]).map(x=>k+" "+String(x.replace(/\D/g,"")).padStart(2,"0")); };
+  async function load(){ if(Date.now()-at<90e3&&F) return; try{ F=await api("/api/fleet"); at=Date.now(); }catch(e){} }
+  function calc(){ const units=(F&&F.units)||[]; if(!units.length) return null;
+    const J=((typeof state!=="undefined"&&state.jobs)||[]).filter(j=>j.date===dk()&&!j.smCancelled&&!j.gone);
+    const use={}; J.forEach(j=>{ [[j.truck,j.lead],[j.truck2,j.lead2],...((j.more||[]).map(m=>[m.truck,m.lead]))].forEach(([t,l])=>{ code(t,"TRL").concat(code(t,"TRK")).forEach(c=>{ (use[c]=use[c]||new Set()).add(String(l||"").trim()||"crew"); }); }); });
+    // a trailer on a job pulls its hooked Firehouse truck with it
+    units.filter(u=>u.type!=="truck"&&use[u.id]&&/^TRK/i.test(u.hookedTo||"")).forEach(u=>{ (use[u.hookedTo]=use[u.hookedTo]||new Set()); use[u.id].forEach(l=>use[u.hookedTo].add(l)); });
+    const why=u=>((u.problems||[]).filter(p=>/open/i.test(p.status||"open")&&(p.priority==="critical"||/out/i.test(p.severity||""))).map(p=>p.item)[0]||"Out of service");
+    const isTruck=u=>u.type==="truck"||/^TRK/i.test(u.id);
+    const sort=(a,b)=>String(a.id).localeCompare(String(b.id),undefined,{numeric:true});
+    const avail=units.filter(u=>!u.outOfService&&!use[u.id]).sort(sort), busy=units.filter(u=>!u.outOfService&&use[u.id]).sort(sort), down=units.filter(u=>u.outOfService).sort(sort);
+    return {avail,busy,down,use,why,isTruck}; }
+  function html(r){ const chips=(list,cls,fn)=>list.map(u=>`<span class="cb ${cls}" title="${E2(fn?fn(u):"")}">${E2(u.id.replace(/\s*-\s*BOX TRUCK/i," (box)"))}${fn?` <i>${E2(fn(u))}</i>`:""}</span>`).join(" ")||`<span class="tk-none">None</span>`;
+    const T=l=>l.filter(r.isTruck), R=l=>l.filter(u=>!r.isTruck(u)); const lead=u=>[...r.use[u.id]].join(" & ");
+    return `<h3>🚚 Trucks & trailers today</h3>
+      <div class="tk-grid"><div class="tk-col ok"><h4>✅ Available (${r.avail.length})</h4><div class="tk-row"><b>Trucks (${T(r.avail).length})</b>${chips(T(r.avail),"y")}</div><div class="tk-row"><b>Trailers (${R(r.avail).length})</b>${chips(R(r.avail),"y")}</div></div>
+      <div class="tk-col no"><h4>⛔ Not available (${r.busy.length+r.down.length})</h4><div class="tk-row"><b>On a job today (${r.busy.length})</b>${chips(T(r.busy),"l",lead)} ${chips(R(r.busy),"l",lead)}</div><div class="tk-row"><b>Out of service (${r.down.length})</b>${chips(r.down,"x",r.why)}</div></div></div>`; }
+  function paint(){ const r=calc(); if(!r) return; const sec=document.getElementById("pg-inspect");
+    if(sec){ let el=document.getElementById("tkAvail"); if(!el){ el=document.createElement("div"); el.id="tkAvail"; el.className="tk-card"; const h=sec.querySelector(".pg-head"); h?h.after(el):sec.prepend(el); }
+      const h=html(r); if(el.__h!==h){ el.__h=h; el.innerHTML=h; } }
+    const mini=document.querySelector('#dashP #pSum .pp-mini[data-pgo="inspect"]');
+    if(mini){ let L=document.getElementById("tkDash"); if(!L){ L=document.createElement("div"); L.id="tkDash"; mini.appendChild(L); }
+      const T=r.avail.filter(r.isTruck).length, R2=r.avail.length-T; const h=`<div class="tkd">🚚 Available now: <b>${T} trucks</b> · <b>${R2} trailers</b> · ${r.down.length} out of service</div>`; if(L.__h!==h){ L.__h=h; L.innerHTML=h; } } }
+  async function tick(){ await load(); paint(); }
+  setTimeout(tick,3000); setInterval(tick,30000);
+})();
+</script>
+<style id="tkAvailCss">
+#tkAvail{background:#fff;border:1px solid #e7e4e4;border-top:4px solid #0b2a5b;border-radius:16px;padding:14px 16px;margin:0 0 16px;box-shadow:0 3px 12px rgba(26,24,24,.06)}
+#tkAvail h3{margin:0 0 10px;font-size:17px;font-weight:900;color:#191717}
+#tkAvail .tk-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:900px){#tkAvail .tk-grid{grid-template-columns:1fr}}
+#tkAvail h4{margin:0 0 8px;font-size:14px;font-weight:900;color:#191717}
+#tkAvail .tk-row{margin:0 0 10px;line-height:2}
+#tkAvail .tk-row > b{display:block;font-size:12px;font-weight:800;color:#3f3f46;text-transform:uppercase;letter-spacing:.04em;line-height:1.6}
+#tkAvail .cb{display:inline-block;font-size:12.5px;font-weight:800;border-radius:999px;padding:2px 10px;border:1px solid;margin:0 3px 3px 0;line-height:1.6}
+#tkAvail .cb i{font-style:normal;font-weight:600;opacity:.85}
+#tkAvail .cb.y{background:#ecfdf3;border-color:#86efac;color:#11772c!important;-webkit-text-fill-color:#11772c!important}
+#tkAvail .cb.l{background:#eef4ff;border-color:#9db6e8;color:#0b2a5b!important;-webkit-text-fill-color:#0b2a5b!important}
+#tkAvail .cb.x{background:#b00400;border-color:#b00400;color:#fff!important;-webkit-text-fill-color:#fff!important}
+#tkAvail .tk-none{font-size:13px;color:#3f3f46}
+#tkDash .tkd{margin-top:8px;font-size:12px;font-weight:700;color:#f5f4f4}
+</style>
 </body>
 </html>
