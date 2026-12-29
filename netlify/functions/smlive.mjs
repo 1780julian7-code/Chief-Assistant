@@ -34,10 +34,21 @@ export default async (req, context) => {
   if (Array.isArray(b.templates) && b.templates.length) {
     const st = strongStore(), prev = await st.get("sm-templates", { type: "json" }), now = {};
     for (const t of b.templates.slice(0, 400)) if (t && t.id) now[t.id] = { k: String(t.k || "").slice(0, 30), n: String(t.n || "").slice(0, 120), s: String(t.s || ""), by: String(t.by || "").slice(0, 60), at: String(t.at || "") };
-    if (prev && prev.items) { const lines = [];
+    if (prev && prev.items) { const lines = [], rows = [];
+      const prevDates = new Set(Object.keys(prev.items).filter((id) => id.startsWith("slot:")).map((id) => id.split(":")[1]));
+      const nowDates = new Set(b.dates || []), prevKinds = new Set(Object.values(prev.items).map((o) => o.k));
       for (const [id, t] of Object.entries(now)) { const o = prev.items[id]; const when = t.at ? new Date(t.at).toLocaleString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+        if (id.startsWith("slot:")) { const dt = id.split(":")[1]; if (!prevDates.has(dt)) continue; // a day just came into view: nothing to compare yet
+          if (!o) rows.push(`🆕 ${t.k}: added "${t.n}"`); else if (o.s !== t.s) rows.push(`✏️ ${t.k}: "${o.n}" → "${t.n}"`); continue; }
+        if (!o && !prevKinds.has(t.k)) continue; // first time CHIEF sees this kind: just remember it
         if (!o) lines.push(`🆕 ${t.k}: "${t.n}" was added`); else if (o.s !== t.s) lines.push(`✏️ ${t.k}: "${t.n}" was changed${t.by ? " by " + t.by : ""}${when ? " · " + when : ""}`); }
-      for (const [id, o] of Object.entries(prev.items)) if (!now[id] && (b.kinds || []).includes(o.k)) lines.push(`🗑 ${o.k}: "${o.n}" was removed`);
+      for (const [id, o] of Object.entries(prev.items)) { if (now[id]) continue;
+        if (id.startsWith("slot:")) { if (nowDates.has(id.split(":")[1])) rows.push(`🗑 ${o.k}: removed "${o.n}"`); else now[id] = o; continue; }
+        if ((b.kinds || []).includes(o.k)) lines.push(`🗑 ${o.k}: "${o.n}" was removed`); else now[id] = o; }
+      if (rows.length) { const p = notify({ kind: "templates", title: rows.length === 1 ? "📋 SmartMoving schedule changed" : `📋 ${rows.length} SmartMoving schedule changes`, message: rows.slice(0, 15).join("\n") }).catch(() => {});
+        if (context && typeof context.waitUntil === "function") context.waitUntil(p); else await p; }
+      // keep the rows of days that are no longer sent only until they pass
+      for (const id of Object.keys(now)) if (id.startsWith("slot:") && id.split(":")[1] < new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" })) delete now[id];
       if (lines.length) { const p = notify({ kind: "templates", title: lines.length === 1 ? "📝 SmartMoving template changed" : `📝 ${lines.length} SmartMoving templates changed`, message: lines.slice(0, 12).join("\n") }).catch(() => {});
         if (context && typeof context.waitUntil === "function") context.waitUntil(p); else await p; } }
     await st.setJSON("sm-templates", { at: Date.now(), items: now });

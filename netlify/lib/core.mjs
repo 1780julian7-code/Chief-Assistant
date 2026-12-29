@@ -554,7 +554,7 @@ export const ALERT_CATS = [
   ["reviews", "Reviews", "New customer reviews (low ones and 5-stars)", "quiet"],
   ["vault", "Vault & POD moves", "Storage changes from the warehouse sheets", "quiet"],
   ["equip", "Equipment", "Equipment overdue or needing repair", "quiet"],
-  ["templates", "SmartMoving template changes", "An email/text template, document (BOL), sales template or crew note template is edited, turned on/off, added or removed", "ring"],
+  ["templates", "SmartMoving template & schedule changes", "Dispatch schedule templates, the template for each day, the crew rows on the coming days' schedule, and email/text, document (BOL), sales and crew note templates", "ring"],
   ["brief", "Morning & end-of-day briefs", "The morning brief and the end-of-day brief", "ring"],
   ["hourly", "Hourly briefs", "The hourly roundup of what came in", "quiet"],
   ["other", "Everything else", "Anything not listed above", "quiet"],
