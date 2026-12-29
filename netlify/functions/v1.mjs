@@ -94,7 +94,7 @@ export default async (req) => {
         const days = []; const dset = new Map(J.map((j) => [j.date, j]));
         for (let t = Date.parse(start + "T12:00:00Z"); t <= Date.parse(end + "T12:00:00Z"); t += 864e5) { const dt = new Date(t).toISOString().slice(0, 10), j = dset.get(dt);
           if (!j) { days.push({ date: dt, what: "Drive" }); continue; }
-          const ty = String(j.type || ""), what = /unload/i.test(ty) ? "Deliver" : /load only/i.test(ty) ? "Load" : /pack/i.test(ty) ? "Pack" : J.length > 1 ? (j === first ? "Load" : j === last ? "Deliver" : "Move") : "Move";
+          const ty = String(j.type || ""), what = /unload/i.test(ty) ? "Deliver" : /load only/i.test(ty) ? "Load" : /pack/i.test(ty) ? "Pack" : start !== end ? (dt === start ? "Load" : dt === end ? "Deliver" : "Move") : "Move";
           const c = what === "Deliver" ? city(j.to, j.toCity) : city(j.from, j.fromCity); days.push({ date: dt, what, city: c.replace(/,.*$/, ""), arrive: j.arrive || "", jobNum: j.smNum || "" }); }
         const miles = Math.max(0, ...L.map((x) => (x.dr && x.dr.miles) || 0)) || null;
         const crewNote = (J.map((j) => (String(j.notes || "").match(/Crew note:\s*(.+)$/) || [])[1]).filter(Boolean)[0]) || "";
