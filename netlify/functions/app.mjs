@@ -81,7 +81,11 @@ export default async (req, context) => {
     let apiNote = "", apiCount = 0;
     try { const r = await fetchFleet("trips", {}, { maxAgeMs: 120000 }); const L = (r && (r.trips || (r.data && r.data.trips))) || []; apiCount = L.length; apiNote = "reply keys: " + Object.keys(r || {}).join(",") + (Array.isArray(r) ? " (array of " + r.length + ")" : "") + (r && r.error ? " error: " + String(r.error).slice(0, 120) : "") + (r && r.message ? " message: " + String(r.message).slice(0, 120) : "");
       for (const t of Array.isArray(L) ? L : []) { const id = String(t.id || "").replace(/^T-/, ""); if (id) FT[id] = { ...(FT[id] || {}), ...t, fromApi: true }; } } catch (e) { apiNote = String(e.message || e).slice(0, 200); }
-    return json({ trips: FT, apiCount, apiNote });
+    let hotels = [], hotelsNote = "";
+    try { const r = await fetchFleet("hotels", {}, { maxAgeMs: 300000 }); hotels = (r && (r.hotels || (r.data && r.data.hotels))) || []; if (!Array.isArray(hotels)) hotels = []; hotelsNote = "reply keys: " + Object.keys(r || {}).join(",") + (r && r.error ? " error: " + String(r.error).slice(0, 120) : "");
+      // rates and office-only notes stay in the Fleet App
+      hotels = hotels.slice(0, 300).map(({ rate, rates, price, officeNote, privateNote, office_notes, ...h }) => h); } catch (e) { hotelsNote = String(e.message || e).slice(0, 200); }
+    return json({ trips: FT, apiCount, apiNote, hotels, hotelsNote });
   }
   if (path === "/api/otplan") {
     const store = strongStore(), KEY = "ot-plan";
