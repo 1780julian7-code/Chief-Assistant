@@ -13189,7 +13189,7 @@ html.wht body #pg-certs .ce-card input[type=color]{filter:invert(1) hue-rotate(1
           <a class="ot-gm" href="https://www.google.com/maps/search/hotels+near+${encodeURIComponent(t.to)}" target="_blank" rel="noopener">More hotels near ${E(t.to)} on Google Maps ↗</a></div>`; }).join(""):`<div class="ot-none">No out-of-town trips coming up.</div>`}
       ${(H.errors||[]).length?`<div class="ot-none">Some hotel searches didn't finish; press ↻ Refresh in a minute.</div>`:""}`; }
   function mapView(){ const el=document.getElementById("otMap"); if(!el||!H||typeof L==="undefined") return;
-    if(!map){ map=L.map(el,{scrollWheelZoom:true}); L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"© OpenStreetMap"}).addTo(map); layer=L.layerGroup().addTo(map); map.setView([32.8,-97.0],6); }
+    if(!map){ map=L.map(el,{scrollWheelZoom:true}); L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",{maxZoom:19,subdomains:"abcd",attribution:"© OpenStreetMap © CARTO"}).addTo(map); layer=L.layerGroup().addTo(map); map.setView([32.8,-97.0],6); }
     setTimeout(()=>map.invalidateSize(),50); layer.clearLayers(); const B=[];
     (H.trips||[]).forEach(t=>{ if(t.a&&t.b){ L.polyline([t.a,t.b],{color:"#7c3aed",weight:3,dashArray:"8 8"}).addTo(layer); B.push(t.a,t.b); L.circleMarker(t.a,{radius:5,color:"#7c3aed",fillColor:"#7c3aed",fillOpacity:1}).addTo(layer); }
       if(t.b){ L.marker(t.b,{icon:L.divIcon({className:"ot-lab",html:`<span>${E(String(t.customer).split(" ")[0])} <b>${dl(t.end)}</b></span>`,iconSize:null})}).addTo(layer).bindPopup(`<b>${E(t.customer)}</b><br>${E(t.from)} → ${E(t.to)}<br>${dl(t.start)}${t.end!==t.start?" – "+dl(t.end):""}${t.lead?" · "+E(t.lead):""}`);
