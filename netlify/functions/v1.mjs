@@ -4,6 +4,7 @@ import {
   jobFromPayload, classifyJob, ownerFor, confirmationEmail, localToDate, dateToLocal, uid, getJSON, setJSON,
   fetchEquipment, equipmentLine, isFleetReader, fleetFeed, fetchIpads, ipadUpdateStatus, jobChangeFeed,
   storageMap, custConfData, confForJob, storageForJob, checkinsOf, podWhere, alertLog, forFleet, claimsData, claimJobs, crewHistory,
+  driveData, driveForJob, cityState, OUT_OF_TOWN_MINS,
 } from "../lib/core.mjs";
 
 export default async (req) => {
@@ -68,6 +69,40 @@ export default async (req) => {
         return { date: dt, checkedAt: v.at ? new Date(v.at).toISOString() : null, total: rows.length, confirmed: rows.filter((r) => r.confirmed).length, notConfirmed: rows.filter((r) => !r.confirmed).length, jobs: rows }; });
       return json({ ok: true, source: "CHIEF", asOf, days });
     }
+    // GET /api/v1/fleet/trips → out-of-town trips (2+ hour drive), from yesterday to 3 weeks ahead, one per SmartMoving job number.
+    // id = "T-" + the job number before the dash, so it stays the same from pull to pull (hotels and crew links attach to it).
+    if (b === "trips") {
+      const doc = await driveData(), today = dateToLocal(new Date()).slice(0, 10);
+      const from = new Date(Date.parse(today + "T12:00:00Z") - 864e5).toISOString().slice(0, 10), to = new Date(Date.parse(today + "T12:00:00Z") + 21 * 864e5).toISOString().slice(0, 10);
+      const code = (s, k) => (String(s || "").toUpperCase().match(new RegExp("\\b" + k + "\\s*0*(\\d+)", "g")) || []).map((x) => k + " " + x.replace(/\D/g, "").padStart(2, "0"));
+      const city = (a, h) => cityState(a, h) || "";
+      const groups = {};
+      for (const j of state.jobs || []) { if (!j || j.gone || !j.date || j.date < from || j.date > to || j.smCancelled || /cancel/i.test(String(j.stage || j.status || ""))) continue;
+        const dr = driveForJob(doc, j); if (!dr || dr.mins < OUT_OF_TOWN_MINS) continue;
+        const base = String(j.smNum || j.id).split("-")[0]; (groups[base] = groups[base] || []).push({ j, dr }); }
+      // a trip's other legs (same job number) that are local still belong to it
+      for (const j of state.jobs || []) { if (!j || j.gone || !j.date || j.date < from || j.date > to || j.smCancelled) continue; const base = String(j.smNum || "").split("-")[0];
+        if (groups[base] && !groups[base].some((x) => x.j.id === j.id)) groups[base].push({ j, dr: driveForJob(doc, j) }); }
+      const trips = Object.entries(groups).map(([base, L]) => { L.sort((x, y) => String(x.j.date).localeCompare(String(y.j.date)) || String(x.j.smNum).localeCompare(String(y.j.smNum)));
+        const J = L.map((x) => x.j), first = J[0], last = J[J.length - 1];
+        const start = first.date, end = last.date, done = J.every((j) => j.stage === "Done"), going = start <= today && end >= today && !done;
+        const crew = [...new Set(J.flatMap((j) => [j.lead, j.lead2, ...(j.movers || []), ...(j.mv2 || [])].filter(Boolean)))];
+        const units = J.flatMap((j) => [j.truck, j.truck2, ...((j.more || []).map((m) => m && m.truck))]);
+        const trailers = [...new Set(units.flatMap((u) => code(u, "TRL")))], trucks = [...new Set(units.flatMap((u) => code(u, "TRK")))];
+        const days = []; const dset = new Map(J.map((j) => [j.date, j]));
+        for (let t = Date.parse(start + "T12:00:00Z"); t <= Date.parse(end + "T12:00:00Z"); t += 864e5) { const dt = new Date(t).toISOString().slice(0, 10), j = dset.get(dt);
+          if (!j) { days.push({ date: dt, what: "Drive" }); continue; }
+          const ty = String(j.type || ""), what = /unload/i.test(ty) ? "Deliver" : /load only/i.test(ty) ? "Load" : /pack/i.test(ty) ? "Pack" : J.length > 1 ? (j === first ? "Load" : j === last ? "Deliver" : "Move") : "Move";
+          const c = what === "Deliver" ? city(j.to, j.toCity) : city(j.from, j.fromCity); days.push({ date: dt, what, city: c.replace(/,.*$/, ""), arrive: j.arrive || "", jobNum: j.smNum || "" }); }
+        const miles = Math.max(0, ...L.map((x) => (x.dr && x.dr.miles) || 0)) || null;
+        const crewNote = (J.map((j) => (String(j.notes || "").match(/Crew note:\s*(.+)$/) || [])[1]).filter(Boolean)[0]) || "";
+        return { id: "T-" + base, jobNums: [...new Set(J.map((j) => j.smNum).filter(Boolean))], customer: first.customer || "",
+          from: city(first.from, first.fromCity), to: city(last.to, last.toCity), miles, driveMins: Math.max(0, ...L.map((x) => (x.dr && x.dr.mins) || 0)) || null,
+          start, end, status: done ? "Done" : going ? "In progress" : end < today ? "Past" : "Upcoming",
+          lead: first.lead || "", crew, trucks, trailers, days, hotel: null, notes: crewNote }; })
+        .filter((t) => t.status !== "Past").sort((a, b) => a.start.localeCompare(b.start) || a.id.localeCompare(b.id));
+      return json({ ok: true, source: "CHIEF", asOf, count: trips.length, trips });
+    }
     // GET /api/v1/fleet/checkins?date=YYYY-MM-DD → crew check-ins (on track, going over, needs a truck, needs help, done by)
     if (b === "checkins") {
       const jobs = (state.jobs || []).filter((j) => j.date === day && (j.checkins || []).length).map((j) => ({ id: j.id, smNum: j.smNum || "", customer: j.customer || "", truck: j.truck || "", lead: j.lead || "", status: j.stage || "", checkins: checkinsOf(j), latest: checkinsOf(j).slice(-1)[0] || null }));
@@ -93,7 +128,7 @@ export default async (req) => {
       const jobs = [...byId.values()].map((j) => ({ ...j, trucks: Math.max(j.trucks || 1, j.truckList.length), multiTruck: Math.max(j.trucks || 1, j.truckList.length) > 1, allMembers: [...new Set(j.truckList.flatMap((t) => t.members || []))] }));
       return json({ ...head, jobCount: jobs.length, jobs });
     }
-    if (b && b !== "status") return json({ error: "use /api/v1/fleet, /api/v1/fleet/crews, /api/v1/fleet/jobs, /api/v1/fleet/changes, /api/v1/fleet/confirmations, /api/v1/fleet/storage, /api/v1/fleet/checkins, /api/v1/fleet/equipment, /api/v1/fleet/claims, /api/v1/fleet/alerts or /api/v1/fleet/ipads" }, 404);
+    if (b && b !== "status") return json({ error: "use /api/v1/fleet, /api/v1/fleet/crews, /api/v1/fleet/jobs, /api/v1/fleet/changes, /api/v1/fleet/confirmations, /api/v1/fleet/storage, /api/v1/fleet/checkins, /api/v1/fleet/trips, /api/v1/fleet/equipment, /api/v1/fleet/claims, /api/v1/fleet/alerts or /api/v1/fleet/ipads" }, 404);
     return json(feed);
   }
 
