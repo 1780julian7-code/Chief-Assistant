@@ -74,6 +74,9 @@ export default async (req) => {
     if (b === "trips") {
       const doc = await driveData(), today = dateToLocal(new Date()).slice(0, 10);
       const PLAN = (await strongStore().get("ot-plan", { type: "json" })) || {}, FT = (await strongStore().get("fleet-trips", { type: "json" })) || {};
+      const HC = (await strongStore().get("ot-hotels-cache", { type: "json" })) || {};
+      const mi = (a, b) => { const R = 3958.8, r = (d) => d * Math.PI / 180, dl = r(b[0] - a[0]), dn = r(b[1] - a[1]); const x = Math.sin(dl / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(dn / 2) ** 2; return Math.round(2 * R * Math.asin(Math.sqrt(x)) * 10) / 10; };
+      const pt = (ll) => (ll && ll.lat ? { lat: ll.lat, lng: ll.lng } : null);
       const from = new Date(Date.parse(today + "T12:00:00Z") - 864e5).toISOString().slice(0, 10), to = new Date(Date.parse(today + "T12:00:00Z") + 21 * 864e5).toISOString().slice(0, 10);
       const code = (s, k) => (String(s || "").toUpperCase().match(new RegExp("\\b" + k + "\\s*0*(\\d+)", "g")) || []).map((x) => k + " " + x.replace(/\D/g, "").padStart(2, "0"));
       const city = (a, h) => cityState(a, h) || "";
@@ -98,15 +101,30 @@ export default async (req) => {
           const c = what === "Deliver" ? city(j.to, j.toCity) : city(j.from, j.fromCity); days.push({ date: dt, what, city: c.replace(/,.*$/, ""), arrive: j.arrive || "", jobNum: j.smNum || "" }); }
         const miles = Math.max(0, ...L.map((x) => (x.dr && x.dr.miles) || 0)) || null;
         const crewNote = (J.map((j) => (String(j.notes || "").match(/Crew note:\s*(.+)$/) || [])[1]).filter(Boolean)[0]) || "";
+        // full street addresses from SmartMoving: every stop of every day, and where the crew unloads (the hotel area)
+        const stops = J.flatMap((j) => (j.stops || []).map((st) => ({ date: j.date, jobNum: j.smNum || "", kind: st.k, address: st.a, place: st.p || "", lat: st.lat || null, lng: st.lng || null })));
+        const unload = J.filter((j) => j.toAddr && j.toAddr !== j.fromAddr).map((j) => ({ j, far: j.fromLL && j.toLL && j.fromLL.lat && j.toLL.lat ? Math.abs(j.fromLL.lat - j.toLL.lat) + Math.abs(j.fromLL.lng - j.toLL.lng) : -1 })).sort((x, y) => y.far - x.far)[0];
+        const U = unload && unload.j, P = J.find((j) => j.fromAddr) || null;
+        const dest = U && U.toLL && U.toLL.lat ? [U.toLL.lat, U.toLL.lng] : null;
+        const hc = dest ? HC["@" + dest[0].toFixed(2) + "," + dest[1].toFixed(2)] : null;
+        const nearbyHotels = hc ? (hc.hotels || []).map((h) => ({ name: h.name, brand: h.brand || "", kind: h.kind, address: h.address || "", phone: h.phone || "", website: h.web || "", lat: h.lat, lng: h.lon, miles: mi(dest, [h.lat, h.lon]) }))
+          .filter((h) => h.miles <= 20.5).sort((a, b) => a.miles - b.miles).slice(0, 30) : [];
         return { id: "T-" + base, jobNums: [...new Set(J.map((j) => j.smNum).filter(Boolean))], customer: first.customer || "",
           from: city(first.from, first.fromCity), to: city(last.to, last.toCity), miles, driveMins: Math.max(0, ...L.map((x) => (x.dr && x.dr.mins) || 0)) || null,
           start, end, status: done ? "Done" : going ? "In progress" : end < today ? "Past" : "Upcoming",
+          pickupAddress: (P && P.fromAddr) || "", deliveryAddress: (U && U.toAddr) || "", pickupPoint: pt(P && P.fromLL), deliveryPoint: pt(U && U.toLL), stops,
+          nearbyHotels, nearbyHotelsNote: dest ? (hc ? "hotels and motels within 20 miles of the delivery address, closest first (OpenStreetMap)" : "not looked up yet") : "no delivery address yet",
           lead: first.lead || "", crew, trucks, trailers, days, hotel: (FT[base] && FT[base].hotel) || null, ...(FT[base] && Array.isArray(FT[base].hotels) && FT[base].hotels.length > 1 ? { hotels: FT[base].hotels } : {}),
           // CHIEF's plan-ahead checklist for each day of the trip (Out-of-Town Jobs page)
           checklist: J.map((j) => { const p = PLAN["ot:" + (j.smNum || j.id) + ":" + j.date] || {}; return { date: j.date, jobNum: j.smNum || "", fuelCard: !!p.fuel, kit: !!p.kit, crewTold: !!p.crew, customerConfirmed: !!p.cust, hotelBooked: !!p.hotel, note: p.note || "" }; }),
           notes: [crewNote, ...J.map((j) => (PLAN["ot:" + (j.smNum || j.id) + ":" + j.date] || {}).note).filter(Boolean)].filter(Boolean).join(" · ") }; })
         .filter((t) => t.status !== "Past").sort((a, b) => a.start.localeCompare(b.start) || a.id.localeCompare(b.id));
-      return json({ ok: true, source: "CHIEF", asOf, count: trips.length, trips });
+      // the same map CHIEF shows (Street or Satellite), free Esri tiles that work in Leaflet with no key
+      const map = { street: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+        satellite: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        satelliteLabels: ["https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}"],
+        attribution: "Esri, Maxar", hotelRadiusMiles: 20 };
+      return json({ ok: true, source: "CHIEF", asOf, count: trips.length, map, trips });
     }
     // GET /api/v1/fleet/checkins?date=YYYY-MM-DD → crew check-ins (on track, going over, needs a truck, needs help, done by)
     if (b === "checkins") {
