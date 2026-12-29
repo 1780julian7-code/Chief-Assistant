@@ -9296,8 +9296,15 @@ html.lt #bellPop .bp-e{color:#d9d9dd!important;-webkit-text-fill-color:#d9d9dd!i
         <div>
           <div class="ot-name">${E(j.customer||"#"+j.smNum)}${j.smNum?`<small>#${E(j.smNum)}</small>`:""}${j.type?`<small>· ${E(j.type)}</small>`:""}</div>
           <div class="ot-route">${E(d.from)} → ${E(d.to)} · <em>about ${fmt(d.mins)}</em>${d.miles?` · ${E(d.miles)} mi`:""}</div>
-          ${(()=>{ const x=(state.jobs||[]).find(y=>y.smNum&&j.smNum&&String(y.smNum).split("-")[0]===String(j.smNum).split("-")[0]&&(y.stops||[]).length); if(!x) return `<div class="ot-addr none">📍 Full addresses come in from SmartMoving within 10 minutes (CHIEF Live extension 1.7.2)</div>`;
-            return `<div class="ot-addr">${x.stops.map(st=>`<div><b>${E(st.k)}:</b> <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(st.a)}" target="_blank" rel="noopener">${E(st.a)}</a>${st.p?` <small>${E(st.p)}</small>`:""}</div>`).join("")}</div>`; })()}
+          ${(()=>{ const base=String(j.smNum||"").split("-")[0], J=(state.jobs||[]).filter(y=>y.smNum&&!y.gone), x=J.find(y=>y.smNum===j.smNum&&(y.stops||[]).length)||J.find(y=>String(y.smNum).split("-")[0]===base&&(y.stops||[]).length);
+            if(!x) return `<div class="ot-addr none">📍 Full addresses come in from SmartMoving within 10 minutes (CHIEF Live extension 1.7.2)</div>`;
+            const lk=a=>`<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a)}" target="_blank" rel="noopener">${E(a)}</a>`, dlx=d=>{ try{ return new Date(d+"T12:00:00").toLocaleDateString([],{weekday:"short",month:"numeric",day:"numeric"}); }catch(e){ return d; } };
+            // the 2nd (3rd…) truck of the same move on the same day goes to the same places: say so instead of repeating them
+            const first=J.filter(y=>String(y.smNum).split("-")[0]===base&&y.date===j.date&&(y.stops||[]).length&&JSON.stringify(y.stops)===JSON.stringify(x.stops)).map(y=>y.smNum).sort()[0];
+            if(first&&first!==j.smNum&&x.smNum===j.smNum) return `<div class="ot-addr">📍 Same pickup and delivery as <b>#${E(first)}</b> (another truck on this move)${x.toAddr?` · Delivery: ${lk(x.toAddr)}`:""}</div>`;
+            const rows=x.stops.map(st=>`<div><b>${E(st.k)}:</b> ${lk(st.a)}${st.p?` <small>${E(st.p)}</small>`:""}</div>`).join("");
+            const dest=x.stops.length<2?(x.toAddr&&x.toAddr!==x.fromAddr?`<div><b>Delivery${x.toFromDay?" ("+E(dlx(x.toFromDay))+")":""}:</b> ${lk(x.toAddr)} <small>load day: the unload is on the next day of this move</small></div>`:`<div style="color:#fbbf24"><b>Delivery:</b> not listed on this day in SmartMoving</div>`):"";
+            return `<div class="ot-addr">${rows}${dest}</div>`; })()}
           <div class="ot-when ${dd>2?"ok":""}">${dd===0?"TODAY":dd===1?"TOMORROW":"In "+dd+" days"}${j.times.length?" · "+E(j.times.join(", ")):""} · round trip about ${fmt(d.mins*2)} of driving</div>
           <div class="ot-meta">${badge}
             ${j.trucks.length?`<span>🚚 ${E(j.trucks.join(", "))}${j.trucks.length>1?` (${j.trucks.length} trucks)`:""}</span>`:`<span class="warn">🚚 No truck yet</span>`}

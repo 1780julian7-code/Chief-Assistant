@@ -98,9 +98,14 @@ export default async (req, context) => {
     const short = (a) => String(a || "").replace(/,\s*([A-Za-z ]+?)\s+(\d{5}(?:-\d{4})?)?\s*$/, (m, n, z) => { const c = ST[n.trim().toLowerCase()]; return c ? ", " + c + (z ? " " + z : "") : m; });
     const addrs = (j, r) => { const st = (Array.isArray(r.stops) ? r.stops : []).filter((x) => x && x.a).slice(0, 8)
         .map((x) => ({ k: String(x.k || "Stop").slice(0, 20), a: short(String(x.a).slice(0, 200)), lat: +x.lat || null, lng: +x.lng || null, p: String(x.p || "").slice(0, 80) }));
-      if (!st.length || JSON.stringify(st) === JSON.stringify(j.stops || [])) return false;
-      j.stops = st; const o = st.find((x) => x.k === "Pickup") || st[0], dd = [...st].reverse().find((x) => x.k === "Delivery") || st[st.length - 1];
-      j.fromAddr = o.a; j.toAddr = dd.a; j.from = o.a; j.to = dd.a; // the full street address shows on every job card j.fromLL = o.lat ? { lat: o.lat, lng: o.lng } : null; j.toLL = dd.lat ? { lat: dd.lat, lng: dd.lng } : null;
+      if (!st.length || (JSON.stringify(st) === JSON.stringify(j.stops || []) && j.addrV === 2)) return false;
+      j.addrV = 2;
+      j.stops = st; const o = st.find((x) => x.k === "Pickup") || st[0], dd = st.length > 1 ? ([...st].reverse().find((x) => x.k === "Delivery") || st[st.length - 1]) : null;
+      // the full street address shows on every job card
+      j.fromAddr = o.a; j.from = o.a; j.fromLL = o.lat ? { lat: o.lat, lng: o.lng } : null;
+      // a load day lists only the pickup: its destination comes from the same move's other days (filled in below), never the pickup again
+      if (dd) { j.toAddr = dd.a; j.to = dd.a; j.toLL = dd.lat ? { lat: dd.lat, lng: dd.lng } : null; delete j.toFromDay; }
+      else { if (j.to === o.a || j.toAddr === o.a) { j.to = r.to || j.toCity || ""; } j.toAddr = ""; j.toLL = null; }
       return true; };
     for (const d of week) { if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date || "")) continue;
       for (const r of (d.rows || []).slice(0, 150)) { if (!r || !r.smNum) continue;
@@ -121,6 +126,10 @@ export default async (req, context) => {
         if (ch) { j.edited = Date.now(); j.updatedAt = Date.now(); n++; } }
       for (const no of (d.cancelled || []).slice(0, 100)) for (const j of (cur.jobs || []).filter((x) => nk(x.smNum) === nk(no) && x.date === d.date && !x.smCancelled)) {
         j.smCancelled = { at: Date.now(), date: d.date }; (j.log = j.log || []).push({ t: Date.now(), m: "❌ Cancelled in SmartMoving" }); j.edited = Date.now(); j.updatedAt = Date.now(); n++; } }
+    // a day with only a pickup (load day of a 2-day move) gets the move's delivery address from its other days
+    if (week.length) for (const j of cur.jobs || []) { if (!j.smNum || j.gone || !(j.stops || []).length || j.stops.length > 1) continue;
+      const b = String(j.smNum).split("-")[0], sib = (cur.jobs || []).filter((x) => x !== j && !x.gone && x.smNum && String(x.smNum).split("-")[0] === b && x.toAddr && x.toAddr !== j.fromAddr).sort((x, y) => String(x.date).localeCompare(String(y.date)))[0];
+      if (sib && j.toAddr !== sib.toAddr) { j.toAddr = sib.toAddr; j.to = sib.toAddr; j.toLL = sib.toLL || null; j.toFromDay = sib.date || ""; j.edited = Date.now(); j.updatedAt = Date.now(); n++; } }
     return n; };
   // nothing new: don't rewrite CHIEF's data every minute
   { const { state: peek } = await loadState(); if (!apply(peek)) return json({ ok: true, changed: 0 }); }
