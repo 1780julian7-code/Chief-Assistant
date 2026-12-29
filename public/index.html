@@ -13225,6 +13225,8 @@ html.wht body #pg-certs .ce-card input[type=color]{filter:invert(1) hue-rotate(1
     const z=e.target.closest("[data-otz]"); if(z&&map&&H){ const t=H.trips[+z.dataset.otz]; if(t&&t.b) map.setView(t.b,10); } });
   sec.addEventListener("input",e=>{ if(e.target.id==="otHq"){ q=e.target.value; const pos=e.target.selectionStart; hotelsView(); const i=document.getElementById("otHq"); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(x){} } } });
   let was=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!was) show(); was=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
+  // opened straight on this page (e.g. after a refresh): draw the tab you were on, the map included
+  [600,2500].forEach(ms=>setTimeout(()=>{ if(sec.classList.contains("on")){ was=true; show(); } },ms));
   setInterval(()=>{ if(sec.classList.contains("on")) bar(); },4000);
 })();
 </script>
