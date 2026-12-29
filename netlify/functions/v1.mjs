@@ -75,6 +75,7 @@ export default async (req) => {
       const doc = await driveData(), today = dateToLocal(new Date()).slice(0, 10);
       const PLAN = (await strongStore().get("ot-plan", { type: "json" })) || {}, FT = (await strongStore().get("fleet-trips", { type: "json" })) || {};
       const HC = (await strongStore().get("ot-hotels-cache", { type: "json" })) || {};
+      const PK = ((await strongStore().get("ot-picks", { type: "json" })) || {}).picks || {};
       const mi = (a, b) => { const R = 3958.8, r = (d) => d * Math.PI / 180, dl = r(b[0] - a[0]), dn = r(b[1] - a[1]); const x = Math.sin(dl / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(dn / 2) ** 2; return Math.round(2 * R * Math.asin(Math.sqrt(x)) * 10) / 10; };
       const pt = (ll) => (ll && ll.lat ? { lat: ll.lat, lng: ll.lng } : null);
       const from = new Date(Date.parse(today + "T12:00:00Z") - 864e5).toISOString().slice(0, 10), to = new Date(Date.parse(today + "T12:00:00Z") + 21 * 864e5).toISOString().slice(0, 10);
@@ -114,7 +115,7 @@ export default async (req) => {
           start, end, status: done ? "Done" : going ? "In progress" : end < today ? "Past" : "Upcoming",
           pickupAddress: (P && P.fromAddr) || "", deliveryAddress: (U && U.toAddr) || "", pickupPoint: pt(P && P.fromLL), deliveryPoint: pt(U && U.toLL), stops,
           nearbyHotels, nearbyHotelsNote: dest ? (hc ? "hotels and motels within 25 miles of the delivery address, closest first (OpenStreetMap)" : "not looked up yet") : "no delivery address yet",
-          lead: first.lead || "", crew, trucks, trailers, days, hotel: (FT[base] && FT[base].hotel) || ((state.otHotelPick || {})[base] ? { ...state.otHotelPick[base], source: "CHIEF" } : null), ...(FT[base] && Array.isArray(FT[base].hotels) && FT[base].hotels.length > 1 ? { hotels: FT[base].hotels } : {}),
+          lead: first.lead || "", crew, trucks, trailers, days, hotel: (FT[base] && FT[base].hotel) || (PK[base] ? { ...PK[base], source: "CHIEF" } : null), ...(FT[base] && Array.isArray(FT[base].hotels) && FT[base].hotels.length > 1 ? { hotels: FT[base].hotels } : {}),
           // CHIEF's plan-ahead checklist for each day of the trip (Out-of-Town Jobs page)
           checklist: J.map((j) => { const p = PLAN["ot:" + (j.smNum || j.id) + ":" + j.date] || {}; return { date: j.date, jobNum: j.smNum || "", fuelCard: !!p.fuel, kit: !!p.kit, crewTold: !!p.crew, customerConfirmed: !!p.cust, hotelBooked: !!p.hotel, note: p.note || "" }; }),
           notes: [crewNote, ...J.map((j) => (PLAN["ot:" + (j.smNum || j.id) + ":" + j.date] || {}).note).filter(Boolean)].filter(Boolean).join(" · ") }; })

@@ -7,7 +7,7 @@ export default async (req, context) => {
 
   if (!process.env.CHIEF_PASSWORD) return json({ error: "Set CHIEF_PASSWORD in Netlify environment variables, then redeploy." }, 500);
   // the API key may read inspections (GET /api/insp) for the scheduled CHIEF watch; everything else here needs the app login
-  if (!isAppUser(req) && !(req.method === "GET" && path === "/api/insp" && isApiClient(req))) return json({ error: "wrong password" }, 401);
+  if (!isAppUser(req) && !(req.method === "GET" && path === "/api/insp" && isApiClient(req)) && !(path === "/api/marketing" && isApiClient(req))) return json({ error: "wrong password" }, 401);
 
   // GET /api/state → everything.  PUT /api/state {state} → merge and save, returns the merged state.
   if (path === "/api/state") {
@@ -107,6 +107,40 @@ export default async (req, context) => {
       const c = cache[ck]; if (c) t.hotels = c.hotels.map((h) => ({ ...h, miles: Math.round(mi(t.b, [h.lat, h.lon]) * 10) / 10 })).filter((h) => h.miles <= 50.5).sort((x, y) => x.miles - y.miles).slice(0, 250); }
     if (changed) await st.setJSON("ot-hotels-cache", cache);
     return json({ trips: Object.values(trips).sort((a, b) => a.start.localeCompare(b.start)), errors });
+  }
+  // /api/ot-picks → hotels picked for out-of-town trips and your saved hotels (kept on the server, shared with Peter's feed)
+  if (path === "/api/ot-picks") {
+    const st = strongStore(), D = (await st.get("ot-picks", { type: "json" })) || { picks: {}, saved: [] };
+    if (req.method === "GET") return json(D);
+    const b = await req.json().catch(() => ({})), s = (v, n) => String(v == null ? "" : v).slice(0, n || 200);
+    const H = (h) => ({ name: s(h && h.name, 120), brand: s(h && h.brand, 80), address: s(h && h.address), phone: s(h && h.phone, 40), web: s(h && (h.web || h.website), 300), note: s(h && h.note, 300), lat: +(h && h.lat) || null, lon: +(h && (h.lon || h.lng)) || null, miles: h && h.miles != null ? +h.miles : null });
+    if (b.op === "pick" && b.base) D.picks[s(b.base, 20)] = { ...H(b.hotel), at: Date.now() };
+    else if (b.op === "unpick" && b.base) delete D.picks[s(b.base, 20)];
+    else if (b.op === "save" && b.hotel) { const h = H(b.hotel); if (!D.saved.some((x) => x.name === h.name && x.address === h.address)) D.saved.push({ id: "h" + Date.now() + Math.random().toString(36).slice(2, 6), ...h }); D.saved = D.saved.slice(-300); }
+    else if (b.op === "unsave" && b.id) D.saved = D.saved.filter((x) => x.id !== b.id);
+    else return json({ error: "op must be pick, unpick, save or unsave" }, 400);
+    await st.setJSON("ot-picks", D); return json(D);
+  }
+  // /api/marketing → Marketing's requests to stop by a move for content (from the Airtable "Marketing stop request" emails).
+  // POST {op:"add", text} pastes the email (or the API key adds it); {op:"update", id, ...} assigns a job, cancels or reopens.
+  if (path === "/api/marketing") {
+    const st = strongStore(), D = (await st.get("mkt-stops", { type: "json" })) || { stops: [] };
+    if (req.method === "GET") return json(D);
+    const b = await req.json().catch(() => ({})), s = (v, n) => String(v == null ? "" : v).slice(0, n || 300);
+    if (b.op === "add") { const r = parseMarketingEmail(String(b.text || ""), b.received);
+      if (!r.rec && !r.date) return json({ error: "That doesn't look like a Marketing stop request email (no request link or date found)." }, 400);
+      const old = D.stops.find((x) => (r.rec && x.rec === r.rec));
+      if (old) { Object.assign(old, { ...r, status: old.status, job: old.job, updatedAt: Date.now() }); }
+      else D.stops.push({ id: "m" + Date.now().toString(36), ...r, status: "new", added: Date.now(), updatedAt: Date.now() });
+      D.stops = D.stops.slice(-200); await st.setJSON("mkt-stops", D); return json({ ...D, added: !old }); }
+    if (b.op === "update" && b.id) { const x = D.stops.find((y) => y.id === b.id); if (!x) return json({ error: "not found" }, 404);
+      if (b.status && ["new", "assigned", "canceled", "done"].includes(b.status)) x.status = b.status;
+      if (b.job !== undefined) x.job = b.job ? { smNum: s(b.job.smNum, 30), customer: s(b.job.customer, 120), address: s(b.job.address), lead: s(b.job.lead, 80), truck: s(b.job.truck, 40), date: s(b.job.date, 10), time: s(b.job.time, 20), type: s(b.job.type, 80), notes: s(b.job.notes, 600) } : null;
+      if (b.cancelReason !== undefined) x.cancelReason = s(b.cancelReason, 600);
+      if (b.crewTold !== undefined) x.crewTold = b.crewTold ? Date.now() : 0;
+      x.updatedAt = Date.now(); await st.setJSON("mkt-stops", D); return json(D); }
+    if (b.op === "remove" && b.id) { D.stops = D.stops.filter((y) => y.id !== b.id); await st.setJSON("mkt-stops", D); return json(D); }
+    return json({ error: "op must be add, update or remove" }, 400);
   }
   if (path === "/api/fleet-trips" && req.method === "GET") {
     const FT = (await strongStore().get("fleet-trips", { type: "json" })) || {};
@@ -215,4 +249,24 @@ export default async (req, context) => {
   return json({ error: "not found" }, 404);
 };
 
-export const config = { path: ["/api/state", "/api/ai", "/api/equipment", "/api/fleet", "/api/drive", "/api/otplan", "/api/insp", "/api/fleet-trips", "/api/ot-hotels"] };
+export const config = { path: ["/api/state", "/api/ai", "/api/equipment", "/api/fleet", "/api/drive", "/api/otplan", "/api/insp", "/api/fleet-trips", "/api/ot-hotels", "/api/ot-picks", "/api/marketing"] };
+
+// "Marketing stop request: Tuesday, December 29 around 1:30 PM" email → the request's fields
+function parseMarketingEmail(t, received) {
+  const txt = String(t).replace(/\r/g, "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
+  const get = (label) => { const m = txt.match(new RegExp(label + "\\s*:?\\s*([^\\n]+)", "i")); return m ? m[1].replace(/\s+/g, " ").trim() : ""; };
+  const requested = get("Requested") || (txt.match(/Marketing stop request:\s*([^\n]+)/i) || [])[1] || "";
+  const M = ["january","february","march","april","may","june","july","august","september","october","november","december"];
+  const dm = requested.match(/(january|february|march|april|may|june|july|august|september|october|november|december)\s+(\d{1,2})/i);
+  let date = "";
+  if (dm) { const now = received ? new Date(received) : new Date(); let y = now.getFullYear(); const mo = M.indexOf(dm[1].toLowerCase()) + 1;
+    if (mo < now.getMonth() + 1 - 2) y++; date = y + "-" + String(mo).padStart(2, "0") + "-" + String(+dm[2]).padStart(2, "0"); }
+  const time = (requested.match(/(\d{1,2}(?::\d{2})?\s*[AP]\.?M\.?)/i) || [])[1] || "";
+  const mins = +((get("Minutes on site").match(/\d+/) || [])[0] || 0) || 30;
+  const rec = (txt.match(/fhm-ops-assign\?r=(rec[A-Za-z0-9]+)/) || txt.match(/[?&]r=(rec[A-Za-z0-9]+)/) || [])[1] || "";
+  const assignUrl = (txt.match(/https:\/\/[^\s"'<>]*fhm-ops-assign\?r=rec[A-Za-z0-9]+/) || [])[0] || "";
+  const cancelUrl = (txt.match(/https:\/\/[^\s"'<>]*fhm-ops-cancel\?r=rec[A-Za-z0-9]+/) || [])[0] || "";
+  const who = (txt.match(/\n\s*([A-Z][A-Za-z .'-]{1,40}?) would like to stop by/) || txt.match(/([A-Z][A-Za-z .'-]{1,40}?) would like to stop by/) || [])[1] || "Marketing";
+  return { rec, requested: requested.slice(0, 120), date, time: time.replace(/\./g, "").toUpperCase().replace(/\s+/g, " "), minutes: mins,
+    content: get("Content wanted").slice(0, 200), instructions: get("Instructions").slice(0, 600), who: who.trim().slice(0, 60), assignUrl, cancelUrl };
+}

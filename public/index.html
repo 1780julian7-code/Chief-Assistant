@@ -4271,6 +4271,7 @@ body.pro .mnav button.on,body.pro .mnav button.on span{color:#ff7a72!important}
     {id:"jobs", title:"Customer Confirmation", sub:"Every booked SmartMoving move: confirmation calls and the checklist."},
     {id:"bol", title:"BOL Signatures", sub:"Every signature on each job's Bill of Lading, and whether it was signed at the right time: start and walk-through at loading, end of move after unloading."},
     {id:"outoftown", title:"Out-of-Town Jobs", sub:"Moves with a 2 hour or longer drive, up to 3 weeks ahead, so you can plan them early. Only Firehouse crews get fuel cards; LLC crews pay for their own fuel."},
+    {id:"marketing", title:"Marketing Stops", sub:"Marketing's requests to stop by a move for photos and video. Paste the request email, pick the job that fits (CHIEF suggests the best ones), send it to Marketing with the Assign form, and text the crew leader."},
     {id:"inspect", title:"Inspections", sub:"Truck and trailer inspections, units out of service, equipment and alerts from the Firehouse Fleet App."},
     {id:"equipment", title:"Equipment", sub:"Live from the equipment app: what's checked out, who has it, which trailer, and every check in and check out.", panel:"p-equip"},
     {id:"fuelcards", title:"Fuel Cards", sub:"QT Fleet Plus (WEX) fuel cards: in the office, out in a truck and with who, or back in the red box after a crew returns them. Crews scan them in and out with the equipment app. No card numbers are kept here."},
@@ -4311,7 +4312,7 @@ body.pro .mnav button.on,body.pro .mnav button.on span{color:#ff7a72!important}
   PAGES.forEach(p=>{ if(p.panel){ const w=document.createElement("div"); w.className="pg-wide"; w.appendChild($(p.panel)); sec[p.id].appendChild(w); } });
   // sidebar: one entry per page
   const nav=document.querySelector("#proSide .ps-nav");
-  const ICON={bol:"✍",leader:"🏆",sales:"💰",files:"🗂",forms:"📝",certs:"🏅",agents:"🤖",jobs:"✅",crewjobs:"🚚",outoftown:"🛣",progress:"📈",weekly:"🖨",jobtrack:"📡",custconf:"✅",alerts:"🔔",claims:"🧾",fuelcards:"⛽",vaults:"🔐",inspect:"🛡",devices:"📱",motivation:"🔥",tips:"💡",documents:"📄",overview:"◧",schedule:"▦",calls:"☎",duties:"☑",team:"👷",inbox:"✉",equipment:"⌁",notes:"✍",music:"♫"};
+  const ICON={marketing:"🎬",bol:"✍",leader:"🏆",sales:"💰",files:"🗂",forms:"📝",certs:"🏅",agents:"🤖",jobs:"✅",crewjobs:"🚚",outoftown:"🛣",progress:"📈",weekly:"🖨",jobtrack:"📡",custconf:"✅",alerts:"🔔",claims:"🧾",fuelcards:"⛽",vaults:"🔐",inspect:"🛡",devices:"📱",motivation:"🔥",tips:"💡",documents:"📄",overview:"◧",schedule:"▦",calls:"☎",duties:"☑",team:"👷",inbox:"✉",equipment:"⌁",notes:"✍",music:"♫"};
   const TILE={schedule:"p-events",calls:"p-reminders",duties:"p-duties",team:"p-crew",inbox:"p-inbox",equipment:"p-equip",notes:"p-notes",music:"p-music"};
   const GRP={crewjobs:"Today's moves",inspect:"Fleet & storage",claims:"Customers",schedule:"My day",files:"Crews",sales:"Reports",music:"More"};
   if(nav) nav.innerHTML=PAGES.map(p=>`${GRP[p.id]?`<div class="ps-grp">${GRP[p.id]}</div>`:""}<button class="ps-item" data-pg="${p.id}"><span class="ic">${ICON[p.id]||"•"}</span>${E(p.id==="duties"?"Daily duties":p.id==="calls"?"Calls":p.title)}${TILE[p.id]?`<span class="ct" data-ct="${TILE[p.id]}"></span>`:""}</button>`).join("");
@@ -13175,6 +13176,129 @@ html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not
 html.wht body #pg-certs .ce-card input[type=color]{filter:invert(1) hue-rotate(180deg)!important}
 #pg-certs .ce-col input{width:44px!important;height:34px!important;padding:2px!important;border-radius:8px;flex:none}
 </style>
+<script id="mktJs">
+// Marketing Stops: Marketing (via Airtable) emails "Marketing stop request: <day> around <time>" with what content they want.
+// CHIEF keeps each request, suggests the jobs that fit (right kind of work, right town, right time), and walks you through the
+// n8n Assign form (or Cancel form). Nothing is sent to Marketing from here: you press Confirm on their form.
+(()=>{ const sec=document.getElementById("pg-marketing"); if(!sec) return;
+  const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  let D={stops:[]}, open=null, pickJob={}, showOld=false, pasting=false;
+  const TODAY=()=>new Date().toLocaleDateString("en-CA",{timeZone:"America/Chicago"});
+  const dLong=d=>{ try{ return new Date(d+"T12:00:00").toLocaleDateString("en-US",{weekday:"long",month:"short",day:"numeric"}); }catch(e){ return d; } };
+  const dMDY=d=>{ const [y,m,dd]=String(d||"").split("-"); return y?m+"/"+dd+"/"+y:""; };
+  const mins=t=>{ const m=String(t||"").match(/(\d{1,2})(?::(\d{2}))?\s*([ap])/i); if(!m) return null; let h=+m[1]%12; if(/p/i.test(m[3])) h+=12; return h*60+(+m[2]||0); };
+  const clock=n=>{ if(n==null) return ""; n=Math.round(n/15)*15; let h=Math.floor(n/60)%24, mm=n%60; const ap=h>=12?"PM":"AM"; h=h%12||12; return h+(mm?":"+String(mm).padStart(2,"0"):"")+" "+ap; };
+  const short=a=>String(a||"").replace(/,\s*([A-Za-z .]+),\s*(TX|[A-Z]{2})\s*\d{5}.*$/,", $1 $2").replace(/,\s*(TX)\s*\d{5}$/,"");
+  const cityOf=a=>{ const p=String(a||"").split(",").map(x=>x.trim()); return p.length>=3?p[p.length-2]:(p.length===2&&!/\d/.test(p[0])?p[0]:""); };
+  async function load(){ try{ D=await api("/api/marketing"); }catch(e){} }
+  async function post(body){ try{ D=await api("/api/marketing",{method:"POST",body}); return true; }catch(e){ try{ toast(String(e.message||e)); }catch(x){} return false; } }
+  const kindOf=c=>/unload|deliver/i.test(c)?"unload":/pack/i.test(c)?"pack":/load/i.test(c)?"load":"any";
+  // the jobs that fit a request, best first
+  function suggest(st){ const want=kindOf(st.content), words=String(st.instructions+" "+st.content).toLowerCase(), rt=mins(st.time);
+    const seen=new Set(), J=(state.jobs||[]).filter(j=>j.date===st.date&&j.smNum&&!j.gone&&!j.smCancelled&&j.customer).filter(j=>{ if(seen.has(j.smNum)) return false; seen.add(j.smNum); return true; });
+    return J.map(j=>{ const why=[]; let sc=0; const ty=String(j.type||"Move"), toC=cityOf(j.toAddr||j.to)||j.toCity||"", frC=cityOf(j.fromAddr||j.from)||j.fromCity||"";
+      const unloadAddr=j.toAddr||j.to||"", loadAddr=j.fromAddr||j.from||"";
+      const a=mins(j.arrive||j.time)||(7*60), hrs=+j.hours||6; let win=null, addr=loadAddr, where=frC;
+      if(want==="unload"){ if(/load only|pack/i.test(ty)) sc-=5; else { sc+=2; why.push(/unload/i.test(ty)?"Unload job":"Move with an unload"); } win=[a+hrs*60*.5,a+hrs*60]; addr=unloadAddr; where=toC; }
+      else if(want==="load"){ if(/unload only|pack/i.test(ty)) sc-=5; else { sc+=2; why.push("Loading"); } win=[a+30,a+hrs*60*.5]; }
+      else if(want==="pack"){ if(/pack/i.test(ty)){ sc+=4; why.push("Packing job"); } else sc-=1; win=[a,a+hrs*60]; }
+      else win=[a,a+hrs*60];
+      if(where&&words.includes(where.toLowerCase())){ sc+=4; why.push("In "+where); } else if([toC,frC].some(c=>c&&words.includes(c.toLowerCase()))){ sc+=1; why.push("Near "+[toC,frC].find(c=>c&&words.includes(c.toLowerCase()))); }
+      if(rt!=null&&win){ if(rt>=win[0]-30&&rt<=win[1]){ sc+=3; why.push((want==="unload"?"Should be unloading":"Should be working")+" around "+st.time); } else if(Math.abs(rt-win[0])<=90){ sc+=1; why.push("Close to the time"); } }
+      if(st.date===TODAY()){ const sg=String(j.stage||""); if(sg==="Done"){ sc-=8; why.push("Already done"); } else if(want==="unload"&&/unload/i.test(sg)){ sc+=4; why.push("Unloading right now"); } else if(want==="load"&&/^loading/i.test(sg)){ sc+=3; why.push("Loading right now"); } }
+      if(+j.trucks>1||(j.more||[]).length){ sc+=1; why.push("Multi-truck (bigger shoot)"); }
+      return {j,sc,why,addr,where,win,stage:j.stage||""}; }).sort((x,y)=>y.sc-x.sc).slice(0,6); }
+  const crewPhone=n=>{ const f=String(n||"").toLowerCase().split(/\s+/)[0]; if(!f) return null; const c=(state.crew||[]).find(c=>String(c.name||"").toLowerCase().split(/\s+/)[0]===f||String(c.short||"").toLowerCase()===f); return c&&c.phone?{phone:c.phone,name:c.name}:null; };
+  const copyBtn=(v,label)=>`<button type="button" class="mk-copy" data-mkcopy="${E(v)}" title="Copy">${label||"Copy"}</button>`;
+  function row(lbl,v,id){ return `<div class="mk-f"><span>${E(lbl)}</span>${id?`<input id="${id}" value="${E(v)}">`:`<b>${E(v||"—")}</b>`}${copyBtn(v)}</div>`; }
+  function assignView(st){ const pj=pickJob[st.id]||st.job; if(!pj) return "";
+    return `<div class="mk-assign"><div class="mk-h">Fill in Marketing's Assign form with this <small>(tap Copy on each line, or open the form and type it in)</small></div>
+      ${row("SmartMoving job number",pj.smNum)}${row("Move address (street, city)",pj.address)}${row("Crew leader",pj.lead)}${row("Confirmed date",dMDY(pj.date||st.date))}
+      ${row("Arrival time for Marketing",pj.time||st.time,"mkT_"+st.id)}${row("Type of move or service",pj.type,"mkY_"+st.id)}
+      <div class="mk-f"><span>Notes for Marketing</span><textarea id="mkN_${st.id}">${E(pj.notes||"")}</textarea>${copyBtn(pj.notes||"")}</div>
+      <div class="mk-acts">${st.assignUrl?`<a class="mk-btn pri" href="${E(st.assignUrl)}" target="_blank" rel="noopener">Open the Assign form ↗</a>`:""}
+        <button type="button" class="mk-btn" data-mkdone="${st.id}">✓ I confirmed it on the form</button>
+        <button type="button" class="mk-btn" data-mktext="${st.id}">📱 Text ${E((pj.lead||"the crew leader").split(" ")[0])}</button></div></div>`; }
+  function cancelView(st){ const R=[`No ${st.content?st.content.toLowerCase():"move"} that fits${st.instructions&&/in ([A-Z][a-z]+)/.test(st.instructions)?" near "+st.instructions.match(/in ([A-Z][a-z]+)/)[1]:""} around ${st.time||"that time"} on ${dLong(st.date)}. Happy to line one up another day.`,
+      `The ${st.time||"requested"} window passed before we could line up a crew. Please send another request and we'll match a move.`,
+      `The crew couldn't take a visit that day. Please send a new request and we'll pick another move.`];
+    return `<div class="mk-cancel"><div class="mk-h">Cancel this stop <small>(only if it can't happen: Marketing gets an email and the calendar shows CANCELED)</small></div>
+      ${R.map(r=>`<div class="mk-reason"><span>${E(r)}</span>${copyBtn(r)}</div>`).join("")}
+      <div class="mk-acts">${st.cancelUrl?`<a class="mk-btn" href="${E(st.cancelUrl)}" target="_blank" rel="noopener">Open the Cancel form ↗</a>`:""}<button type="button" class="mk-btn" data-mkcanceled="${st.id}">I canceled it on the form</button></div></div>`; }
+  function card(st){ const past=st.date&&st.date<TODAY(), op=open===st.id, S=op?suggest(st):[];
+    const badge=st.status==="assigned"?`<span class="mk-b ok">✓ Assigned${st.job?" · #"+E(st.job.smNum)+" · "+E(st.job.lead||""):""}</span>`:st.status==="canceled"?`<span class="mk-b x">Canceled</span>`:past?`<span class="mk-b old">Date passed</span>`:`<span class="mk-b new">Needs a move</span>`;
+    return `<div class="mk-card ${op?"open":""} s-${st.status}"><div class="mk-top" data-mkopen="${st.id}"><div><div class="mk-when">${E(dLong(st.date)||st.requested)} · around ${E(st.time||"?")}</div>
+        <div class="mk-what">🎬 ${E(st.content||"Content")} · ${E(st.minutes||30)} min on site · from ${E(st.who||"Marketing")}</div>${st.instructions?`<div class="mk-ins">“${E(st.instructions)}”</div>`:""}</div>${badge}</div>
+      ${op?`<div class="mk-body">
+        ${st.status==="assigned"&&st.job?`<div class="mk-sum">✓ <b>#${E(st.job.smNum)}</b> ${E(st.job.customer||"")} · ${E(st.job.address)} · ${E(st.job.lead)} · ${E(st.job.time||"")} ${st.crewTold?`· 📱 crew leader texted`:""}</div>`:""}
+        <div class="mk-h">Jobs that fit${st.date===TODAY()?" (live status from SmartMoving)":""}</div>
+        ${S.length?S.map(x=>{ const j=x.j, on=(pickJob[st.id]||st.job||{}).smNum===j.smNum; return `<div class="mk-job ${on?"on":""}"><div><b>${E(j.customer)}</b> <small>#${E(j.smNum)} · ${E(j.type||"Move")}</small>
+            <div class="mk-ja">📍 ${E(short(x.addr)||x.where||"address not in yet")}</div><div class="mk-ja">👤 ${E(j.lead||"no lead yet")} · 🚚 ${E(j.truck||"no truck")}${x.stage&&st.date===TODAY()?" · "+E(x.stage):""}${x.win?` · likely ${kindOf(st.content)==="unload"?"unloading":"working"} ${clock(x.win[0])}–${clock(x.win[1])}`:""}</div>
+            <div class="mk-why">${x.why.map(w=>`<span>${E(w)}</span>`).join("")}</div></div><button type="button" class="mk-btn ${on?"":"pri"}" data-mkuse="${st.id}|${E(j.smNum)}">${on?"✓ Picked":"Use this job"}</button></div>`; }).join(""):`<div class="mk-empty">No jobs in CHIEF for ${E(dLong(st.date))} yet. They come in from SmartMoving up to 3 weeks ahead.</div>`}
+        ${assignView(st)}${st.status!=="canceled"?cancelView(st):`<div class="mk-acts"><button type="button" class="mk-btn" data-mkreopen="${st.id}">Reopen</button></div>`}
+        <div class="mk-acts"><button type="button" class="mk-btn ghost" data-mkremove="${st.id}">Remove from CHIEF</button></div></div>`:""}</div>`; }
+  function draw(){ const L=(D.stops||[]).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+    const live=L.filter(x=>x.status!=="canceled"&&!(x.date&&x.date<TODAY())), old=L.filter(x=>!live.includes(x)).reverse();
+    let w=sec.querySelector(".mk-wrap"); if(!w){ w=document.createElement("div"); w.className="mk-wrap"; sec.appendChild(w); }
+    w.innerHTML=`<div class="mk-bar"><button type="button" class="mk-btn pri" data-mkpaste>＋ Add a request (paste the email)</button><span>${live.filter(x=>x.status==="new").length} need a move · ${live.filter(x=>x.status==="assigned").length} assigned</span></div>
+      ${pasting?`<div class="mk-paste"><textarea id="mkPaste" placeholder="Paste the whole “Marketing stop request” email here (with the Assign and Cancel links)"></textarea><div class="mk-acts"><button type="button" class="mk-btn pri" data-mkadd>Add request</button><button type="button" class="mk-btn ghost" data-mkpastex>Cancel</button></div></div>`:""}
+      ${live.length?live.map(card).join(""):`<div class="mk-empty">No marketing stops coming up. When Marketing emails a request, paste it here with “Add a request”.</div>`}
+      ${old.length?`<button type="button" class="mk-old" data-mkold>${showOld?"▾":"▸"} Past and canceled (${old.length})</button>${showOld?old.map(card).join(""):""}`:""}`; }
+  sec.addEventListener("click",async e=>{ const g=(a)=>{ const el=e.target.closest("["+a+"]"); return el&&el.getAttribute(a); };
+    let v;
+    if((v=g("data-mkcopy"))!=null){ try{ await navigator.clipboard.writeText(v); toast("Copied"); }catch(x){ prompt("Copy this:",v); } return; }
+    if(g("data-mkpaste")!=null){ pasting=true; draw(); const t=document.getElementById("mkPaste"); if(t) t.focus(); return; }
+    if(g("data-mkpastex")!=null){ pasting=false; draw(); return; }
+    if(g("data-mkadd")!=null){ const t=(document.getElementById("mkPaste")||{}).value||""; if(await post({op:"add",text:t})){ pasting=false; const n=(D.stops||[]).slice().sort((a,b)=>(b.added||0)-(a.added||0))[0]; open=n&&n.id; draw(); toast("🎬 Marketing request added"); } return; }
+    if(g("data-mkold")!=null){ showOld=!showOld; draw(); return; }
+    if((v=g("data-mkopen"))){ open=open===v?null:v; draw(); return; }
+    const st=id=>(D.stops||[]).find(x=>x.id===id);
+    if((v=g("data-mkuse"))){ const [id,num]=v.split("|"), s=st(id); const j=(state.jobs||[]).find(x=>x.smNum===num&&x.date===s.date)||(state.jobs||[]).find(x=>x.smNum===num); const k=kindOf(s.content);
+      const addr=short(k==="unload"?(j.toAddr||j.to):(j.fromAddr||j.from))||"";
+      const ty=(/pack/i.test(j.type||"")?"Packing":/unload only/i.test(j.type||"")?"Unload only":/load only/i.test(j.type||"")?"Load only":"Local move")+(k==="unload"&&!/unload only/i.test(j.type||"")?": unloading":k==="load"?": loading":"");
+      pickJob[id]={smNum:j.smNum,customer:j.customer||"",address:addr,lead:j.lead||"",truck:j.truck||"",date:s.date,time:s.time,type:ty,notes:`${j.lead||"Crew"}'s crew${j.truck?", "+j.truck:""}, ${k==="unload"?"unloading":k==="load"?"loading":"working"} at ${addr}. ${s.minutes||30} min on site.`}; draw(); const a=sec.querySelector(".mk-assign"); if(a) a.scrollIntoView({behavior:"smooth",block:"center"}); return; }
+    const grab=id=>{ const pj={...(pickJob[id]||st(id).job||{})}; const T=document.getElementById("mkT_"+id), Y=document.getElementById("mkY_"+id), N=document.getElementById("mkN_"+id); if(T) pj.time=T.value; if(Y) pj.type=Y.value; if(N) pj.notes=N.value; return pj; };
+    if((v=g("data-mkdone"))){ const pj=grab(v); if(!pj.smNum) return; if(await post({op:"update",id:v,status:"assigned",job:pj})){ delete pickJob[v]; draw(); toast("✓ Marked assigned. Text the crew leader so they know Marketing is coming."); } return; }
+    if((v=g("data-mktext"))){ const s=st(v), pj=grab(v); const ph=crewPhone(pj.lead); const first=String(pj.lead||"").split(" ")[0]||"there";
+      const msg=`Hi ${first}, Marketing is stopping by your job${pj.customer?" for "+pj.customer:""} at ${pj.address} around ${pj.time||s.time} for about ${s.minutes||30} minutes to get ${String(s.content||"").toLowerCase()||"photo and video"} content. Please make sure everyone is in full uniform (hat, black or gray shorts) and the truck and trailer are clean. Thanks!`;
+      if(ph&&window.chiefPhoneLink&&window.chiefPhoneLink([ph],msg)){ post({op:"update",id:v,crewTold:true}).then(draw); toast("📱 Text ready in Phone Link"); }
+      else { try{ await navigator.clipboard.writeText(msg); toast(ph?"Text copied":"No phone for "+first+" in CHIEF: text copied, send it yourself"); }catch(x){ prompt("Text for "+first,msg); } } return; }
+    if((v=g("data-mkcanceled"))){ if(await post({op:"update",id:v,status:"canceled"})){ draw(); } return; }
+    if((v=g("data-mkreopen"))){ if(await post({op:"update",id:v,status:"new"})){ draw(); } return; }
+    if((v=g("data-mkremove"))){ if(confirm("Remove this marketing request from CHIEF? (It doesn't cancel it with Marketing.)")&&await post({op:"remove",id:v})){ open=null; draw(); } return; } });
+  let was=false; const show=async()=>{ await load(); draw(); };
+  new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!was) show(); was=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
+  [700,2500].forEach(ms=>setTimeout(()=>{ if(sec.classList.contains("on")){ was=true; show(); } },ms));
+  setInterval(()=>{ if(sec.classList.contains("on")&&!pasting&&!Object.keys(pickJob).length) show(); },120000);
+})();
+</script>
+<style id="mktCss">
+#pg-marketing .mk-bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}#pg-marketing .mk-bar span{color:#52525b;font-weight:700;font-size:13.5px}
+#pg-marketing .mk-btn{display:inline-block;border:1px solid #d4d0d0;background:#fff;color:#191717;border-radius:999px;padding:7px 14px;font:800 13.5px Inter,system-ui,sans-serif;cursor:pointer;text-decoration:none}
+#pg-marketing .mk-btn.pri{background:#0b2a5b;border-color:#0b2a5b;color:#fff}#pg-marketing .mk-btn.ghost{background:#f4f2f2;color:#52525b}
+#pg-marketing .mk-paste{background:#fff;border:1px solid #e7e4e4;border-radius:14px;padding:12px;margin-bottom:12px}#pg-marketing .mk-paste textarea{width:100%;min-height:160px;border:1px solid #dad6d6;border-radius:10px;padding:10px;font:500 13px Inter,system-ui,sans-serif;box-sizing:border-box}
+#pg-marketing .mk-card{background:#fff;border:1px solid #e7e4e4;border-left:6px solid #e10600;border-radius:14px;margin-bottom:10px;color:#191717}
+#pg-marketing .mk-card.s-assigned{border-left-color:#16a34a}#pg-marketing .mk-card.s-canceled{border-left-color:#a1a1aa;opacity:.8}
+#pg-marketing .mk-top{display:flex;justify-content:space-between;gap:10px;padding:14px 16px;cursor:pointer}
+#pg-marketing .mk-when{font-size:18px;font-weight:900}#pg-marketing .mk-what{font-size:14px;font-weight:700;margin-top:3px}#pg-marketing .mk-ins{font-size:13.5px;color:#3f3f46;margin-top:4px;font-style:italic}
+#pg-marketing .mk-b{align-self:flex-start;white-space:nowrap;border-radius:999px;padding:3px 10px;font-weight:800;font-size:12.5px}
+#pg-marketing .mk-b.new{background:#fdf1e1;color:#b45309}#pg-marketing .mk-b.ok{background:#ecfdf3;color:#166534}#pg-marketing .mk-b.x,#pg-marketing .mk-b.old{background:#efeded;color:#52525b}
+#pg-marketing .mk-body{padding:0 16px 14px}
+#pg-marketing .mk-h{font-size:12px;font-weight:800;letter-spacing:.06em;color:#52525b;margin:14px 0 8px;text-transform:uppercase}#pg-marketing .mk-h small{text-transform:none;letter-spacing:0;font-weight:600}
+#pg-marketing .mk-job{display:flex;justify-content:space-between;gap:10px;align-items:center;border:1px solid #e7e4e4;border-radius:12px;padding:10px 12px;margin-bottom:8px}#pg-marketing .mk-job.on{border:2px solid #16a34a}
+#pg-marketing .mk-job small{color:#52525b}#pg-marketing .mk-ja{font-size:13px;color:#3f3f46;margin-top:3px}
+#pg-marketing .mk-why{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}#pg-marketing .mk-why span{background:#eef2ff;color:#1e3a8a;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:700}
+#pg-marketing .mk-assign,#pg-marketing .mk-cancel{border-top:1px dashed #e4e1e1;margin-top:10px;padding-top:4px}
+#pg-marketing .mk-f{display:grid;grid-template-columns:200px 1fr auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid #f2f0f0}
+#pg-marketing .mk-f span{font-size:12.5px;font-weight:700;color:#52525b}#pg-marketing .mk-f input,#pg-marketing .mk-f textarea{border:1px solid #dad6d6;border-radius:8px;padding:6px 8px;font:600 13.5px Inter,system-ui,sans-serif}#pg-marketing .mk-f textarea{min-height:56px}
+#pg-marketing .mk-copy{border:1px solid #d4d0d0;background:#f6f4f4;border-radius:8px;padding:4px 10px;font-weight:800;font-size:12px;cursor:pointer}
+#pg-marketing .mk-reason{display:flex;gap:10px;justify-content:space-between;align-items:center;font-size:13.5px;padding:6px 0;border-bottom:1px solid #f2f0f0}
+#pg-marketing .mk-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#pg-marketing .mk-sum{background:#ecfdf3;color:#166534;border-radius:10px;padding:8px 12px;font-size:13.5px;margin-top:4px}
+#pg-marketing .mk-empty{background:#fff;border:1px solid #e7e4e4;border-radius:12px;padding:12px 14px;color:#52525b;font-size:13.5px}
+#pg-marketing .mk-old{border:0;background:none;font-weight:800;color:#52525b;margin:10px 0;cursor:pointer}
+@media(max-width:700px){#pg-marketing .mk-f{grid-template-columns:1fr auto}#pg-marketing .mk-f span{grid-column:1/-1}}
+</style>
 <script id="otTabsJs">
 // Out-of-Town Jobs, laid out like the Fleet App's page: Trips · Hotels · Map. Hotels = hotels and motels within 20 miles of where
 // each trip ends (OpenStreetMap), plus the hotel the Fleet App booked. The map shows each trip's route, its label and the hotels.
@@ -13182,9 +13306,10 @@ html.wht body #pg-certs .ce-card input[type=color]{filter:invert(1) hue-rotate(1
   const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const dl=d=>{ try{ return new Date(d+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric"}); }catch(e){ return d; } };
   const tel=p=>String(p||"").replace(/[^\d+]/g,"");
-  async function load(force){ if(!force&&H&&Date.now()-at<5*60e3) return; try{ H=await api("/api/ot-hotels"); at=Date.now(); }catch(e){ H=H||{trips:[],errors:[String(e.message||e)]}; } }
+  async function load(force){ if(!force&&H&&Date.now()-at<5*60e3) return; try{ [H]=await Promise.all([api("/api/ot-hotels"),otp()]); at=Date.now(); }catch(e){ H=H||{trips:[],errors:[String(e.message||e)]}; } }
   const fleetBooked=t=>{ const f=(window.__FT||{})[t.base]; return f&&!f.deleted&&(f.hotel||((f.hotels||[])[0]))||null; };
-  const picked=t=>((state.otHotelPick||{})[t.base])||null;
+  let OTP={picks:{},saved:[]}; const otp=async(body)=>{ try{ OTP=await api("/api/ot-picks",body?{method:"POST",body}:undefined)||OTP; }catch(e){ try{ toast("Couldn't save: "+(e.message||"offline")); }catch(x){} } return OTP; };
+  const picked=t=>(OTP.picks||{})[t.base]||null;
   const booked=t=>fleetBooked(t)||picked(t);
   let sel=null, rad=(()=>{ try{ const v=+localStorage.getItem("otRad"); return v>=1&&v<=50?v:15; }catch(e){ return 15; } })(), pq="", adding=false;
   const miles=(a,b)=>{ const R=3958.8,r=d=>d*Math.PI/180,dl=r(b[0]-a[0]),dn=r(b[1]-a[1]); const x=Math.sin(dl/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dn/2)**2; return Math.round(2*R*Math.asin(Math.sqrt(x))*10)/10; };
@@ -13197,11 +13322,11 @@ html.wht body #pg-certs .ce-card input[type=color]{filter:invert(1) hue-rotate(1
     const days=[]; J.forEach(j=>{ if(!days.some(d=>d.date===j.date)) days.push({date:j.date,type:j.type||"Move",city:town(/unload|deliver/i.test(j.type||"")?(j.toCity||j.to):(j.fromCity||j.from))}); });
     const crew=[...new Set(J.flatMap(j=>[j.lead,j.lead2]).filter(Boolean))], units=[...new Set(J.flatMap(j=>[j.truck,j.truck2,...(j.more||[]).map(m=>m&&m.truck)]).filter(Boolean))];
     const fb=fleetBooked(t), pk=picked(t), place=town(t.to), q2=pq.toLowerCase();
-    const saved=(state.savedHotels||[]).map(h=>({...h,miles:t.b&&h.lat?miles(t.b,[h.lat,h.lon]):null})).filter(h=>h.miles!=null&&h.miles<=50).sort((a,b)=>a.miles-b.miles);
+    const saved=(OTP.saved||[]).map(h=>({...h,miles:t.b&&h.lat?miles(t.b,[h.lat,h.lon]):null})).filter(h=>h.miles!=null&&h.miles<=50).sort((a,b)=>a.miles-b.miles);
     const other=(t.hotels||[]).filter(h=>h.miles<=rad&&(!q2||(h.name+" "+(h.address||"")+" "+(h.brand||"")).toLowerCase().includes(q2)));
     const isPick=h=>pk&&pk.name===h.name&&(pk.address||"")===(h.address||"");
     const hc=(h,i,src)=>`<div class="otp-h ${isPick(h)?"on":""}"><div><b>${E(h.name)}</b>${h.brand&&!h.name.includes(h.brand)?` <small>${E(h.brand)}</small>`:""}<div class="otp-ha">${E(h.address||"")}${h.miles!=null?` · ${h.miles} mi`:""}${h.note?` · ${E(h.note)}`:""}</div><div class="otp-hl">${hLinks(h,t)}</div></div>
-      <div class="otp-hb">${isPick(h)?`<span class="otp-picked">✓ Picked</span>`:`<button type="button" data-otph="${src}:${i}">Pick</button>`}${src==="o"&&!(state.savedHotels||[]).some(x=>x.name===h.name&&x.address===h.address)?`<button type="button" class="ghost" data-otsave="${i}" title="Save to your hotels">⭐ Save</button>`:""}${src==="s"?`<button type="button" class="ghost" data-otunsave="${E(h.id)}" title="Remove from your hotels">✕</button>`:""}</div></div>`;
+      <div class="otp-hb">${isPick(h)?`<span class="otp-picked">✓ Picked</span>`:`<button type="button" data-otph="${src}:${i}">Pick</button>`}${src==="o"&&!(OTP.saved||[]).some(x=>x.name===h.name&&x.address===h.address)?`<button type="button" class="ghost" data-otsave="${i}" title="Save to your hotels">⭐ Save</button>`:""}${src==="s"?`<button type="button" class="ghost" data-otunsave="${E(h.id)}" title="Remove from your hotels">✕</button>`:""}</div></div>`;
     return `<button type="button" class="otp-back" data-otback>← All trips</button>
       <div class="otp-trip"><div class="otp-top"><b>${E(t.customer)}</b><span class="ot-st">${(td=>t.start<=td&&t.end>=td?"In progress":"Upcoming")(new Date().toLocaleDateString("en-CA",{timeZone:"America/Chicago"}))}</span></div>
         <div class="otp-route">${E(t.from)} <span>→</span> <b>${E(t.to)}</b></div>
@@ -13225,7 +13350,7 @@ html.wht body #pg-certs .ce-card input[type=color]{filter:invert(1) hue-rotate(1
       ${adding?`<div class="otp-add"><input id="otaN" placeholder="Hotel name"><input id="otaA" placeholder="Address"><input id="otaP" placeholder="Phone"><input id="otaW" placeholder="Website (optional)"><input id="otaNote" placeholder="Note (rate, contact, parking for trailers…)">
         <div><button type="button" data-otaddsave>Save and pick for this trip</button> <button type="button" class="ghost" data-otaddx>Cancel</button></div></div>`
         :`<button type="button" class="otp-addbtn" data-otadd>＋ Add a hotel</button>`}`; }
-  function pickHotel(t,h){ state.otHotelPick=state.otHotelPick||{}; state.otHotelPick[t.base]={name:h.name,address:h.address||"",phone:h.phone||"",website:h.web||h.website||"",lat:h.lat||null,lng:h.lon||h.lng||null,miles:h.miles!=null?h.miles:null,note:h.note||"",at:Date.now()}; save(); try{ toast("🛏 "+h.name+" picked for "+t.customer); }catch(e){} }
+  async function pickHotel(t,h){ await otp({op:"pick",base:t.base,hotel:h}); sideView(); try{ toast("🛏 "+h.name+" picked for "+t.customer); }catch(e){} }
   function bar(){ let b=sec.querySelector(".ot-tabs"); if(!b){ b=document.createElement("div"); b.className="ot-tabs"; sec.querySelector(".pg-head").after(b); }
     const n=(H&&H.trips)||[], hn=n.reduce((t,x)=>t+((x.hotels||[]).length),0);
     const h=`<button data-ott="trips" class="${tab==="trips"?"on":""}">🚚 Trips <b>${n.length||""}</b></button><button data-ott="hotels" class="${tab==="hotels"?"on":""}">🛏 Hotels <b>${hn||""}</b></button><button data-ott="map" class="${tab==="map"?"on":""}">🗺 Map</button><button data-ott="refresh" class="rf">↻ Refresh</button>`;
@@ -13273,15 +13398,15 @@ html.wht body #pg-certs .ce-card input[type=color]{filter:invert(1) hue-rotate(1
     if(e.target.closest("[data-otback]")){ sel=null; adding=false; if(selLayer) selLayer.clearLayers(); sideView(); return; }
     const rb=e.target.closest("[data-otrad]"); if(rb){ rad=+rb.dataset.otrad; try{ localStorage.setItem("otRad",rad); }catch(x){} sideView(); focusSel(); return; }
     const t=T(); if(!t) return;
-    const ph=e.target.closest("[data-otph]"); if(ph){ const [src,i]=ph.dataset.otph.split(":"); const h=src==="s"?(state.savedHotels||[]).map(h=>({...h,miles:t.b&&h.lat?miles(t.b,[h.lat,h.lon]):null})).filter(h=>h.miles!=null&&h.miles<=50).sort((a,b)=>a.miles-b.miles)[+i]:(t.hotels||[])[+i]; if(h){ pickHotel(t,h); sideView(); } return; }
-    const sv=e.target.closest("[data-otsave]"); if(sv){ const h=(t.hotels||[])[+sv.dataset.otsave]; if(h){ (state.savedHotels=state.savedHotels||[]).push({id:"h"+Date.now(),name:h.name,brand:h.brand||"",address:h.address||"",phone:h.phone||"",web:h.web||"",lat:h.lat,lon:h.lon,kind:h.kind||"hotel"}); save(); sideView(); try{ toast("⭐ Saved to your hotels"); }catch(x){} } return; }
-    const us=e.target.closest("[data-otunsave]"); if(us){ state.savedHotels=(state.savedHotels||[]).filter(h=>h.id!==us.dataset.otunsave); save(); sideView(); return; }
-    if(e.target.closest("[data-otunpick]")){ if(state.otHotelPick) delete state.otHotelPick[t.base]; save(); sideView(); return; }
+    const ph=e.target.closest("[data-otph]"); if(ph){ const [src,i]=ph.dataset.otph.split(":"); const h=src==="s"?(OTP.saved||[]).map(h=>({...h,miles:t.b&&h.lat?miles(t.b,[h.lat,h.lon]):null})).filter(h=>h.miles!=null&&h.miles<=50).sort((a,b)=>a.miles-b.miles)[+i]:(t.hotels||[])[+i]; if(h) pickHotel(t,h); return; }
+    const sv=e.target.closest("[data-otsave]"); if(sv){ const h=(t.hotels||[])[+sv.dataset.otsave]; if(h){ otp({op:"save",hotel:h}).then(()=>{ sideView(); try{ toast("⭐ Saved to your hotels"); }catch(x){} }); } return; }
+    const us=e.target.closest("[data-otunsave]"); if(us){ otp({op:"unsave",id:us.dataset.otunsave}).then(sideView); return; }
+    if(e.target.closest("[data-otunpick]")){ otp({op:"unpick",base:t.base}).then(sideView); return; }
     if(e.target.closest("[data-otadd]")){ adding=true; sideView(); const n=document.getElementById("otaN"); if(n) n.focus(); return; }
     if(e.target.closest("[data-otaddx]")){ adding=false; sideView(); return; }
     if(e.target.closest("[data-otaddsave]")){ const v=id=>((document.getElementById(id)||{}).value||"").trim(); const name=v("otaN"); if(!name){ try{ toast("Add the hotel's name"); }catch(x){} return; }
       const h={id:"h"+Date.now(),name,address:v("otaA"),phone:v("otaP"),web:v("otaW"),note:v("otaNote"),lat:t.b?t.b[0]:null,lon:t.b?t.b[1]:null,kind:"hotel",added:true};
-      (state.savedHotels=state.savedHotels||[]).push(h); adding=false; pickHotel(t,{...h,miles:null}); sideView(); return; }
+      adding=false; otp({op:"save",hotel:h}).then(()=>pickHotel(t,{...h,miles:null})); return; }
     const oc=e.target.closest("[data-otcard]"); if(oc){ tab="trips"; try{ localStorage.setItem("otTab",tab); }catch(x){} show().then(()=>{ const c=[...sec.querySelectorAll(".ot-card")].find(c=>{ const n=c.querySelector(".ot-name small"); return n&&n.textContent.replace(/\D/g,"").startsWith(oc.dataset.otcard); }); if(c){ c.scrollIntoView({behavior:"smooth",block:"center"}); c.style.outline="3px solid #7c3aed"; setTimeout(()=>c.style.outline="",2500); } }); return; } });
   let selLayer=null;
   function focusSel(){ if(!map||!H) return; const t=(H.trips||[]).find(x=>x.base===sel); if(!t||!t.b) return; if(!selLayer) selLayer=L.layerGroup().addTo(map); selLayer.clearLayers();
