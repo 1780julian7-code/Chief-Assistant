@@ -92,8 +92,9 @@ export default async (req, context) => {
     for (const t of Object.values(trips)) { if (!t.b) continue; const ck = key(t.to);
       if (!cache[ck] || Date.now() - cache[ck].at > 14 * 864e5) { if (looked >= 3) continue; looked++;
         try { const q = `[out:json][timeout:25];(node["tourism"~"^(hotel|motel)$"](around:32187,${t.b[0]},${t.b[1]});way["tourism"~"^(hotel|motel)$"](around:32187,${t.b[0]},${t.b[1]}););out center tags 80;`;
-          const r = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "CHIEF-dispatch/1.0 (Firehouse Movers)" }, body: "data=" + encodeURIComponent(q) });
-          if (!r.ok) { errors.push("hotel search " + r.status); continue; }
+          let r = null; for (const u of ["https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass-api.de/api/interpreter"]) {
+            try { r = await fetch(u, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "CHIEF-dispatch/1.0 (Firehouse Movers)" }, body: "data=" + encodeURIComponent(q) }); if (r.ok) break; errors.push(u.split("/")[2] + " " + r.status); } catch (e) { errors.push(u.split("/")[2] + " failed"); } r = null; }
+          if (!r) continue;
           const d = await r.json(); const L = (d.elements || []).map((e) => { const g = e.tags || {}, la = e.lat != null ? e.lat : e.center && e.center.lat, lo = e.lon != null ? e.lon : e.center && e.center.lon; if (la == null || !g.name) return null;
             const addr = [g["addr:housenumber"] && g["addr:street"] ? g["addr:housenumber"] + " " + g["addr:street"] : g["addr:street"], g["addr:city"], g["addr:state"], g["addr:postcode"]].filter(Boolean).join(", ");
             return { name: g.name, kind: g.tourism, brand: g.brand || "", lat: la, lon: lo, address: addr, phone: g.phone || g["contact:phone"] || "", web: g.website || g["contact:website"] || "", stars: g.stars || "" }; }).filter(Boolean);
