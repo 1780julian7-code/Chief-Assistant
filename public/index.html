@@ -10763,8 +10763,12 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
     safety:{label:"🦺 Safety", sub:"Safety First · Recognition", seal:"Safety First", text:n=>`In recognition of ${n.together?"your crew's":"your"} commitment to working safely, every day, on every job. Thank you for looking out for your crew, our customers and our equipment.`},
     lead:{label:"🚚 Crew lead", sub:"Leadership · Outstanding Crew Lead", seal:"Top Crew Lead", text:n=>`In recognition of outstanding leadership. You run a crew that shows up ready, works hard and takes care of every customer, and you set the example for everyone around you. Thank you for leading the way.`},
     month:{label:"🏆 Employee of the month", sub:"Employee of the Month", seal:"Employee of the Month", text:n=>`In recognition of ${n.together?"your crew's":"your"} hard work, attitude and dedication this month. You make Firehouse Movers better every day. Thank you!`},
-    custom:{label:"✏️ Anything else", sub:"Recognition", seal:"Thank You", text:n=>`In recognition of your hard work and dedication to Firehouse Movers. Thank you!`}
+    custom:{label:"✏️ Anything else", sub:"Recognition", seal:"Thank You", text:n=>`In recognition of your hard work and dedication to Firehouse Movers. Thank you!`},
+    blank:{label:"📝 Start from blank (my own)", sub:"", seal:"Firehouse", text:n=>``, title:"Certificate", nostats:true}
   };
+  const THEMES={red:{label:"🔥 Firehouse red",color:"#C8102E",trim:"#B8862B",bg:"#FBF8F2",ink:"#1A1A1E"},rwb:{label:"🇺🇸 Red, white & blue",color:"#0B2A5B",trim:"#C8102E",bg:"#FFFFFF",ink:"#0B1B33"},navy:{label:"⚓ Navy & gold",color:"#0B2A5B",trim:"#B8862B",bg:"#FBF8F2",ink:"#14213D"},black:{label:"🖤 Black & gold",color:"#111111",trim:"#C9A227",bg:"#FFFDF6",ink:"#111111"},green:{label:"🌲 Green",color:"#166534",trim:"#B8862B",bg:"#F7FBF5",ink:"#14281C"}};
+  let DS=(()=>{ try{ return JSON.parse(localStorage.getItem("ceDesign")||"null")||null; }catch(e){ return null; } })()||{color:"#C8102E",trim:"#B8862B",bg:"#FBF8F2",ink:"#1A1A1E",font:"classic",bold:false};
+  const saveDS=()=>{ try{ localStorage.setItem("ceDesign",JSON.stringify(DS)); }catch(e){} };
   let D=null, I={}, type="inspect", who=[], together=false, days=30, f=null, pv=0, saving=false;
   const people=()=>{ try{ return D&&window.progressCompute?window.progressCompute(D):[]; }catch(e){ return []; } };
   async function load(){ if(typeof PASS!=="undefined"&&!PASS){ setTimeout(load,3000); return; }
@@ -10782,33 +10786,34 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
     if(type==="noclaims") return [[String(jobs),"Jobs worked"],[String(claims),"Claims"],[days+"","Days"]];
     return [[String(jobs),"Jobs worked"],[String(five),"Five-star reviews"],[String(claims),"Claims"]]; }
   function fill(){ const T=TYPES[type], names=who.length?who:["Employee name"];
-    f={ title:"Certificate of Recognition", sub:T.sub, names:together||names.length===1?[names.join(" & ")]:names.slice(), text:T.text({together:together&&names.length>1}), seal:T.seal, year:String(new Date().getFullYear()), signer:(state.settings&&state.settings.name)||"Julian Hernandez", signerTitle:"Dispatch", date:today(), color:"#C8102E",
-      stats:who.length?(together?[statsFor(who)]:who.map(n=>statsFor([n]))):[statsFor([])] }; pv=0; }
-  function certHtml(i){ const name=f.names[i]||f.names[0], st=f.stats[i]||f.stats[0]||[], c=f.color;
-    return `<div class="cert" style="width:1056px;height:816px;box-sizing:border-box;padding:28px;background:#FBF8F2;font-family:Inter,Arial,sans-serif;color:#1A1A1E;page-break-after:always">
-      <div style="width:100%;height:100%;box-sizing:border-box;border:6px solid ${c};padding:8px"><div style="width:100%;height:100%;box-sizing:border-box;border:1.5px solid #B8862B;padding:26px 64px 28px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px">
-      <div style="display:flex;align-items:center;gap:18px"><div style="width:90px;height:2px;background:#B8862B"></div><img src="${LOGO}" alt="Firehouse Movers" style="width:84px;height:84px;display:block"><div style="width:90px;height:2px;background:#B8862B"></div></div>
-      <div style="margin-top:2px;font-family:'Cormorant Garamond',Georgia,serif;font-weight:700;font-size:54px;line-height:1.05">${E(f.title)}</div>
-      <div style="font-size:13px;font-weight:800;letter-spacing:3.5px;text-transform:uppercase;color:#8A6214">${E(f.sub)}</div>
-      <div style="margin-top:6px;font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-weight:600;font-size:22px;color:#d9d9dd">Proudly presented to</div>
-      <div style="font-family:'Cormorant Garamond',Georgia,serif;font-weight:700;font-size:${name.length>30?46:60}px;line-height:1.05;color:${c}">${E(name)}</div>
-      <div style="width:420px;height:1.5px;background:#B8862B;margin:4px 0 2px"></div>
-      <div style="margin-top:4px;max-width:760px;font-size:17px;line-height:1.55;color:#2A2A30">${E(f.text)}</div>
-      ${st.filter(s=>s[0]||s[1]).length?`<div style="display:flex;gap:14px;margin-top:10px">${st.filter(s=>s[0]||s[1]).map(s=>`<div style="width:170px;box-sizing:border-box;padding:10px 12px;border:1px solid #E7DCC6;border-radius:10px;background:#fff"><div style="font-family:'Bebas Neue',Arial,sans-serif;font-size:36px;line-height:1;color:${c}">${E(s[0])}</div><div style="font-size:12px;font-weight:600;color:#d9d9dd;margin-top:3px">${E(s[1])}</div></div>`).join("")}</div>`:""}
+    f={ title:T.title||"Certificate of Recognition", sub:T.sub, names:together||names.length===1?[names.join(" & ")]:names.slice(), text:T.text({together:together&&names.length>1}), seal:T.seal, year:String(new Date().getFullYear()), signer:(state.settings&&state.settings.name)||"Julian Hernandez", signerTitle:"Dispatch", date:today(), color:DS.color, trim:DS.trim, bg:DS.bg, ink:DS.ink, font:DS.font, bold:!!DS.bold,
+      stats:T.nostats?[[]]:who.length?(together?[statsFor(who)]:who.map(n=>statsFor([n]))):[statsFor([])] }; pv=0; }
+  function certHtml(i){ const name=f.names[i]||f.names[0], st=f.stats[i]||f.stats[0]||[], c=f.color||"#C8102E", gd=f.trim||"#B8862B", bg=f.bg||"#FBF8F2", ink=f.ink||"#1A1A1E", mu=ink+"cc", B=f.bold?800:null;
+    const HF=f.font==="modern"?"Inter,Arial,sans-serif":f.font==="block"?"'Bebas Neue',Impact,Arial,sans-serif":f.font==="script"?"'Great Vibes','Cormorant Garamond',cursive":"'Cormorant Garamond',Georgia,serif";
+    return `<div class="cert" style="width:1056px;height:816px;box-sizing:border-box;padding:28px;background:${bg};font-family:Inter,Arial,sans-serif;color:${ink};page-break-after:always${f.bold?";font-weight:700":""}">
+      <div style="width:100%;height:100%;box-sizing:border-box;border:6px solid ${c};padding:8px"><div style="width:100%;height:100%;box-sizing:border-box;border:1.5px solid ${gd};padding:26px 64px 28px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px">
+      <div style="display:flex;align-items:center;gap:18px"><div style="width:90px;height:2px;background:${gd}"></div><img src="${LOGO}" alt="Firehouse Movers" style="width:84px;height:84px;display:block"><div style="width:90px;height:2px;background:${gd}"></div></div>
+      <div style="margin-top:2px;font-family:${HF};font-weight:700;font-size:${f.font==="block"?64:54}px;line-height:1.05;color:${ink}">${E(f.title)}</div>
+      <div style="font-size:13px;font-weight:800;letter-spacing:3.5px;text-transform:uppercase;color:${gd}">${E(f.sub)}</div>
+      <div style="margin-top:6px;font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-weight:${B||600};font-size:22px;color:${mu}">Proudly presented to</div>
+      <div style="font-family:${HF};font-weight:700;font-size:${name.length>30?46:(f.font==="block"?70:60)}px;line-height:1.05;color:${c}">${E(name)}</div>
+      <div style="width:420px;height:1.5px;background:${gd};margin:4px 0 2px"></div>
+      <div style="margin-top:4px;max-width:760px;font-size:${f.bold?18:17}px;line-height:1.55;color:${ink};font-weight:${B||400}">${E(f.text)}</div>
+      ${st.filter(s=>s[0]||s[1]).length?`<div style="display:flex;gap:14px;margin-top:10px">${st.filter(s=>s[0]||s[1]).map(s=>`<div style="width:170px;box-sizing:border-box;padding:10px 12px;border:1.5px solid ${gd};border-radius:10px;background:#fff"><div style="font-family:'Bebas Neue',Arial,sans-serif;font-size:36px;line-height:1;color:${c}">${E(s[0])}</div><div style="font-size:12px;font-weight:${B||700};color:#33333a;margin-top:3px">${E(s[1])}</div></div>`).join("")}</div>`:""}
       <div style="display:flex;align-items:flex-end;justify-content:space-between;width:100%;margin-top:auto">
-        <div style="width:260px;text-align:center"><div style="height:24px"></div><div style="height:1.5px;background:#33333a"></div><div style="font-size:13px;font-weight:800;margin-top:6px">${E(f.signer)}</div><div style="font-size:12px;color:#d9d9dd">${E(f.signerTitle)}</div></div>
-        <div style="width:118px;height:118px;border-radius:50%;background:#B8862B;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 4px #FBF8F2,0 0 0 6px #B8862B"><div style="width:98px;height:98px;border-radius:50%;border:1.5px dashed #FBF3DF;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center">
+        <div style="width:260px;text-align:center"><div style="height:24px"></div><div style="height:1.5px;background:${ink}"></div><div style="font-size:14px;font-weight:800;margin-top:6px;color:${ink}">${E(f.signer)}</div><div style="font-size:12px;color:${mu};font-weight:${B||600}">${E(f.signerTitle)}</div></div>
+        <div style="width:118px;height:118px;border-radius:50%;background:${gd};display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 4px ${bg},0 0 0 6px ${gd}"><div style="width:98px;height:98px;border-radius:50%;border:1.5px dashed #FBF3DF;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg>
           <div style="font-family:'Bebas Neue',Arial,sans-serif;font-size:${f.seal.length>14?12:15}px;letter-spacing:1px;line-height:1.05;margin-top:3px;max-width:86px">${E(f.seal)}</div><div style="font-size:10px;font-weight:800;letter-spacing:1.5px">${E(f.year)}</div></div></div>
-        <div style="width:260px;text-align:center"><div style="height:24px"></div><div style="height:1.5px;background:#33333a"></div><div style="font-size:13px;font-weight:800;margin-top:6px">${E(f.date)}</div><div style="font-size:12px;color:#d9d9dd">Date</div></div>
+        <div style="width:260px;text-align:center"><div style="height:24px"></div><div style="height:1.5px;background:${ink}"></div><div style="font-size:14px;font-weight:800;margin-top:6px;color:${ink}">${E(f.date)}</div><div style="font-size:12px;color:${mu};font-weight:${B||600}">Date</div></div>
       </div></div></div></div>`; }
   const LOGO=location.origin+"/fh-logo.png"; // the Firehouse Movers logo
-  const FONTS=`<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">`;
+  const FONTS=`<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Great+Vibes&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">`;
   function printAll(){ const w=window.open("","_blank"); if(!w){ toast("Allow pop-ups for CHIEF to print"); return; }
     w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Certificate${f.names.length>1?"s":""} — ${E(f.names.join(", "))}</title>${FONTS}<style>@page{size:11in 8.5in;margin:0}body{margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}.cert:last-child{page-break-after:auto!important}</style></head><body>${f.names.map((_,i)=>certHtml(i)).join("")}<script>document.fonts.ready.then(()=>setTimeout(()=>window.print(),300))<\/script></body></html>`); w.document.close(); }
   async function saveToFolders(){ if(!who.length){ toast("Pick who it's for first"); return; } saving=true; paint(); let n=0;
     const targets=together?who.map(nm=>({nm,i:0})):who.map((nm,i)=>({nm,i}));
-    for(const t of targets){ try{ await api("/api/progress",{method:"POST",body:{person:t.nm,by:(state.settings&&state.settings.name)||"Dispatch",cert:{type,title:f.title,sub:f.sub,name:f.names[t.i]||f.names[0],text:f.text,seal:f.seal,year:f.year,stats:f.stats[t.i]||f.stats[0],signer:f.signer,signerTitle:f.signerTitle,date:f.date,color:f.color}}}); n++; }catch(e){} }
+    for(const t of targets){ try{ await api("/api/progress",{method:"POST",body:{person:t.nm,by:(state.settings&&state.settings.name)||"Dispatch",cert:{type,title:f.title,sub:f.sub,name:f.names[t.i]||f.names[0],text:f.text,seal:f.seal,year:f.year,stats:f.stats[t.i]||f.stats[0],signer:f.signer,signerTitle:f.signerTitle,date:f.date,color:f.color,trim:f.trim,bg:f.bg,ink:f.ink,font:f.font,bold:f.bold}}}); n++; }catch(e){} }
     saving=false; toast(n?`🏅 Saved to ${n} folder${n>1?"s":""} in Crew Progress`:"Couldn't save, try again"); await load(); }
   window.chiefCertFor=(names,t)=>{ who=[].concat(names||[]); if(t&&TYPES[t]) type=t; together=false; fill(); if(window.proRoute) window.proRoute("certs"); else location.hash="certs"; paint(); };
   window.chiefCertPrint=(c)=>{ const keep=f; f={...c,names:[c.name],stats:[c.stats||[]]}; printAll(); f=keep; };
@@ -10823,7 +10828,13 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
         <input id="ceWho" list="cePeople" placeholder="Type a name and press Enter (add as many as you like)"><datalist id="cePeople">${ps.map(n=>`<option value="${E(n)}">`).join("")}</datalist>
         <div class="who">${who.map((n,i)=>`<span>${E(n)}<button data-cerm="${i}" aria-label="Remove ${E(n)}">✕</button></span>`).join("")}</div>
         ${who.length>1?`<label style="text-transform:none;letter-spacing:0;font-size:13px;color:#191717;display:flex;gap:8px;align-items:center"><input type="checkbox" id="ceTog" ${together?"checked":""} style="width:auto"> One certificate for the crew together (otherwise one each)</label>`:""}</div>
-      <div class="ce-card" style="margin-top:12px"><h3>3 · The words</h3>
+      <div class="ce-card" style="margin-top:12px"><h3>3 · Colors & look</h3>
+        <div class="types">${Object.entries(THEMES).map(([k,t])=>`<button data-cetheme="${k}" class="${f.color===t.color&&f.trim===t.trim&&f.bg===t.bg?"on":""}">${t.label}</button>`).join("")}</div>
+        <div class="ce-colors">${[["color","Main color (border & name)"],["trim","Trim & seal"],["bg","Background"],["ink","Letters"]].map(([k,l])=>`<label class="ce-col"><input type="color" data-cedes="${k}" value="${E(f[k])}"><span>${l}</span></label>`).join("")}</div>
+        <div class="row"><div><label>Lettering</label><select data-cedes="font">${[["classic","Classic (elegant)"],["modern","Modern (clean)"],["block","Big block letters"],["script","Script (fancy)"]].map(([v,l])=>`<option value="${v}" ${f.font===v?"selected":""}>${l}</option>`).join("")}</select></div>
+        <div><label>&nbsp;</label><label style="text-transform:none;letter-spacing:0;font-size:14px;font-weight:800;display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" data-cedes="bold" ${f.bold?"checked":""} style="width:auto"> <b>Bold letters</b></label></div></div>
+        <div class="hint">Your colors and lettering are remembered for the next certificate.</div></div>
+      <div class="ce-card" style="margin-top:12px"><h3>4 · The words</h3>
         <label>Title</label><input data-cef="title" value="${E(f.title)}">
         <label>Line under the title</label><input data-cef="sub" value="${E(f.sub)}">
         ${f.names.map((n,i)=>`<label>Name${f.names.length>1?" "+(i+1):""}</label><input data-cen="${i}" value="${E(n)}">`).join("")}
@@ -10831,7 +10842,7 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
         <label>Numbers${f.stats.length>1?" — "+E(f.names[pv]||""):""} (leave blank to hide)</label><div class="stats">${[0,1,2].map(j=>`<input data-ces="${j}|0" value="${E((st[j]||[])[0]||"")}" placeholder="26"><input data-ces="${j}|1" value="${E((st[j]||[])[1]||"")}" placeholder="Inspections completed">`).join("")}</div>
         <div class="row"><div><label>Seal</label><input data-cef="seal" value="${E(f.seal)}"></div><div><label>Year</label><input data-cef="year" value="${E(f.year)}"></div></div>
         <div class="row"><div><label>Signed by</label><input data-cef="signer" value="${E(f.signer)}"></div><div><label>Their title</label><input data-cef="signerTitle" value="${E(f.signerTitle)}"></div></div>
-        <div class="row"><div><label>Date</label><input data-cef="date" value="${E(f.date)}"></div><div><label>Color</label><input type="color" data-cef="color" value="${E(f.color)}" style="height:38px;padding:3px"></div></div>
+        <label>Date</label><input data-cef="date" value="${E(f.date)}">
         <div class="acts"><button data-ceprint>🖨 Print / save as PDF${f.names.length>1?" ("+f.names.length+")":""}</button><button class="lite" data-cesave>${saving?"Saving…":"🏅 Save to their folder"}</button><button class="lite" data-cereset>↺ Refill from CHIEF</button></div>
         <div class="hint">Numbers fill in from CHIEF (inspections from the Fleet App, reviews and claims from Crew Progress). Change any word before printing.</div></div>
       ${hist.length?`<div class="ce-card" style="margin-top:12px"><h3>Given lately</h3><div class="hist">${hist.map(({p,c})=>`<div><span><b>${E(c.name||p.name)}</b> · ${E(c.sub||c.title)} · ${E(c.date||"")}</span><button data-cereprint="${E(p.key)}|${E(c.id)}">🖨 Reprint</button></div>`).join("")}</div></div>`:""}
@@ -10843,7 +10854,9 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
   addEventListener("resize",()=>{ if(sec.classList.contains("on")) scale(); });
   if(!document.getElementById("ceFonts")) document.head.insertAdjacentHTML("beforeend",FONTS.replace("<link","<link id=\"ceFonts\""));
   const addWho=()=>{ const i=document.getElementById("ceWho"); const v=(i&&i.value||"").trim(); if(!v) return; v.split(/\s*,\s*|\s+&\s+/).filter(Boolean).forEach(n=>{ if(!who.some(x=>same(x,n))) who.push(n); }); fill(); paint(); const j=document.getElementById("ceWho"); if(j) j.focus(); };
-  sec.addEventListener("click",e=>{ const t=e.target.closest("[data-cet]"); if(t){ type=t.dataset.cet; fill(); paint(); return; }
+  const setDes=(k,v)=>{ f[k]=v; DS[k]=v; saveDS(); };
+  sec.addEventListener("click",e=>{ const th=e.target.closest("[data-cetheme]"); if(th){ const T=THEMES[th.dataset.cetheme]; ["color","trim","bg","ink"].forEach(k=>setDes(k,T[k])); paint(); return; }
+    const t=e.target.closest("[data-cet]"); if(t){ type=t.dataset.cet; fill(); paint(); return; }
     const r=e.target.closest("[data-cerm]"); if(r){ who.splice(+r.dataset.cerm,1); fill(); paint(); return; }
     const v=e.target.closest("[data-cepv]"); if(v){ pv=+v.dataset.cepv; paint(); return; }
     if(e.target.closest("[data-ceprint]")) return printAll();
@@ -10851,8 +10864,9 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
     if(e.target.closest("[data-cereset]")){ fill(); paint(); return; }
     const rp=e.target.closest("[data-cereprint]"); if(rp){ const [k,id]=rp.dataset.cereprint.split("|"); const p=people().find(x=>x.key===k); const c=p&&((p.file&&p.file.certs)||[]).find(x=>x.id===id); if(c) window.chiefCertPrint(c); } });
   sec.addEventListener("keydown",e=>{ if(e.target.id==="ceWho"&&e.key==="Enter"){ e.preventDefault(); addWho(); } });
-  sec.addEventListener("change",e=>{ if(e.target.id==="ceWho"){ addWho(); return; } if(e.target.id==="ceDays"){ days=+e.target.value; f=null; load(); return; } if(e.target.id==="ceTog"){ together=e.target.checked; fill(); paint(); return; } if(e.target.dataset.cef==="color"){ f.color=e.target.value; paint(); } });
+  sec.addEventListener("change",e=>{ if(e.target.id==="ceWho"){ addWho(); return; } if(e.target.id==="ceDays"){ days=+e.target.value; f=null; load(); return; } if(e.target.id==="ceTog"){ together=e.target.checked; fill(); paint(); return; } if(e.target.dataset.cedes){ const k=e.target.dataset.cedes; setDes(k,k==="bold"?e.target.checked:e.target.value); paint(); } });
   sec.addEventListener("input",e=>{ const el=e.target; let changed=false;
+    if(el.dataset.cedes&&el.type==="color"){ setDes(el.dataset.cedes,el.value); changed=true; }
     if(el.dataset.cef&&el.dataset.cef!=="color"){ f[el.dataset.cef]=el.value; changed=true; }
     if(el.dataset.cen){ f.names[+el.dataset.cen]=el.value; changed=true; }
     if(el.dataset.ces){ const [j,k]=el.dataset.ces.split("|").map(Number), i=Math.min(pv,f.stats.length-1); f.stats[i]=f.stats[i]||[]; f.stats[i][j]=f.stats[i][j]||["",""]; f.stats[i][j][k]=el.value; changed=true; }
@@ -13133,6 +13147,11 @@ html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not
 #yardBig{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;cursor:zoom-out}
 #yardBig img{max-width:96vw;max-height:92vh;border-radius:10px}
 #yardBig span{position:absolute;top:16px;right:20px;color:#fff;font:800 15px Inter,system-ui,sans-serif}
+</style>
+<style id="ceDesignCss">
+#pg-certs .ce-colors{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+#pg-certs .ce-col{display:flex!important;align-items:center;gap:8px;text-transform:none!important;letter-spacing:0!important;font-size:13px!important;font-weight:700!important;margin:0!important}
+#pg-certs .ce-col input{width:44px!important;height:34px!important;padding:2px!important;border-radius:8px;flex:none}
 </style>
 </body>
 </html>
