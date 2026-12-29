@@ -6196,6 +6196,11 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
           if(u.fam.length>1){ const fam=u.fam.slice().sort((a,b)=>{ const ia=cr.findIndex(c=>truckCodes(a.truck).includes(c.truck)), ib=cr.findIndex(c=>truckCodes(b.truck).includes(c.truck)); return (ia<0?9:ia)-(ib<0?9:ib); });
             fam.forEach((x,i)=>{ const c=cr[Math.min(i,cr.length-1)]; x.truck=c.truck; x.lead=c.lead; x.truck2=""; x.lead2=""; x.movers=movers.slice(); x.edited=Date.now(); if(x.customer||x.smNum) (x.log=x.log||[]).push({t:Date.now(),m:note}); }); }
           else applyCrew(u.fam[0],cr,movers,"",note,true); });
+        // the same job on the same day may still have a leftover copy from an older SmartMoving read showing the old crew
+        // (e.g. Eric still showing on Moreno's job): give those copies your crew too, so the old crew stops showing anywhere
+        if(!isNew){ const mine=new Set(g.ids||[]), edited=jobs().filter(x=>mine.has(x.id)&&x.smNum); const newest=Math.max(0,...edited.map(x=>+x.boardAt||0));
+          jobs().filter(x=>!mine.has(x.id) && x.smNum && edited.some(y=>y.smNum===x.smNum && y.date===x.date) && (!newest || (+x.boardAt||0) < newest-3*60000)).forEach(x=>{
+            if(cr.length===1) applyCrew(x,cr,movers,"",note,true); else { x.lead=cr[0].lead; x.truck=cr[0].truck; x.movers=movers.slice(); x.edited=Date.now(); (x.log=x.log||[]).push({t:Date.now(),m:note}); } }); }
         // crew type and that day's start
         cr.forEach(c=>c.lead&&setKind(c.lead,d.kind));
         const ct=d.ctime?((d.ctype||(d.kind==="llc"?"Start":"Meet"))+" @ "+from24(d.ctime)):"";
@@ -6248,7 +6253,7 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
     const timeLine=g=>{ const lv=leaveOf(g.crewTime,g.seat&&g.seat[0],dayK); return `<div class="cj-time"><span>🕕 ${E(String(g.crewTime||"").replace(/\s*@\s*/," "))}${lv?` · out by ${E(lv.byS)}`:""}</span>${leaveBadge(lv&&lv.cls!=="wait"?lv:null)}</div>`; };
     const crewHead=g=>(g.cr.length>1
       ?`<b><span class="cj-2t">${"🚚".repeat(Math.min(g.cr.length,4))} ${g.cr.length}-TRUCK CREW</span><span class="cj-pen">✎ Edit</span></b>${g.cr.map(c=>`<div class="cj-tr"><b>${E(c.truck||"Truck ?")}</b> · ${c.lead?E((g.crNames&&g.crNames[g.cr.indexOf(c)])||dn(c.lead)):`<span style="color:#fbbf24">no lead yet</span>`}</div>`).join("")}`
-      :`<b>${E(g.truck?g.truck+" · ":"")}${E(g.lead?(g.leadFull||dn(g.lead)):"No lead yet")}<span class="cj-pen">✎ Edit</span></b>`)+timeLine(g);
+      :`<b>${E(g.truck?g.truck+" · ":"")}${E(g.lead?(g.leadFull||dn(g.lead)):"No lead yet")}<span class="cj-pen">✎ Edit</span></b>`)+(g.units.some(u=>(u.fam||[]).some(x=>(x.customer||x.smNum)&&crewLocked(x)))?`<div class="cj-lock" title="You set this crew. SmartMoving updates won't change it until you tap Edit › Use SmartMoving's crew.">🔒 Your crew · SmartMoving won't change it</div>`:"")+timeLine(g);
     $("cjHead").innerHTML=groups.length?`<div>CREW</div>${Array.from({length:slots},(_,k)=>`<div>${ORDN[k+1]||(k+1)+"th"} JOB</div>`).join("")}`:"";
     $("cjHead").style.setProperty("--slots",slots);
     $("jbCrew").innerHTML=groups.length?groups.map((g,i)=>`<div class="cj-row ${g.cr.length>1?"two":""}" style="--slots:${slots}">
@@ -7003,7 +7008,7 @@ ${text.slice(0,40000)}`;
     }
     // the same SmartMoving job twice on one day: keep the one the board just updated
     if(rd.date){ const byKey={}; jobs().filter(j=>j.date===rd.date && j.smNum).forEach(j=>(byKey[j.smNum]=byKey[j.smNum]||[]).push(j));
-      const drop=new Set(); Object.values(byKey).forEach(list=>{ if(list.length<2) return; list.sort((a,b)=>(b.boardAt||0)-(a.boardAt||0)||(b.edited||0)-(a.edited||0)); list.slice(1).forEach(x=>drop.add(x.id)); });
+      const drop=new Set(); Object.values(byKey).forEach(list=>{ if(list.length<2) return; list.sort((a,b)=>(crewLocked(b)?1:0)-(crewLocked(a)?1:0)||(b.boardAt||0)-(a.boardAt||0)||(b.edited||0)-(a.edited||0)); list.slice(1).forEach(x=>drop.add(x.id)); });
       if(drop.size){ state.jobs=jobs().filter(j=>!drop.has(j.id)); try{ (state.tombstones=state.tombstones||{}); drop.forEach(id=>state.tombstones[id]=Date.now()); }catch(e){} } }
     // crew-only cards for trailers that now have a job are no longer needed
     const day=rd.date; if(day){ const codes=new Set(); rd.rows.forEach(n=>[n.truck,n.truck2].forEach(t=>truckCodes(t).forEach(c=>codes.add(c)))); state.jobs=jobs().filter(x=>!(x.date===day && !x.customer && !x.smNum && truckCodes(x.truck).some(c=>codes.has(c)))); }
@@ -13206,6 +13211,7 @@ html.wht body #pg-certs .ce-card input[type=color]{filter:invert(1) hue-rotate(1
 })();
 </script>
 <style id="otTabsCss">
+.cj-lock{font-size:11px;font-weight:700;color:#fbbf24;margin:3px 0 1px}
 html.wht #otMap .leaflet-tile-pane img{filter:none!important}
 #pg-outoftown .ot-tabs{display:flex;gap:6px;flex-wrap:wrap;background:#efeded;border-radius:14px;padding:5px;margin:0 0 14px;width:max-content;max-width:100%}
 #pg-outoftown .ot-tabs button{border:0;background:transparent;border-radius:10px;padding:8px 14px;font:800 14px Inter,system-ui,sans-serif;color:#3f3f46;cursor:pointer}
