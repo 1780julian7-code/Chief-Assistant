@@ -22,6 +22,11 @@ async function token(fresh) { const st = strongStore(); let t = null; try { t = 
   if (!t || fresh) { const b = new Uint8Array(24); crypto.getRandomValues(b); t = { t: [...b].map((x) => x.toString(16).padStart(2, "0")).join(""), at: Date.now() }; await st.setJSON(KEY, t); }
   return t.t; }
 
+// "TRL 21 Alex & TRL 03 Jorge - 4 **note**" → trucks, crew lead(s), note
+const parseRow = (n) => { const t = String(n || ""); const trucks = (t.match(/\b(TRL|TRK)\s*0*\d+/gi) || []).map((x) => x.toUpperCase().replace(/\s*0*(\d+)/, (m, d) => " " + d.padStart(2, "0")));
+  const note = ((t.match(/\*{2,}\s*([^*]+?)\s*\*+/) || [])[1] || "").trim();
+  const lead = t.replace(/\*{2,}[\s\S]*$/, "").split(/\s+-\s+\d/)[0].replace(/^\s*\d+\s*TRK\s*-\s*/i, "").replace(/\b(TRL|TRK)\s*\d+/gi, "").replace(/\s*&\s*/g, " & ").replace(/^[\s&]+|[\s&]+$/g, "").replace(/\s+/g, " ").trim();
+  return { trucks: [...new Set(trucks)], lead, note }; };
 export default async (req, context) => {
   if (req.method === "OPTIONS") return new Response("", { headers: { ...CORS, "Access-Control-Allow-Headers": "content-type,x-live-token" } });
   if (req.method === "GET") { if (!isAppUser(req)) return json({ error: "sign in to CHIEF" }, 401); return json({ token: await token(new URL(req.url).searchParams.get("new") === "1") }); }
@@ -39,11 +44,22 @@ export default async (req, context) => {
       const nowDates = new Set(b.dates || []), prevKinds = new Set(Object.values(prev.items).map((o) => o.k));
       for (const [id, t] of Object.entries(now)) { const o = prev.items[id]; const when = t.at ? new Date(t.at).toLocaleString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
         if (id.startsWith("slot:")) { const dt = id.split(":")[1]; if (!prevDates.has(dt)) continue; // a day just came into view: nothing to compare yet
-          if (!o) rows.push(`🆕 ${t.k}: added "${t.n}"`); else if (o.s !== t.s) rows.push(`✏️ ${t.k}: "${o.n}" → "${t.n}"`); continue; }
+          const day = String(t.k).replace(/\s*row.*$/, "");
+          if (!o) { const a = parseRow(t.n); rows.push(`🚚 ${day}: ${a.trucks.join(" & ") || "a truck row"} added${a.lead ? " · crew " + a.lead : ""}`); }
+          else if (o.s !== t.s) { const a = parseRow(o.n), z = parseRow(t.n), unit = z.trucks.join(" & ") || a.trucks.join(" & ") || "A row";
+            const gone = a.trucks.filter((x) => !z.trucks.includes(x)), added = z.trucks.filter((x) => !a.trucks.includes(x));
+            if (gone.length && added.length) rows.push(`🔁 ${day}: ${gone.join(" & ")} changed to ${added.join(" & ")}${z.lead ? " · crew " + z.lead : ""}`);
+            else { if (added.length) rows.push(`🚚 ${day}: ${added.join(" & ")} added to ${a.trucks.join(" & ") || "the row"}${z.lead ? " · crew " + z.lead : ""}`);
+              if (gone.length) rows.push(`🗑 ${day}: ${gone.join(" & ")} taken off ${z.trucks.join(" & ") || "the row"}`); }
+            if (a.lead !== z.lead) rows.push(`👥 ${day}: ${unit} crew changed ${a.lead || "(none)"} → ${z.lead || "(none)"}`);
+            if (a.note !== z.note && !gone.length && !added.length && a.lead === z.lead) rows.push(`📝 ${day}: ${unit} note${z.note ? ": " + z.note : " removed"}`); }
+          continue; }
         if (!o && !prevKinds.has(t.k)) continue; // first time CHIEF sees this kind: just remember it
-        if (!o) lines.push(`🆕 ${t.k}: "${t.n}" was added`); else if (o.s !== t.s) lines.push(`✏️ ${t.k}: "${t.n}" was changed${t.by ? " by " + t.by : ""}${when ? " · " + when : ""}`); }
+        if (!o && t.k === "Schedule template" && Object.values(prev.items).some((x) => x.k === t.k && x.n === t.n)) continue; // re-saved: reported as edited below
+        if (!o) lines.push(`🆕 ${t.k}: "${t.n}" was ${t.k === "Truck" ? "added to SmartMoving" : "added"}`); else if (o.s !== t.s) lines.push(`✏️ ${t.k}: "${t.n}" was changed${t.by ? " by " + t.by : ""}${when ? " · " + when : ""}`); }
       for (const [id, o] of Object.entries(prev.items)) { if (now[id]) continue;
-        if (id.startsWith("slot:")) { if (nowDates.has(id.split(":")[1])) rows.push(`🗑 ${o.k}: removed "${o.n}"`); else now[id] = o; continue; }
+        if (id.startsWith("slot:")) { if (nowDates.has(id.split(":")[1])) { const a = parseRow(o.n); rows.push(`🗑 ${String(o.k).replace(/\s*row.*$/, "")}: ${a.trucks.join(" & ") || "a truck row"} removed${a.lead ? " · crew " + a.lead : ""}`); } else now[id] = o; continue; }
+        if (o.k === "Schedule template" && Object.values(now).some((t) => t.k === o.k && t.n === o.n && !prev.items[Object.keys(now).find((k) => now[k] === t)])) { lines.push(`✏️ Schedule template "${o.n}" was edited (saved again)`); continue; }
         if ((b.kinds || []).includes(o.k)) lines.push(`🗑 ${o.k}: "${o.n}" was removed`); else now[id] = o; }
       if (rows.length) { const p = notify({ kind: "templates", title: rows.length === 1 ? "📋 SmartMoving schedule changed" : `📋 ${rows.length} SmartMoving schedule changes`, message: rows.slice(0, 15).join("\n") }).catch(() => {});
         if (context && typeof context.waitUntil === "function") context.waitUntil(p); else await p; }
