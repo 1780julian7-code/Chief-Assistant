@@ -101,7 +101,7 @@ export default async (req) => {
         return { id: "T-" + base, jobNums: [...new Set(J.map((j) => j.smNum).filter(Boolean))], customer: first.customer || "",
           from: city(first.from, first.fromCity), to: city(last.to, last.toCity), miles, driveMins: Math.max(0, ...L.map((x) => (x.dr && x.dr.mins) || 0)) || null,
           start, end, status: done ? "Done" : going ? "In progress" : end < today ? "Past" : "Upcoming",
-          lead: first.lead || "", crew, trucks, trailers, days, hotel: (FT[base] && FT[base].hotel) || null,
+          lead: first.lead || "", crew, trucks, trailers, days, hotel: (FT[base] && FT[base].hotel) || null, ...(FT[base] && Array.isArray(FT[base].hotels) && FT[base].hotels.length > 1 ? { hotels: FT[base].hotels } : {}),
           // CHIEF's plan-ahead checklist for each day of the trip (Out-of-Town Jobs page)
           checklist: J.map((j) => { const p = PLAN["ot:" + (j.smNum || j.id) + ":" + j.date] || {}; return { date: j.date, jobNum: j.smNum || "", fuelCard: !!p.fuel, kit: !!p.kit, crewTold: !!p.crew, customerConfirmed: !!p.cust, hotelBooked: !!p.hotel, note: p.note || "" }; }),
           notes: [crewNote, ...J.map((j) => (PLAN["ot:" + (j.smNum || j.id) + ":" + j.date] || {}).note).filter(Boolean)].filter(Boolean).join(" · ") }; })

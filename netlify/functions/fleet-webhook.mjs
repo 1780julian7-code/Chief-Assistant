@@ -25,8 +25,10 @@ export default async (req, context) => {
     const { strongStore } = await import("../lib/core.mjs"); const st = strongStore(), FT = (await st.get("fleet-trips", { type: "json" })) || {};
     for (const t of list) { const id = String(t.id || "").replace(/^T-/, ""); if (!id) continue;
       const clean = (v, n = 300) => (v == null ? undefined : String(v).slice(0, n));
-      const h = t.hotel && typeof t.hotel === "object" ? { name: clean(t.hotel.name, 120), city: clean(t.hotel.city, 80), address: clean(t.hotel.address, 200), phone: clean(t.hotel.phone, 30), checkIn: clean(t.hotel.checkIn, 20), checkOut: clean(t.hotel.checkOut, 20), rooms: t.hotel.rooms != null ? +t.hotel.rooms || null : undefined, confirmation: clean(t.hotel.confirmation, 60) } : t.hotel === null ? null : undefined;
-      const cur = FT[id] || {}; FT[id] = { ...cur, ...(h !== undefined ? { hotel: h } : {}), ...(t.status ? { status: clean(t.status, 40) } : {}), ...(t.notes != null ? { notes: clean(t.notes, 800) } : {}),
+      const H = (x) => x && typeof x === "object" ? { name: clean(x.name, 120), city: clean(x.city, 80), address: clean(x.address, 200), phone: clean(x.phone, 30), checkIn: clean(x.checkIn, 20), checkOut: clean(x.checkOut, 20), rooms: x.rooms != null ? +x.rooms || null : undefined, confirmation: clean(x.confirmation, 60) } : null;
+      const h = t.hotel && typeof t.hotel === "object" ? H(t.hotel) : t.hotel === null ? null : undefined;
+      const hs = Array.isArray(t.hotels) ? t.hotels.slice(0, 6).map(H).filter(Boolean) : t.hotel === null ? null : undefined;
+      const cur = FT[id] || {}; FT[id] = { ...cur, ...(h !== undefined ? { hotel: h } : {}), ...(hs !== undefined ? { hotels: hs && hs.length > 1 ? hs : null } : h !== undefined ? { hotels: null } : {}), ...(t.status ? { status: clean(t.status, 40) } : {}), ...(t.notes != null ? { notes: clean(t.notes, 800) } : {}),
         ...(Array.isArray(t.crew) ? { crew: t.crew.slice(0, 20).map((x) => clean(x, 60)) } : {}), ...(Array.isArray(t.trucks) ? { trucks: t.trucks.slice(0, 6).map((x) => clean(x, 20)) } : {}), ...(Array.isArray(t.trailers) ? { trailers: t.trailers.slice(0, 6).map((x) => clean(x, 20)) } : {}),
         ...(t.perDiem != null ? { perDiem: clean(t.perDiem, 60) } : {}), ...(t.fuelCard != null ? { fuelCard: clean(t.fuelCard, 40) } : {}), deleted: ev.event === "trip.deleted" || undefined, by: clean(t.by || d.by, 60), at: ev.sentAt }; }
     await st.setJSON("fleet-trips", FT); await saveFleetEvent(ev);
