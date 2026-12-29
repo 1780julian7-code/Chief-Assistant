@@ -13095,5 +13095,29 @@ html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not
 #tkAvail .tk-none{font-size:13px;color:#3f3f46}
 #tkDash .tkd{margin-top:8px;font-size:12px;font-weight:700;color:#f5f4f4}
 </style>
+<script id="yardJs">
+// Inspections: Peter's yard diagram (how the yard should look), under "Trucks & trailers today". Click to see it full size.
+(()=>{ function paint(){ const sec=document.getElementById("pg-inspect"); if(!sec) return; let el=document.getElementById("yardCard");
+    if(!el){ el=document.createElement("div"); el.id="yardCard"; const fleet=(typeof state!=="undefined"&&state.settings&&state.settings.fleetAppUrl)||"https://firehouse-inspections.pages.dev/";
+      el.innerHTML=`<div class="yc-h"><h3>🗺️ Yard layout</h3><div class="yc-b"><button type="button" data-yc="big">⤢ Full size</button><a href="${fleet.replace(/"/g,"")}" target="_blank" rel="noopener">Live yard in the Fleet App ↗</a></div></div>
+        <div class="yc-sub">Peter's diagram of where every truck and trailer goes. In the Fleet App, the live version is under <b>Yard</b>.</div>
+        <img src="/yard-layout.png?v=1" alt="Yard layout: trailers, trucks, ramp, canopy and warehouse" data-yc="big">`;
+      const tk=document.getElementById("tkAvail"); tk?tk.after(el):sec.prepend(el); } }
+  document.addEventListener("click",e=>{ const t=e.target.closest("[data-yc='big']"); if(t){ const o=document.createElement("div"); o.id="yardBig"; o.innerHTML=`<img src="/yard-layout.png?v=1" alt="Yard layout"><span>✕ Close</span>`; o.onclick=()=>o.remove(); document.body.appendChild(o); } });
+  setInterval(()=>{ if(!document.getElementById("yardCard")) paint(); },3000); setTimeout(paint,3500);
+})();
+</script>
+<style id="yardCss">
+#yardCard{order:-4;background:#fff;border:1px solid #e7e4e4;border-top:4px solid #0b2a5b;border-radius:16px;padding:14px 16px;margin:0 0 16px;box-shadow:0 3px 12px rgba(26,24,24,.06)}
+#yardCard .yc-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#yardCard h3{margin:0;font-size:17px;font-weight:900;color:#191717!important;-webkit-text-fill-color:#191717!important}
+#yardCard .yc-b{display:flex;gap:8px}
+#yardCard .yc-b button,#yardCard .yc-b a{font:700 13px Inter,system-ui,sans-serif;border:1px solid #dad6d6;border-radius:999px;padding:6px 12px;background:#fbfafa;color:#191717;text-decoration:none;cursor:pointer}
+#yardCard .yc-sub{font-size:13px;color:#3f3f46;margin:6px 0 10px}
+#yardCard img{display:block;width:100%;max-width:1100px;border-radius:12px;cursor:zoom-in}
+#yardBig{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;cursor:zoom-out}
+#yardBig img{max-width:96vw;max-height:92vh;border-radius:10px}
+#yardBig span{position:absolute;top:16px;right:20px;color:#fff;font:800 15px Inter,system-ui,sans-serif}
+</style>
 </body>
 </html>
