@@ -9296,6 +9296,8 @@ html.lt #bellPop .bp-e{color:#d9d9dd!important;-webkit-text-fill-color:#d9d9dd!i
         <div>
           <div class="ot-name">${E(j.customer||"#"+j.smNum)}${j.smNum?`<small>#${E(j.smNum)}</small>`:""}${j.type?`<small>· ${E(j.type)}</small>`:""}</div>
           <div class="ot-route">${E(d.from)} → ${E(d.to)} · <em>about ${fmt(d.mins)}</em>${d.miles?` · ${E(d.miles)} mi`:""}</div>
+          ${(()=>{ const x=(state.jobs||[]).find(y=>y.smNum&&j.smNum&&String(y.smNum).split("-")[0]===String(j.smNum).split("-")[0]&&(y.stops||[]).length); if(!x) return `<div class="ot-addr none">📍 Full addresses come in from SmartMoving within 10 minutes (CHIEF Live extension 1.7.2)</div>`;
+            return `<div class="ot-addr">${x.stops.map(st=>`<div><b>${E(st.k)}:</b> <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(st.a)}" target="_blank" rel="noopener">${E(st.a)}</a>${st.p?` <small>${E(st.p)}</small>`:""}</div>`).join("")}</div>`; })()}
           <div class="ot-when ${dd>2?"ok":""}">${dd===0?"TODAY":dd===1?"TOMORROW":"In "+dd+" days"}${j.times.length?" · "+E(j.times.join(", ")):""} · round trip about ${fmt(d.mins*2)} of driving</div>
           <div class="ot-meta">${badge}
             ${j.trucks.length?`<span>🚚 ${E(j.trucks.join(", "))}${j.trucks.length>1?` (${j.trucks.length} trucks)`:""}</span>`:`<span class="warn">🚚 No truck yet</span>`}
@@ -13183,21 +13185,22 @@ html.wht body #pg-certs .ce-card input[type=color]{filter:invert(1) hue-rotate(1
     let hv=sec.querySelector(".ot-hv"); if(!hv){ hv=document.createElement("div"); hv.className="ot-hv"; sec.appendChild(hv); } hv.style.display=tab==="hotels"?"":"none";
     let mv=sec.querySelector(".ot-mv"); if(!mv){ mv=document.createElement("div"); mv.className="ot-mv"; mv.innerHTML=`<div class="ot-mapwrap"><div id="otMap"></div><div class="ot-mside"></div></div>`; sec.appendChild(mv); } mv.style.display=tab==="map"?"":"none"; }
   function hotelsView(){ const hv=sec.querySelector(".ot-hv"); if(!hv||!H) return; const T=(H.trips||[]);
-    const card=(h,t)=>`<div class="ot-h"><b>${E(h.name)}</b>${h.brand&&!h.name.includes(h.brand)?` <small>${E(h.brand)}</small>`:""}<div class="ot-ha">${E(h.address||"")}${h.miles!=null?` · ${h.miles} mi from ${E(t.to.replace(/,.*$/,""))}`:""}${h.kind==="motel"?" · motel":""}</div>
+    const card=(h,t)=>`<div class="ot-h"><b>${E(h.name)}</b>${h.brand&&!h.name.includes(h.brand)?` <small>${E(h.brand)}</small>`:""}<div class="ot-ha">${E(h.address||"")}${h.miles!=null?` · ${h.miles} mi from ${t.exact?"the delivery address":E(t.to.replace(/,.*$/,""))}`:""}${h.kind==="motel"?" · motel":""}</div>
       <div class="ot-hl">${h.phone?`<a href="tel:${E(tel(h.phone))}">📞 ${E(h.phone)}</a>`:""}<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.name+" "+(h.address||t.to))}" target="_blank" rel="noopener">🗺 Map</a>${h.web?`<a href="${E(h.web)}" target="_blank" rel="noopener">🌐 Website</a>`:""}<a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(h.name+" "+(h.address||t.to))}" target="_blank" rel="noopener">➜ Directions</a></div></div>`;
     const ql=q.toLowerCase();
     hv.innerHTML=`<div class="ot-hsearch"><input id="otHq" placeholder="Search hotels by name or city" value="${E(q)}"><a class="ot-gm" href="https://www.google.com/maps/search/hotels" target="_blank" rel="noopener">🗺 Find hotels on Google Maps</a></div>
       ${T.length?T.map(t=>{ const b=booked(t), L=(t.hotels||[]).filter(h=>!ql||(h.name+" "+h.address+" "+t.to).toLowerCase().includes(ql));
         return `<div class="ot-hgrp"><h3>${E(t.to)} <span>${L.length}</span> <small>${E(t.customer)} · ${dl(t.start)}${t.end!==t.start?" – "+dl(t.end):""}${t.lead?" · "+E(t.lead):""}</small></h3>
-          ${b?`<div class="ot-booked">✅ Booked in the Fleet App: <b>${E(b.name||"Hotel")}</b>${b.city?" · "+E(b.city):""}${b.checkIn?" · in "+E(b.checkIn):""}${b.checkOut?" · out "+E(b.checkOut):""}</div>`:`<div class="ot-booked no">🛏 Needs a hotel. Hotels within 20 miles of ${E(t.to)}:</div>`}
+          ${b?`<div class="ot-booked">✅ Booked in the Fleet App: <b>${E(b.name||"Hotel")}</b>${b.city?" · "+E(b.city):""}${b.checkIn?" · in "+E(b.checkIn):""}${b.checkOut?" · out "+E(b.checkOut):""}</div>`:`<div class="ot-booked no">🛏 Needs a hotel. Hotels within 20 miles of ${t.exact?"the delivery address":E(t.to)}, closest first:</div>`}
+          ${t.toAddr?`<div class="ot-addr">${t.fromAddr?`<div><b>Pickup:</b> <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.fromAddr)}" target="_blank" rel="noopener">${E(t.fromAddr)}</a></div>`:""}<div><b>Delivery:</b> <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.toAddr)}" target="_blank" rel="noopener">${E(t.toAddr)}</a></div></div>`:""}
           <div class="ot-hgrid">${L.map(h=>card(h,t)).join("")||`<div class="ot-none">${t.b?"No hotels found within 20 miles yet":"Looking up where "+E(t.to)+" is…"}</div>`}</div>
-          <a class="ot-gm" href="https://www.google.com/maps/search/hotels+near+${encodeURIComponent(t.to)}" target="_blank" rel="noopener">More hotels near ${E(t.to)} on Google Maps ↗</a></div>`; }).join(""):`<div class="ot-none">No out-of-town trips coming up.</div>`}
+          <a class="ot-gm" href="https://www.google.com/maps/search/hotels+near+${encodeURIComponent(t.toAddr||t.to)}" target="_blank" rel="noopener">More hotels near ${t.toAddr?"the delivery address":E(t.to)} on Google Maps ↗</a></div>`; }).join(""):`<div class="ot-none">No out-of-town trips coming up.</div>`}
       ${(H.errors||[]).length?`<div class="ot-none">Some hotel searches didn't finish; press ↻ Refresh in a minute.</div>`:""}`; }
   function mapView(){ const el=document.getElementById("otMap"); if(!el||!H||typeof L==="undefined") return;
     if(!map){ map=L.map(el,{scrollWheelZoom:true}); L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Esri"}).addTo(map); layer=L.layerGroup().addTo(map); map.setView([32.8,-97.0],6); }
     setTimeout(()=>map.invalidateSize(),50); layer.clearLayers(); const B=[];
     (H.trips||[]).forEach(t=>{ if(t.a&&t.b){ L.polyline([t.a,t.b],{color:"#7c3aed",weight:3,dashArray:"8 8"}).addTo(layer); B.push(t.a,t.b); L.circleMarker(t.a,{radius:5,color:"#7c3aed",fillColor:"#7c3aed",fillOpacity:1}).addTo(layer); }
-      if(t.b){ L.marker(t.b,{icon:L.divIcon({className:"ot-lab",html:`<span>${E(String(t.customer).split(" ")[0])} <b>${dl(t.end)}</b></span>`,iconSize:null})}).addTo(layer).bindPopup(`<b>${E(t.customer)}</b><br>${E(t.from)} → ${E(t.to)}<br>${dl(t.start)}${t.end!==t.start?" – "+dl(t.end):""}${t.lead?" · "+E(t.lead):""}`);
+      if(t.b){ L.marker(t.b,{icon:L.divIcon({className:"ot-lab",html:`<span>${E(String(t.customer).split(" ")[0])} <b>${dl(t.end)}</b></span>`,iconSize:null})}).addTo(layer).bindPopup(`<b>${E(t.customer)}</b><br>${t.fromAddr?"<b>Pickup:</b> "+E(t.fromAddr)+"<br><b>Delivery:</b> "+E(t.toAddr):E(t.from)+" → "+E(t.to)}<br>${dl(t.start)}${t.end!==t.start?" – "+dl(t.end):""}${t.lead?" · "+E(t.lead):""}`);
         L.circle(t.b,{radius:32187,color:"#7c3aed",weight:1,fillOpacity:.04}).addTo(layer); }
       (t.hotels||[]).forEach(h=>{ L.marker([h.lat,h.lon],{icon:L.divIcon({className:"ot-hpin",html:"🛏",iconSize:[26,26]})}).addTo(layer).bindPopup(`<b>${E(h.name)}</b><br>${E(h.address||"")}<br>${h.miles} mi from ${E(t.to)}${h.phone?`<br><a href="tel:${E(tel(h.phone))}">${E(h.phone)}</a>`:""}<br><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.name+" "+(h.address||t.to))}" target="_blank" rel="noopener">Open in Google Maps</a>`); B.push([h.lat,h.lon]); }); });
     if(B.length) map.fitBounds(B,{padding:[30,30]});
@@ -13211,6 +13214,7 @@ html.wht body #pg-certs .ce-card input[type=color]{filter:invert(1) hue-rotate(1
 })();
 </script>
 <style id="otTabsCss">
+.ot-addr{font-size:12.5px;margin:4px 0;line-height:1.5}.ot-addr a{color:#6fa6ff;text-decoration:underline}.ot-addr small{opacity:.7}.ot-addr.none{opacity:.6;font-style:italic}
 .cj-lock{font-size:11px;font-weight:700;color:#fbbf24;margin:3px 0 1px}
 html.wht #otMap .leaflet-tile-pane img{filter:none!important}
 #pg-outoftown .ot-tabs{display:flex;gap:6px;flex-wrap:wrap;background:#efeded;border-radius:14px;padding:5px;margin:0 0 14px;width:max-content;max-width:100%}

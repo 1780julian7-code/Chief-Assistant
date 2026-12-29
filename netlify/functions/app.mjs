@@ -86,10 +86,14 @@ export default async (req, context) => {
     const trips = {};
     for (const j of state.jobs || []) { if (!j.date || j.date < today || j.date > last || j.gone || j.smCancelled) continue; const dv = driveForJob(doc, j); if (!dv || dv.mins < OUT_OF_TOWN_MINS) continue;
       const base = String(j.smNum || j.id).split("-")[0]; const t = trips[base] || (trips[base] = { id: "T-" + base, base, customer: j.customer || "", from: dv.from, to: dv.to, a: pt(dv.from), b: pt(dv.to), miles: dv.miles, mins: dv.mins, start: j.date, end: j.date, lead: j.lead || "" });
-      if (j.date < t.start) t.start = j.date; if (j.date > t.end) t.end = j.date; if (dv.miles > (t.miles || 0)) { t.miles = dv.miles; t.to = dv.to; t.b = pt(dv.to); } }
+      if (j.date < t.start) t.start = j.date; if (j.date > t.end) t.end = j.date; if (dv.miles > (t.miles || 0)) { t.miles = dv.miles; t.to = dv.to; t.b = pt(dv.to); }
+      // the exact street addresses from SmartMoving: hotels are searched around where the crew actually unloads, not the city center
+      if (j.toAddr && !t.toAddr) { t.fromAddr = j.fromAddr || ""; t.toAddr = j.toAddr; t.stops = j.stops || []; }
+      if (j.fromLL && j.fromLL.lat && !t.exactA) { t.a = [j.fromLL.lat, j.fromLL.lng]; t.exactA = true; }
+      if (j.toLL && j.toLL.lat && !t.exact) { t.b = [j.toLL.lat, j.toLL.lng]; t.exact = true; } }
     const st = strongStore(), cache = (await st.get("ot-hotels-cache", { type: "json" })) || {}; let changed = false, looked = 0; const errors = [];
     const mi = (a, b) => { const R = 3958.8, r = (d) => d * Math.PI / 180, dl = r(b[0] - a[0]), dn = r(b[1] - a[1]); const x = Math.sin(dl / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
-    for (const t of Object.values(trips)) { if (!t.b) continue; const ck = key(t.to);
+    for (const t of Object.values(trips)) { if (!t.b) continue; const ck = t.exact ? "@" + t.b[0].toFixed(2) + "," + t.b[1].toFixed(2) : key(t.to);
       if (!cache[ck] || Date.now() - cache[ck].at > 14 * 864e5) { if (looked >= 3) continue; looked++;
         try { const q = `[out:json][timeout:25];(node["tourism"~"^(hotel|motel)$"](around:32187,${t.b[0]},${t.b[1]});way["tourism"~"^(hotel|motel)$"](around:32187,${t.b[0]},${t.b[1]}););out center tags 80;`;
           let r = null; for (const u of ["https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass-api.de/api/interpreter"]) {

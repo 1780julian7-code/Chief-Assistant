@@ -93,6 +93,13 @@ export default async (req, context) => {
     // the coming days' schedule straight from SmartMoving (sent by the CHIEF Live extension every 10 minutes).
     // Adds jobs CHIEF doesn't have yet and moves jobs whose day changed. It never removes a job and never
     // overwrites a crew CHIEF already has (the SmartMoving board page has the full crew; this only fills gaps).
+    // full street addresses (and map points) of every pickup and delivery, straight from SmartMoving: kept current on each job
+    const addrs = (j, r) => { const st = (Array.isArray(r.stops) ? r.stops : []).filter((x) => x && x.a).slice(0, 8)
+        .map((x) => ({ k: String(x.k || "Stop").slice(0, 20), a: String(x.a).slice(0, 200), lat: +x.lat || null, lng: +x.lng || null, p: String(x.p || "").slice(0, 80) }));
+      if (!st.length || JSON.stringify(st) === JSON.stringify(j.stops || [])) return false;
+      j.stops = st; const o = st.find((x) => x.k === "Pickup") || st[0], dd = [...st].reverse().find((x) => x.k === "Delivery") || st[st.length - 1];
+      j.fromAddr = o.a; j.toAddr = dd.a; j.fromLL = o.lat ? { lat: o.lat, lng: o.lng } : null; j.toLL = dd.lat ? { lat: dd.lat, lng: dd.lng } : null;
+      return true; };
     for (const d of week) { if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date || "")) continue;
       for (const r of (d.rows || []).slice(0, 150)) { if (!r || !r.smNum) continue;
         const all = cur.jobs || (cur.jobs = []); let j = all.find((x) => nk(x.smNum) === nk(r.smNum) && !x.gone);
@@ -100,8 +107,9 @@ export default async (req, context) => {
             smNum: r.smNum, customer: r.customer || "", date: d.date, time: r.time || "", arrive: r.arrive || "", from: r.from || "", to: r.to || "", fromCity: r.fromCity || "", toCity: r.toCity || "",
             type: r.type || "Move", hours: r.hours || "", trucks: String(r.trucks || 1), truck: r.truck || "", truck2: "", lead: r.lead || "", lead2: "", movers: r.movers || [], notes: r.notes || "",
             order: 1, smSig: r.truck || "", weekAt: now, edited: now, updatedAt: now };
-          all.push(j); n++; continue; }
+          addrs(j, r); all.push(j); n++; continue; }
         let ch = false; const set = (k, v) => { if (v && j[k] !== v) { j[k] = v; ch = true; } };
+        if (addrs(j, r)) ch = true;
         if (j.date !== d.date && !(j.date && j.date < today())) { (j.log = j.log || []).push({ t: Date.now(), m: "SmartMoving moved it from " + (j.date || "no day") + " to " + d.date }); j.date = d.date; if (j.offBoard) delete j.offBoard; ch = true; }
         set("customer", r.customer); if (!j.time) set("time", r.time); if (!j.arrive) set("arrive", r.arrive);
         if (!j.from) set("from", r.from); if (!j.to) set("to", r.to);
