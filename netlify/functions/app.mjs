@@ -79,7 +79,7 @@ export default async (req, context) => {
   if (path === "/api/fleet-trips" && req.method === "GET") {
     const FT = (await strongStore().get("fleet-trips", { type: "json" })) || {};
     let apiNote = "", apiCount = 0;
-    try { const r = await fetchFleet("trips", {}, { maxAgeMs: 120000 }); const L = (r && (r.trips || (r.data && r.data.trips))) || []; apiCount = L.length; if (!Array.isArray(L)) apiNote = "no trips list: " + Object.keys(r || {}).join(",");
+    try { const r = await fetchFleet("trips", {}, { maxAgeMs: 120000 }); const L = (r && (r.trips || (r.data && r.data.trips))) || []; apiCount = L.length; apiNote = "reply keys: " + Object.keys(r || {}).join(",") + (Array.isArray(r) ? " (array of " + r.length + ")" : "") + (r && r.error ? " error: " + String(r.error).slice(0, 120) : "") + (r && r.message ? " message: " + String(r.message).slice(0, 120) : "");
       for (const t of Array.isArray(L) ? L : []) { const id = String(t.id || "").replace(/^T-/, ""); if (id) FT[id] = { ...(FT[id] || {}), ...t, fromApi: true }; } } catch (e) { apiNote = String(e.message || e).slice(0, 200); }
     return json({ trips: FT, apiCount, apiNote });
   }
