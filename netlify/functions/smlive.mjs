@@ -1,7 +1,7 @@
 // SmartMoving → CHIEF, straight from the CHIEF Live Chrome extension (no CHIEF tab needed).
 // GET  /api/smlive        (signed in to CHIEF) → the extension's private token
 // POST /api/smlive        header x-live-token → { date, jobs:[{num,status,at}], sms:{ "151675-1":[{at,text}] } }
-import { json, CORS, isAppUser, loadState, updateState, jobChanges, announceJobChanges, strongStore, retryPushes } from "../lib/core.mjs";
+import { json, CORS, isAppUser, loadState, updateState, jobChanges, announceJobChanges, strongStore, retryPushes, notify } from "../lib/core.mjs";
 
 const KEY = "smlive-token";
 function smStage(raw) { const t = String(raw || "").trim(); if (!t) return "";
@@ -30,6 +30,19 @@ export default async (req, context) => {
   // alerts ntfy turned away ("too many") go out again on the next 30-second check instead of waiting 5 minutes
   { const rp = retryPushes().catch(() => {}); if (context && typeof context.waitUntil === "function") context.waitUntil(rp); }
   let b = {}; try { b = await req.json(); } catch (e) { return json({ error: "bad json" }, 400); }
+  // SmartMoving templates (email/SMS, documents/BOL, sales, crew notes): alert when one changes
+  if (Array.isArray(b.templates) && b.templates.length) {
+    const st = strongStore(), prev = await st.get("sm-templates", { type: "json" }), now = {};
+    for (const t of b.templates.slice(0, 400)) if (t && t.id) now[t.id] = { k: String(t.k || "").slice(0, 30), n: String(t.n || "").slice(0, 120), s: String(t.s || ""), by: String(t.by || "").slice(0, 60), at: String(t.at || "") };
+    if (prev && prev.items) { const lines = [];
+      for (const [id, t] of Object.entries(now)) { const o = prev.items[id]; const when = t.at ? new Date(t.at).toLocaleString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+        if (!o) lines.push(`🆕 ${t.k}: "${t.n}" was added`); else if (o.s !== t.s) lines.push(`✏️ ${t.k}: "${t.n}" was changed${t.by ? " by " + t.by : ""}${when ? " · " + when : ""}`); }
+      for (const [id, o] of Object.entries(prev.items)) if (!now[id] && (b.kinds || []).includes(o.k)) lines.push(`🗑 ${o.k}: "${o.n}" was removed`);
+      if (lines.length) { const p = notify({ kind: "templates", title: lines.length === 1 ? "📝 SmartMoving template changed" : `📝 ${lines.length} SmartMoving templates changed`, message: lines.slice(0, 12).join("\n") }).catch(() => {});
+        if (context && typeof context.waitUntil === "function") context.waitUntil(p); else await p; } }
+    await st.setJSON("sm-templates", { at: Date.now(), items: now });
+    if (!Array.isArray(b.jobs) && !Array.isArray(b.week) && !b.sms) return json({ ok: true, templates: Object.keys(now).length });
+  }
   const week = Array.isArray(b.week) ? b.week.slice(0, 10) : [];
   const newId = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-6);
   const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });

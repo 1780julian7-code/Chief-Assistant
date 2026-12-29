@@ -554,6 +554,7 @@ export const ALERT_CATS = [
   ["reviews", "Reviews", "New customer reviews (low ones and 5-stars)", "quiet"],
   ["vault", "Vault & POD moves", "Storage changes from the warehouse sheets", "quiet"],
   ["equip", "Equipment", "Equipment overdue or needing repair", "quiet"],
+  ["templates", "SmartMoving template changes", "An email/text template, document (BOL), sales template or crew note template is edited, turned on/off, added or removed", "ring"],
   ["brief", "Morning & end-of-day briefs", "The morning brief and the end-of-day brief", "ring"],
   ["hourly", "Hourly briefs", "The hourly roundup of what came in", "quiet"],
   ["other", "Everything else", "Anything not listed above", "quiet"],
@@ -567,6 +568,7 @@ export function alertCat(kind, title) {
   if (k === "bol-done") return "boldone";
   if (k === "bol") return "bol";
   if (k === "jobstep") return "jobstep";
+  if (k === "templates") return "templates";
   if (k === "eta") return "eta";
   if (/needs help|another truck|extra truck|⚠ Check-in|🚨/i.test(t)) return "help";
   if (/^(Reminder|Daily duty|Coming up|Tomorrow -|Time to send an email)\b/i.test(t)) return "mine";
