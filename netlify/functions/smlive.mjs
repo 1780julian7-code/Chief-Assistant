@@ -94,11 +94,13 @@ export default async (req, context) => {
     // Adds jobs CHIEF doesn't have yet and moves jobs whose day changed. It never removes a job and never
     // overwrites a crew CHIEF already has (the SmartMoving board page has the full crew; this only fills gaps).
     // full street addresses (and map points) of every pickup and delivery, straight from SmartMoving: kept current on each job
+    const ST = { alabama:"AL",alaska:"AK",arizona:"AZ",arkansas:"AR",california:"CA",colorado:"CO",connecticut:"CT",delaware:"DE",florida:"FL",georgia:"GA",hawaii:"HI",idaho:"ID",illinois:"IL",indiana:"IN",iowa:"IA",kansas:"KS",kentucky:"KY",louisiana:"LA",maine:"ME",maryland:"MD",massachusetts:"MA",michigan:"MI",minnesota:"MN",mississippi:"MS",missouri:"MO",montana:"MT",nebraska:"NE",nevada:"NV","new hampshire":"NH","new jersey":"NJ","new mexico":"NM","new york":"NY","north carolina":"NC","north dakota":"ND",ohio:"OH",oklahoma:"OK",oregon:"OR",pennsylvania:"PA","rhode island":"RI","south carolina":"SC","south dakota":"SD",tennessee:"TN",texas:"TX",utah:"UT",vermont:"VT",virginia:"VA",washington:"WA","west virginia":"WV",wisconsin:"WI",wyoming:"WY" };
+    const short = (a) => String(a || "").replace(/,\s*([A-Za-z ]+?)\s+(\d{5}(?:-\d{4})?)?\s*$/, (m, n, z) => { const c = ST[n.trim().toLowerCase()]; return c ? ", " + c + (z ? " " + z : "") : m; });
     const addrs = (j, r) => { const st = (Array.isArray(r.stops) ? r.stops : []).filter((x) => x && x.a).slice(0, 8)
-        .map((x) => ({ k: String(x.k || "Stop").slice(0, 20), a: String(x.a).slice(0, 200), lat: +x.lat || null, lng: +x.lng || null, p: String(x.p || "").slice(0, 80) }));
+        .map((x) => ({ k: String(x.k || "Stop").slice(0, 20), a: short(String(x.a).slice(0, 200)), lat: +x.lat || null, lng: +x.lng || null, p: String(x.p || "").slice(0, 80) }));
       if (!st.length || JSON.stringify(st) === JSON.stringify(j.stops || [])) return false;
       j.stops = st; const o = st.find((x) => x.k === "Pickup") || st[0], dd = [...st].reverse().find((x) => x.k === "Delivery") || st[st.length - 1];
-      j.fromAddr = o.a; j.toAddr = dd.a; j.fromLL = o.lat ? { lat: o.lat, lng: o.lng } : null; j.toLL = dd.lat ? { lat: dd.lat, lng: dd.lng } : null;
+      j.fromAddr = o.a; j.toAddr = dd.a; j.from = o.a; j.to = dd.a; // the full street address shows on every job card j.fromLL = o.lat ? { lat: o.lat, lng: o.lng } : null; j.toLL = dd.lat ? { lat: dd.lat, lng: dd.lng } : null;
       return true; };
     for (const d of week) { if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date || "")) continue;
       for (const r of (d.rows || []).slice(0, 150)) { if (!r || !r.smNum) continue;
