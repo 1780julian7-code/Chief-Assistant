@@ -9262,7 +9262,7 @@ html.lt #bellPop .bp-e{color:#d9d9dd!important;-webkit-text-fill-color:#d9d9dd!i
   const done=(p,j)=>(j?itemsFor(j):ITEMS).filter(([k])=>p&&p[k]).length;
   const isReady=j=>done(PLAN[j.id],j)===itemsFor(j).length;
   async function load(){ if(typeof PASS!=="undefined"&&!PASS){ setTimeout(load,3000); return; }
-    try{ const [d,p]=await Promise.all([api("/api/drive"),api("/api/otplan")]); D=d.jobs||{}; PLAN=p.plan||{}; err=""; }catch(e){ err=String(e.message||e); }
+    try{ const [d,p,ft]=await Promise.all([api("/api/drive"),api("/api/otplan"),api("/api/fleet-trips").catch(()=>({trips:{}}))]); D=d.jobs||{}; PLAN=p.plan||{}; window.__FT=ft.trips||{}; err=""; }catch(e){ err=String(e.message||e); }
     loaded=true; if(sec.classList.contains("on")) paint(); count(); }
   // one card per SmartMoving job and day: a move with several trucks/crews shows them all together
   function jobs(){ const t=today(), g=new Map();
@@ -9296,7 +9296,10 @@ html.lt #bellPop .bp-e{color:#d9d9dd!important;-webkit-text-fill-color:#d9d9dd!i
             ${j.trucks.length?`<span>🚚 ${E(j.trucks.join(", "))}${j.trucks.length>1?` (${j.trucks.length} trucks)`:""}</span>`:`<span class="warn">🚚 No truck yet</span>`}
             ${crew.length?`<span>👷 ${E(crew.join(", "))}</span>`:`<span class="warn">👷 No crew yet</span>`}
             ${j.stage&&j.stage!=="Scheduled"?`<span>${E(j.stage)}</span>`:""}
-          </div>
+          </div>${(()=>{ const t=(window.__FT||{})[String(j.smNum||"").split("-")[0]]; if(!t||t.deleted) return `<div class="ot-fleet none">🚛 Fleet App: nothing added for this trip yet</div>`; const h=t.hotel;
+            const bits=[h&&h.name?`🏨 <b>${E(h.name)}</b>${h.city?" · "+E(h.city):""}${h.checkIn?" · in "+E(h.checkIn):""}${h.checkOut?" · out "+E(h.checkOut):""}${h.rooms?" · "+E(h.rooms)+" room"+(h.rooms>1?"s":""):""}${h.confirmation?" · conf. "+E(h.confirmation):""}${h.phone?` · <a href="tel:${E(String(h.phone).replace(/[^\d+]/g,""))}">${E(h.phone)}</a>`:""}`:"🏨 No hotel yet",
+              t.crew&&t.crew.length?"👷 "+E(t.crew.join(", ")):"", (t.trucks||[]).concat(t.trailers||[]).length?"🚚 "+E((t.trucks||[]).concat(t.trailers||[]).join(", ")):"", t.perDiem?"💵 "+E(t.perDiem):"", t.fuelCard?"⛽ "+E(t.fuelCard):"", t.status?"· "+E(t.status):"", t.notes?"📝 "+E(t.notes):""].filter(Boolean);
+            return `<div class="ot-fleet">🚛 <b>Fleet App</b>${t.by?` <small>(${E(t.by)})</small>`:""}: ${bits.join(" &nbsp; ")}</div>`; })()}
         </div>
         <div class="ot-ck">
           <div class="ot-prog"><span>${ready?"✅ Ready to go":`${n} of ${IT.length} ready`}</span>${j.kind==="llc"?"":`<a data-otfuel>Fuel Cards →</a>`}</div>
@@ -13147,6 +13150,10 @@ html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not
 #yardBig{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;cursor:zoom-out}
 #yardBig img{max-width:96vw;max-height:92vh;border-radius:10px}
 #yardBig span{position:absolute;top:16px;right:20px;color:#fff;font:800 15px Inter,system-ui,sans-serif}
+</style>
+<style id="otFleetCss">
+#pg-outoftown .ot-fleet{margin-top:8px;padding:7px 10px;border-radius:10px;background:#eef4ff;border:1px solid #c7d7f5;font-size:13px;color:#0b2a5b;line-height:1.6}
+#pg-outoftown .ot-fleet.none{background:#f7f7f7;border-color:#e7e4e4;color:#52525b}
 </style>
 <style id="ceDesignCss">
 #pg-certs .ce-colors{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}

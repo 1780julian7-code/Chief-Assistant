@@ -4,7 +4,7 @@ import {
   jobFromPayload, classifyJob, ownerFor, confirmationEmail, localToDate, dateToLocal, uid, getJSON, setJSON,
   fetchEquipment, equipmentLine, isFleetReader, fleetFeed, fetchIpads, ipadUpdateStatus, jobChangeFeed,
   storageMap, custConfData, confForJob, storageForJob, checkinsOf, podWhere, alertLog, forFleet, claimsData, claimJobs, crewHistory,
-  driveData, driveForJob, cityState, OUT_OF_TOWN_MINS,
+  driveData, driveForJob, cityState, OUT_OF_TOWN_MINS, isAppUser, strongStore,
 } from "../lib/core.mjs";
 
 export default async (req) => {
@@ -16,7 +16,7 @@ export default async (req) => {
   // GET /api/v1/fleet?date=YYYY-MM-DD → crews, trucks, trailers and jobs for the Fleet App (read-only key)
   if (a === "fleet") {
     if (!process.env.CHIEF_FLEET_KEY && !process.env.CHIEF_API_KEY) return json({ error: "set CHIEF_FLEET_KEY in Netlify" }, 503);
-    if (!isFleetReader(req)) return json({ error: "missing or wrong API key" }, 401);
+    if (!isFleetReader(req) && !isAppUser(req)) return json({ error: "missing or wrong API key" }, 401);
     if (req.method !== "GET") return json({ error: "use GET" }, 405);
     if (b === "ipads") {
       try { const r = await fetchIpads({ fresh: url.searchParams.get("fresh") === "1" }); const devices = ipadUpdateStatus(r.devices); return json({ ...r, devices, count: devices.length, needUpdate: devices.filter((d) => d.update === "available").length }); }
@@ -73,6 +73,7 @@ export default async (req) => {
     // id = "T-" + the job number before the dash, so it stays the same from pull to pull (hotels and crew links attach to it).
     if (b === "trips") {
       const doc = await driveData(), today = dateToLocal(new Date()).slice(0, 10);
+      const PLAN = (await strongStore().get("ot-plan", { type: "json" })) || {}, FT = (await strongStore().get("fleet-trips", { type: "json" })) || {};
       const from = new Date(Date.parse(today + "T12:00:00Z") - 864e5).toISOString().slice(0, 10), to = new Date(Date.parse(today + "T12:00:00Z") + 21 * 864e5).toISOString().slice(0, 10);
       const code = (s, k) => (String(s || "").toUpperCase().match(new RegExp("\\b" + k + "\\s*0*(\\d+)", "g")) || []).map((x) => k + " " + x.replace(/\D/g, "").padStart(2, "0"));
       const city = (a, h) => cityState(a, h) || "";
@@ -99,7 +100,10 @@ export default async (req) => {
         return { id: "T-" + base, jobNums: [...new Set(J.map((j) => j.smNum).filter(Boolean))], customer: first.customer || "",
           from: city(first.from, first.fromCity), to: city(last.to, last.toCity), miles, driveMins: Math.max(0, ...L.map((x) => (x.dr && x.dr.mins) || 0)) || null,
           start, end, status: done ? "Done" : going ? "In progress" : end < today ? "Past" : "Upcoming",
-          lead: first.lead || "", crew, trucks, trailers, days, hotel: null, notes: crewNote }; })
+          lead: first.lead || "", crew, trucks, trailers, days, hotel: (FT[base] && FT[base].hotel) || null,
+          // CHIEF's plan-ahead checklist for each day of the trip (Out-of-Town Jobs page)
+          checklist: J.map((j) => { const p = PLAN["ot:" + (j.smNum || j.id) + ":" + j.date] || {}; return { date: j.date, jobNum: j.smNum || "", fuelCard: !!p.fuel, kit: !!p.kit, crewTold: !!p.crew, customerConfirmed: !!p.cust, hotelBooked: !!p.hotel, note: p.note || "" }; }),
+          notes: [crewNote, ...J.map((j) => (PLAN["ot:" + (j.smNum || j.id) + ":" + j.date] || {}).note).filter(Boolean)].filter(Boolean).join(" · ") }; })
         .filter((t) => t.status !== "Past").sort((a, b) => a.start.localeCompare(b.start) || a.id.localeCompare(b.id));
       return json({ ok: true, source: "CHIEF", asOf, count: trips.length, trips });
     }

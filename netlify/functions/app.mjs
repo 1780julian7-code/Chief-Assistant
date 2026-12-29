@@ -76,6 +76,11 @@ export default async (req, context) => {
   }
 
   // /api/otplan → the plan-ahead checklist for out-of-town jobs (fuel card, out-of-town kit, crew told, customer, note), shared by every device
+  if (path === "/api/fleet-trips" && req.method === "GET") {
+    const FT = (await strongStore().get("fleet-trips", { type: "json" })) || {};
+    try { const r = await fetchFleet("trips", {}, { maxAgeMs: 120000 }); for (const t of (r && r.trips) || []) { const id = String(t.id || "").replace(/^T-/, ""); if (id) FT[id] = { ...(FT[id] || {}), ...t, fromApi: true }; } } catch (e) {}
+    return json({ trips: FT });
+  }
   if (path === "/api/otplan") {
     const store = strongStore(), KEY = "ot-plan";
     if (req.method === "GET") return json({ plan: (await store.get(KEY, { type: "json" })) || {} });
@@ -172,4 +177,4 @@ export default async (req, context) => {
   return json({ error: "not found" }, 404);
 };
 
-export const config = { path: ["/api/state", "/api/ai", "/api/equipment", "/api/fleet", "/api/drive", "/api/otplan", "/api/insp"] };
+export const config = { path: ["/api/state", "/api/ai", "/api/equipment", "/api/fleet", "/api/drive", "/api/otplan", "/api/insp", "/api/fleet-trips"] };

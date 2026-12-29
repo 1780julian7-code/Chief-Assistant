@@ -19,6 +19,19 @@ export default async (req, context) => {
   if (!same(req.headers.get("x-fleet-secret"), secret)) return json({ error: "Forbidden" }, 403);
   let msg; try { msg = await req.json(); } catch (e) { return json({ error: "bad JSON" }, 400); }
   const ev = { id: crypto.randomUUID(), event: String(msg.event || ""), sentAt: msg.sentAt || new Date().toISOString(), receivedAt: new Date().toISOString(), source: msg.source || "fleet app", data: msg.data || {} };
+  // out-of-town trips: the Fleet App's side of a trip (hotel, crew, notes…) → CHIEF's Out-of-Town Jobs page
+  if (/^trips?\./.test(ev.event) || ev.event === "trip") {
+    const d = ev.data || {}, list = Array.isArray(d.trips) ? d.trips : [d];
+    const { strongStore } = await import("../lib/core.mjs"); const st = strongStore(), FT = (await st.get("fleet-trips", { type: "json" })) || {};
+    for (const t of list) { const id = String(t.id || "").replace(/^T-/, ""); if (!id) continue;
+      const clean = (v, n = 300) => (v == null ? undefined : String(v).slice(0, n));
+      const h = t.hotel && typeof t.hotel === "object" ? { name: clean(t.hotel.name, 120), city: clean(t.hotel.city, 80), address: clean(t.hotel.address, 200), phone: clean(t.hotel.phone, 30), checkIn: clean(t.hotel.checkIn, 20), checkOut: clean(t.hotel.checkOut, 20), rooms: t.hotel.rooms != null ? +t.hotel.rooms || null : undefined, confirmation: clean(t.hotel.confirmation, 60) } : t.hotel === null ? null : undefined;
+      const cur = FT[id] || {}; FT[id] = { ...cur, ...(h !== undefined ? { hotel: h } : {}), ...(t.status ? { status: clean(t.status, 40) } : {}), ...(t.notes != null ? { notes: clean(t.notes, 800) } : {}),
+        ...(Array.isArray(t.crew) ? { crew: t.crew.slice(0, 20).map((x) => clean(x, 60)) } : {}), ...(Array.isArray(t.trucks) ? { trucks: t.trucks.slice(0, 6).map((x) => clean(x, 20)) } : {}), ...(Array.isArray(t.trailers) ? { trailers: t.trailers.slice(0, 6).map((x) => clean(x, 20)) } : {}),
+        ...(t.perDiem != null ? { perDiem: clean(t.perDiem, 60) } : {}), ...(t.fuelCard != null ? { fuelCard: clean(t.fuelCard, 40) } : {}), deleted: ev.event === "trip.deleted" || undefined, by: clean(t.by || d.by, 60), at: ev.sentAt }; }
+    await st.setJSON("fleet-trips", FT); await saveFleetEvent(ev);
+    return json({ ok: true, trips: list.length });
+  }
   // fuel cards: Peter's app moved or changed a card → update CHIEF's Fuel Cards page (never sent back; newest move wins)
   if (/^fuelcard\./.test(ev.event)) {
     const d = ev.data || {};
