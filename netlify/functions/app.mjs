@@ -76,6 +76,32 @@ export default async (req, context) => {
   }
 
   // /api/otplan → the plan-ahead checklist for out-of-town jobs (fuel card, out-of-town kit, crew told, customer, note), shared by every device
+  // /api/ot-hotels → for every out-of-town trip coming up: the route (map points) and hotels within 20 miles of where the crew ends up
+  // (OpenStreetMap hotels and motels; each city is looked up once and kept for 2 weeks)
+  if (path === "/api/ot-hotels" && req.method === "GET") {
+    const { state } = await loadState(), doc = await driveData(), today = dateToLocal(new Date()).slice(0, 10);
+    const last = dateToLocal(new Date(Date.now() + 21 * 864e5)).slice(0, 10);
+    const key = (x) => String(x || "").toLowerCase().replace(/\s+/g, " ").trim();
+    const pt = (c) => { const v = (doc.cities || {})[key(c)]; return v && v.lat != null ? [v.lat, v.lon] : null; };
+    const trips = {};
+    for (const j of state.jobs || []) { if (!j.date || j.date < today || j.date > last || j.gone || j.smCancelled) continue; const dv = driveForJob(doc, j); if (!dv || dv.mins < OUT_OF_TOWN_MINS) continue;
+      const base = String(j.smNum || j.id).split("-")[0]; const t = trips[base] || (trips[base] = { id: "T-" + base, base, customer: j.customer || "", from: dv.from, to: dv.to, a: pt(dv.from), b: pt(dv.to), miles: dv.miles, mins: dv.mins, start: j.date, end: j.date, lead: j.lead || "" });
+      if (j.date < t.start) t.start = j.date; if (j.date > t.end) t.end = j.date; if (dv.miles > (t.miles || 0)) { t.miles = dv.miles; t.to = dv.to; t.b = pt(dv.to); } }
+    const st = strongStore(), cache = (await st.get("ot-hotels-cache", { type: "json" })) || {}; let changed = false, looked = 0; const errors = [];
+    const mi = (a, b) => { const R = 3958.8, r = (d) => d * Math.PI / 180, dl = r(b[0] - a[0]), dn = r(b[1] - a[1]); const x = Math.sin(dl / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
+    for (const t of Object.values(trips)) { if (!t.b) continue; const ck = key(t.to);
+      if (!cache[ck] || Date.now() - cache[ck].at > 14 * 864e5) { if (looked >= 3) continue; looked++;
+        try { const q = `[out:json][timeout:25];(node["tourism"~"^(hotel|motel)$"](around:32187,${t.b[0]},${t.b[1]});way["tourism"~"^(hotel|motel)$"](around:32187,${t.b[0]},${t.b[1]}););out center tags 80;`;
+          const r = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "CHIEF-dispatch/1.0 (Firehouse Movers)" }, body: "data=" + encodeURIComponent(q) });
+          if (!r.ok) { errors.push("hotel search " + r.status); continue; }
+          const d = await r.json(); const L = (d.elements || []).map((e) => { const g = e.tags || {}, la = e.lat != null ? e.lat : e.center && e.center.lat, lo = e.lon != null ? e.lon : e.center && e.center.lon; if (la == null || !g.name) return null;
+            const addr = [g["addr:housenumber"] && g["addr:street"] ? g["addr:housenumber"] + " " + g["addr:street"] : g["addr:street"], g["addr:city"], g["addr:state"], g["addr:postcode"]].filter(Boolean).join(", ");
+            return { name: g.name, kind: g.tourism, brand: g.brand || "", lat: la, lon: lo, address: addr, phone: g.phone || g["contact:phone"] || "", web: g.website || g["contact:website"] || "", stars: g.stars || "" }; }).filter(Boolean);
+          cache[ck] = { at: Date.now(), center: t.b, hotels: L }; changed = true; } catch (e) { errors.push("hotel search: " + String(e.message || e).slice(0, 80)); } }
+      const c = cache[ck]; if (c) t.hotels = c.hotels.map((h) => ({ ...h, miles: Math.round(mi(t.b, [h.lat, h.lon]) * 10) / 10 })).filter((h) => h.miles <= 20.5).sort((x, y) => x.miles - y.miles).slice(0, 30); }
+    if (changed) await st.setJSON("ot-hotels-cache", cache);
+    return json({ trips: Object.values(trips).sort((a, b) => a.start.localeCompare(b.start)), errors });
+  }
   if (path === "/api/fleet-trips" && req.method === "GET") {
     const FT = (await strongStore().get("fleet-trips", { type: "json" })) || {};
     let apiNote = "", apiCount = 0;
@@ -183,4 +209,4 @@ export default async (req, context) => {
   return json({ error: "not found" }, 404);
 };
 
-export const config = { path: ["/api/state", "/api/ai", "/api/equipment", "/api/fleet", "/api/drive", "/api/otplan", "/api/insp", "/api/fleet-trips"] };
+export const config = { path: ["/api/state", "/api/ai", "/api/equipment", "/api/fleet", "/api/drive", "/api/otplan", "/api/insp", "/api/fleet-trips", "/api/ot-hotels"] };

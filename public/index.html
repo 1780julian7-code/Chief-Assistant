@@ -9296,7 +9296,7 @@ html.lt #bellPop .bp-e{color:#d9d9dd!important;-webkit-text-fill-color:#d9d9dd!i
             ${j.trucks.length?`<span>🚚 ${E(j.trucks.join(", "))}${j.trucks.length>1?` (${j.trucks.length} trucks)`:""}</span>`:`<span class="warn">🚚 No truck yet</span>`}
             ${crew.length?`<span>👷 ${E(crew.join(", "))}</span>`:`<span class="warn">👷 No crew yet</span>`}
             ${j.stage&&j.stage!=="Scheduled"?`<span>${E(j.stage)}</span>`:""}
-          </div>${(()=>{ const t=(window.__FT||{})[String(j.smNum||"").split("-")[0]]; if(!t||t.deleted) return `<div class="ot-fleet none">🚛 Fleet App: nothing added for this trip yet</div>`; const HS=(Array.isArray(t.hotels)&&t.hotels.length>1)?t.hotels:[t.hotel].filter(Boolean); const hl=x=>`🏨 <b>${E(x.name||"Hotel")}</b>${x.city?" · "+E(x.city):""}${x.address?" · "+E(x.address):""}${x.checkIn?" · in "+E(x.checkIn):""}${x.checkOut?" · out "+E(x.checkOut):""}${x.rooms?" · "+E(x.rooms)+" room"+(x.rooms>1?"s":""):""}${x.confirmation?" · conf. "+E(x.confirmation):""}${x.phone?` · <a href="tel:${E(String(x.phone).replace(/[^\d+]/g,""))}">${E(x.phone)}</a>`:""}`; const h=null;
+          </div>${(()=>{ const t=(window.__FT||{})[String(j.smNum||"").split("-")[0]]; if(!t||t.deleted) return `<div class="ot-fleet none"><span class="ot-needhotel">🛏 Needs a hotel</span> <small>Book it in the Fleet App, or pick one in the Hotels tab</small></div>`; const HS=(Array.isArray(t.hotels)&&t.hotels.length>1)?t.hotels:[t.hotel].filter(Boolean); const hl=x=>`🏨 <b>${E(x.name||"Hotel")}</b>${x.city?" · "+E(x.city):""}${x.address?" · "+E(x.address):""}${x.checkIn?" · in "+E(x.checkIn):""}${x.checkOut?" · out "+E(x.checkOut):""}${x.rooms?" · "+E(x.rooms)+" room"+(x.rooms>1?"s":""):""}${x.confirmation?" · conf. "+E(x.confirmation):""}${x.phone?` · <a href="tel:${E(String(x.phone).replace(/[^\d+]/g,""))}">${E(x.phone)}</a>`:""}`; const h=null;
             const bits=[HS.length?HS.map(hl).join("<br>"):"🏨 No hotel yet",
               t.crew&&t.crew.length?"👷 "+E(t.crew.join(", ")):"", (t.trucks||[]).concat(t.trailers||[]).length?"🚚 "+E((t.trucks||[]).concat(t.trailers||[]).join(", ")):"", t.perDiem?"💵 "+E(t.perDiem):"", t.fuelCard?"⛽ "+E(t.fuelCard):"", t.status?"· "+E(t.status):"", t.notes?"📝 "+E(t.notes):""].filter(Boolean);
             return `<div class="ot-fleet">🚛 <b>Fleet App</b>${t.by?` <small>(${E(t.by)})</small>`:""}: ${bits.join(" &nbsp; ")}</div>`; })()}
@@ -13160,6 +13160,87 @@ html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not
 #pg-certs .ce-col{display:flex!important;align-items:center;gap:8px;text-transform:none!important;letter-spacing:0!important;font-size:13px!important;font-weight:700!important;margin:0!important}
 html.wht body #pg-certs .ce-card input[type=color]{filter:invert(1) hue-rotate(180deg)!important}
 #pg-certs .ce-col input{width:44px!important;height:34px!important;padding:2px!important;border-radius:8px;flex:none}
+</style>
+<script id="otTabsJs">
+// Out-of-Town Jobs, laid out like the Fleet App's page: Trips · Hotels · Map. Hotels = hotels and motels within 20 miles of where
+// each trip ends (OpenStreetMap), plus the hotel the Fleet App booked. The map shows each trip's route, its label and the hotels.
+(()=>{ const sec=document.getElementById("pg-outoftown"); if(!sec) return; let tab=localStorage.getItem("otTab")||"trips", H=null, at=0, map=null, layer=null, q="";
+  const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const dl=d=>{ try{ return new Date(d+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric"}); }catch(e){ return d; } };
+  const tel=p=>String(p||"").replace(/[^\d+]/g,"");
+  async function load(force){ if(!force&&H&&Date.now()-at<5*60e3) return; try{ H=await api("/api/ot-hotels"); at=Date.now(); }catch(e){ H=H||{trips:[],errors:[String(e.message||e)]}; } }
+  const booked=t=>{ const f=(window.__FT||{})[t.base]; return f&&!f.deleted&&(f.hotel||((f.hotels||[])[0]))||null; };
+  function bar(){ let b=sec.querySelector(".ot-tabs"); if(!b){ b=document.createElement("div"); b.className="ot-tabs"; sec.querySelector(".pg-head").after(b); }
+    const n=(H&&H.trips)||[], hn=n.reduce((t,x)=>t+((x.hotels||[]).length),0);
+    const h=`<button data-ott="trips" class="${tab==="trips"?"on":""}">🚚 Trips <b>${n.length||""}</b></button><button data-ott="hotels" class="${tab==="hotels"?"on":""}">🛏 Hotels <b>${hn||""}</b></button><button data-ott="map" class="${tab==="map"?"on":""}">🗺 Map</button><button data-ott="refresh" class="rf">↻ Refresh</button>`;
+    if(b.__h!==h){ b.__h=h; b.innerHTML=h; }
+    const body=sec.querySelector(".ot-body"); if(body) body.style.display=tab==="trips"?"":"none";
+    let hv=sec.querySelector(".ot-hv"); if(!hv){ hv=document.createElement("div"); hv.className="ot-hv"; sec.appendChild(hv); } hv.style.display=tab==="hotels"?"":"none";
+    let mv=sec.querySelector(".ot-mv"); if(!mv){ mv=document.createElement("div"); mv.className="ot-mv"; mv.innerHTML=`<div class="ot-mapwrap"><div id="otMap"></div><div class="ot-mside"></div></div>`; sec.appendChild(mv); } mv.style.display=tab==="map"?"":"none"; }
+  function hotelsView(){ const hv=sec.querySelector(".ot-hv"); if(!hv||!H) return; const T=(H.trips||[]);
+    const card=(h,t)=>`<div class="ot-h"><b>${E(h.name)}</b>${h.brand&&!h.name.includes(h.brand)?` <small>${E(h.brand)}</small>`:""}<div class="ot-ha">${E(h.address||"")}${h.miles!=null?` · ${h.miles} mi from ${E(t.to.replace(/,.*$/,""))}`:""}${h.kind==="motel"?" · motel":""}</div>
+      <div class="ot-hl">${h.phone?`<a href="tel:${E(tel(h.phone))}">📞 ${E(h.phone)}</a>`:""}<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.name+" "+(h.address||t.to))}" target="_blank" rel="noopener">🗺 Map</a>${h.web?`<a href="${E(h.web)}" target="_blank" rel="noopener">🌐 Website</a>`:""}<a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(h.name+" "+(h.address||t.to))}" target="_blank" rel="noopener">➜ Directions</a></div></div>`;
+    const ql=q.toLowerCase();
+    hv.innerHTML=`<div class="ot-hsearch"><input id="otHq" placeholder="Search hotels by name or city" value="${E(q)}"><a class="ot-gm" href="https://www.google.com/maps/search/hotels" target="_blank" rel="noopener">🗺 Find hotels on Google Maps</a></div>
+      ${T.length?T.map(t=>{ const b=booked(t), L=(t.hotels||[]).filter(h=>!ql||(h.name+" "+h.address+" "+t.to).toLowerCase().includes(ql));
+        return `<div class="ot-hgrp"><h3>${E(t.to)} <span>${L.length}</span> <small>${E(t.customer)} · ${dl(t.start)}${t.end!==t.start?" – "+dl(t.end):""}${t.lead?" · "+E(t.lead):""}</small></h3>
+          ${b?`<div class="ot-booked">✅ Booked in the Fleet App: <b>${E(b.name||"Hotel")}</b>${b.city?" · "+E(b.city):""}${b.checkIn?" · in "+E(b.checkIn):""}${b.checkOut?" · out "+E(b.checkOut):""}</div>`:`<div class="ot-booked no">🛏 Needs a hotel. Hotels within 20 miles of ${E(t.to)}:</div>`}
+          <div class="ot-hgrid">${L.map(h=>card(h,t)).join("")||`<div class="ot-none">${t.b?"No hotels found within 20 miles yet":"Looking up where "+E(t.to)+" is…"}</div>`}</div>
+          <a class="ot-gm" href="https://www.google.com/maps/search/hotels+near+${encodeURIComponent(t.to)}" target="_blank" rel="noopener">More hotels near ${E(t.to)} on Google Maps ↗</a></div>`; }).join(""):`<div class="ot-none">No out-of-town trips coming up.</div>`}
+      ${(H.errors||[]).length?`<div class="ot-none">Some hotel searches didn't finish; press ↻ Refresh in a minute.</div>`:""}`; }
+  function mapView(){ const el=document.getElementById("otMap"); if(!el||!H||typeof L==="undefined") return;
+    if(!map){ map=L.map(el,{scrollWheelZoom:true}); L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"© OpenStreetMap"}).addTo(map); layer=L.layerGroup().addTo(map); map.setView([32.8,-97.0],6); }
+    setTimeout(()=>map.invalidateSize(),50); layer.clearLayers(); const B=[];
+    (H.trips||[]).forEach(t=>{ if(t.a&&t.b){ L.polyline([t.a,t.b],{color:"#7c3aed",weight:3,dashArray:"8 8"}).addTo(layer); B.push(t.a,t.b); L.circleMarker(t.a,{radius:5,color:"#7c3aed",fillColor:"#7c3aed",fillOpacity:1}).addTo(layer); }
+      if(t.b){ L.marker(t.b,{icon:L.divIcon({className:"ot-lab",html:`<span>${E(String(t.customer).split(" ")[0])} <b>${dl(t.end)}</b></span>`,iconSize:null})}).addTo(layer).bindPopup(`<b>${E(t.customer)}</b><br>${E(t.from)} → ${E(t.to)}<br>${dl(t.start)}${t.end!==t.start?" – "+dl(t.end):""}${t.lead?" · "+E(t.lead):""}`);
+        L.circle(t.b,{radius:32187,color:"#7c3aed",weight:1,fillOpacity:.04}).addTo(layer); }
+      (t.hotels||[]).forEach(h=>{ L.marker([h.lat,h.lon],{icon:L.divIcon({className:"ot-hpin",html:"🛏",iconSize:[26,26]})}).addTo(layer).bindPopup(`<b>${E(h.name)}</b><br>${E(h.address||"")}<br>${h.miles} mi from ${E(t.to)}${h.phone?`<br><a href="tel:${E(tel(h.phone))}">${E(h.phone)}</a>`:""}<br><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.name+" "+(h.address||t.to))}" target="_blank" rel="noopener">Open in Google Maps</a>`); B.push([h.lat,h.lon]); }); });
+    if(B.length) map.fitBounds(B,{padding:[30,30]});
+    const side=sec.querySelector(".ot-mside"); if(side) side.innerHTML=`<div class="ot-mh">TRIPS · tap one to zoom in</div>`+(H.trips||[]).map((t,i)=>`<div class="ot-mt" data-otz="${i}"><b>${E(t.customer)}</b><span class="ot-st">Upcoming</span><div>${E(t.from.replace(/,.*$/,""))} → <b>${E(t.to.replace(/,.*$/,""))}</b></div><small>${dl(t.start)}${t.end!==t.start?" – "+dl(t.end):""}${t.lead?" · "+E(t.lead):""}</small>${booked(t)?`<div class="ot-ok">🛏 ${E(booked(t).name||"Hotel booked")}</div>`:`<div class="ot-need">🛏 Needs a hotel · ${(t.hotels||[]).length} nearby</div>`}</div>`).join(""); }
+  async function show(force){ await load(force); bar(); if(tab==="hotels") hotelsView(); if(tab==="map") mapView(); }
+  sec.addEventListener("click",e=>{ const b=e.target.closest("[data-ott]"); if(b){ if(b.dataset.ott==="refresh"){ at=0; show(true); return; } tab=b.dataset.ott; try{ localStorage.setItem("otTab",tab); }catch(x){} show(); return; }
+    const z=e.target.closest("[data-otz]"); if(z&&map&&H){ const t=H.trips[+z.dataset.otz]; if(t&&t.b) map.setView(t.b,10); } });
+  sec.addEventListener("input",e=>{ if(e.target.id==="otHq"){ q=e.target.value; const pos=e.target.selectionStart; hotelsView(); const i=document.getElementById("otHq"); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(x){} } } });
+  let was=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!was) show(); was=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
+  setInterval(()=>{ if(sec.classList.contains("on")) bar(); },4000);
+})();
+</script>
+<style id="otTabsCss">
+#pg-outoftown .ot-tabs{display:flex;gap:6px;flex-wrap:wrap;background:#efeded;border-radius:14px;padding:5px;margin:0 0 14px;width:max-content;max-width:100%}
+#pg-outoftown .ot-tabs button{border:0;background:transparent;border-radius:10px;padding:8px 14px;font:800 14px Inter,system-ui,sans-serif;color:#3f3f46;cursor:pointer}
+#pg-outoftown .ot-tabs button b{margin-left:4px;font-weight:800;background:#e4e1e1;border-radius:999px;padding:1px 8px}
+#pg-outoftown .ot-tabs button.on{background:#fff;color:#191717;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+#pg-outoftown .ot-tabs .rf{margin-left:8px;border:1px solid #dad6d6}
+#pg-outoftown .ot-needhotel{display:inline-block;background:#fff4e5;color:#b45309;border:1px solid #fcd9a8;border-radius:999px;padding:2px 10px;font-weight:800}
+#pg-outoftown .ot-hsearch{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+#pg-outoftown .ot-hsearch input{flex:1;min-width:240px;border:1px solid #dad6d6;border-radius:12px;padding:10px 14px;font:600 14px Inter,system-ui,sans-serif;background:#fff}
+#pg-outoftown .ot-gm{font-weight:800;font-size:13.5px;color:#0b2a5b;text-decoration:none}
+#pg-outoftown .ot-hgrp{margin:0 0 20px}
+#pg-outoftown .ot-hgrp h3{margin:0 0 6px;font-size:19px;font-weight:900;color:#191717}
+#pg-outoftown .ot-hgrp h3 span{font-size:12px;background:#efeded;border-radius:999px;padding:2px 9px;margin-left:4px}
+#pg-outoftown .ot-hgrp h3 small{font-size:13px;font-weight:600;color:#52525b;margin-left:6px}
+#pg-outoftown .ot-booked{font-size:13.5px;margin:4px 0 8px;color:#166534}
+#pg-outoftown .ot-booked.no{color:#b45309;font-weight:700}
+#pg-outoftown .ot-hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin-bottom:6px}
+#pg-outoftown .ot-h{background:#fff;border:1px solid #e7e4e4;border-radius:14px;padding:12px 14px}
+#pg-outoftown .ot-h b{font-size:15px;color:#191717}
+#pg-outoftown .ot-h small{color:#52525b}
+#pg-outoftown .ot-ha{font-size:13px;color:#3f3f46;margin:4px 0 8px}
+#pg-outoftown .ot-hl{display:flex;gap:12px;flex-wrap:wrap}
+#pg-outoftown .ot-hl a{font-size:13px;font-weight:700;color:#0b2a5b;text-decoration:none}
+#pg-outoftown .ot-none{color:#52525b;font-size:13.5px;padding:8px 0}
+#pg-outoftown .ot-mapwrap{display:grid;grid-template-columns:1fr 330px;gap:14px}
+@media(max-width:1000px){#pg-outoftown .ot-mapwrap{grid-template-columns:1fr}}
+#otMap{height:620px;border-radius:16px;border:1px solid #e7e4e4;overflow:hidden}
+#pg-outoftown .ot-mh{font-size:12px;font-weight:800;letter-spacing:.06em;color:#52525b;margin-bottom:8px}
+#pg-outoftown .ot-mt{background:#fff;border:1px solid #e7e4e4;border-left:5px solid #7c3aed;border-radius:14px;padding:10px 12px;margin-bottom:10px;cursor:pointer;font-size:13.5px;color:#191717}
+#pg-outoftown .ot-mt .ot-st{float:right;font-size:11.5px;background:#efeded;border-radius:999px;padding:2px 8px}
+#pg-outoftown .ot-mt small{color:#52525b}
+#pg-outoftown .ot-need{margin-top:6px;display:inline-block;background:#fff4e5;color:#b45309;border-radius:999px;padding:2px 9px;font-weight:800;font-size:12.5px}
+#pg-outoftown .ot-ok{margin-top:6px;display:inline-block;background:#ecfdf3;color:#166534;border-radius:999px;padding:2px 9px;font-weight:800;font-size:12.5px}
+.ot-lab span{display:inline-block;white-space:nowrap;background:#fff;border:2px solid #7c3aed;border-radius:999px;padding:3px 10px;font:800 13px Inter,system-ui,sans-serif;color:#191717;transform:translate(-50%,-130%)}
+.ot-lab span b{color:#7c3aed}
+.ot-hpin{display:grid!important;place-items:center;background:#52525b;border:2px solid #fff;border-radius:50%;font-size:14px;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 </style>
 </body>
 </html>
