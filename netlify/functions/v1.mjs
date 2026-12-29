@@ -85,6 +85,7 @@ export default async (req) => {
       for (const j of state.jobs || []) { if (!j || j.gone || !j.date || j.date < from || j.date > to || j.smCancelled) continue; const base = String(j.smNum || "").split("-")[0];
         if (groups[base] && !groups[base].some((x) => x.j.id === j.id)) groups[base].push({ j, dr: driveForJob(doc, j) }); }
       const trips = Object.entries(groups).map(([base, L]) => { L.sort((x, y) => String(x.j.date).localeCompare(String(y.j.date)) || String(x.j.smNum).localeCompare(String(y.j.smNum)));
+        const seenJ = new Set(); L = L.filter((x) => { const k = (x.j.smNum || x.j.id) + "|" + x.j.date; if (seenJ.has(k)) return false; seenJ.add(k); return true; }); // one per job number and day
         const J = L.map((x) => x.j), first = J[0], last = J[J.length - 1];
         const start = first.date, end = last.date, done = J.every((j) => j.stage === "Done"), going = start <= today && end >= today && !done;
         const crew = [...new Set(J.flatMap((j) => [j.lead, j.lead2, ...(j.movers || []), ...(j.mv2 || [])].filter(Boolean)))];
