@@ -78,8 +78,10 @@ export default async (req, context) => {
   // /api/otplan → the plan-ahead checklist for out-of-town jobs (fuel card, out-of-town kit, crew told, customer, note), shared by every device
   if (path === "/api/fleet-trips" && req.method === "GET") {
     const FT = (await strongStore().get("fleet-trips", { type: "json" })) || {};
-    try { const r = await fetchFleet("trips", {}, { maxAgeMs: 120000 }); for (const t of (r && r.trips) || []) { const id = String(t.id || "").replace(/^T-/, ""); if (id) FT[id] = { ...(FT[id] || {}), ...t, fromApi: true }; } } catch (e) {}
-    return json({ trips: FT });
+    let apiNote = "", apiCount = 0;
+    try { const r = await fetchFleet("trips", {}, { maxAgeMs: 120000 }); const L = (r && (r.trips || (r.data && r.data.trips))) || []; apiCount = L.length; if (!Array.isArray(L)) apiNote = "no trips list: " + Object.keys(r || {}).join(",");
+      for (const t of Array.isArray(L) ? L : []) { const id = String(t.id || "").replace(/^T-/, ""); if (id) FT[id] = { ...(FT[id] || {}), ...t, fromApi: true }; } } catch (e) { apiNote = String(e.message || e).slice(0, 200); }
+    return json({ trips: FT, apiCount, apiNote });
   }
   if (path === "/api/otplan") {
     const store = strongStore(), KEY = "ot-plan";
