@@ -13068,13 +13068,22 @@ html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not
     const T=l=>l.filter(r.isTruck), R=l=>l.filter(u=>!r.isTruck(u)); const lead=u=>[...r.use[u.id]].join(" & ");
     return `<h3>🚚 Trucks & trailers today</h3>
       <div class="tk-grid"><div class="tk-col ok"><h4>✅ Available (${r.avail.length})</h4><div class="tk-row"><b>Trucks (${T(r.avail).length})</b>${chips(T(r.avail),"y")}</div><div class="tk-row"><b>Trailers (${R(r.avail).length})</b>${chips(R(r.avail),"y")}</div></div>
-      <div class="tk-col no"><h4>⛔ Not available (${r.busy.length+r.down.length})</h4><div class="tk-row"><b>On a job today (${r.busy.length})</b>${chips(T(r.busy),"l",lead)} ${chips(R(r.busy),"l",lead)}</div><div class="tk-row"><b>Out of service (${r.down.length})</b>${chips(r.down,"x fhk",r.why)}</div></div></div>`; }
+      <div class="tk-col no"><h4>⛔ Not available (${r.busy.length+r.down.length})</h4><div class="tk-row"><b>On a job today (${r.busy.length})</b>${chips(T(r.busy),"l",lead)} ${chips(R(r.busy),"l",lead)}</div><div class="tk-row"><b>Out of service (${r.down.length})</b>${chips(r.down,"x fhk",r.why)}</div></div></div>${hooks()}`; }
+  // Truck on each trailer (same list as the Fleet App's Units page; it updates itself from inspections)
+  function hooks(){ const H=(F&&F.hookups)||[], units=(F&&F.units)||[]; const trl=units.filter(u=>u.type!=="truck"&&/^TRL/i.test(u.id)).map(u=>u.id).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+    if(!trl.length) return ""; const by={}; H.forEach(h=>{ by[h.trailer]=h; });
+    const src={inspection:"From inspection",office:"Set by office",yard:"Moved on the yard map"};
+    const when=t=>{ try{ return new Date(t).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}); }catch(e){ return ""; } };
+    const rows=trl.map(id=>{ const h=by[id], u=units.find(x=>x.id===id)||{}; const tk=h?(h.truck?`<span class="cb l">${E2(h.truck)}</span>`:h.llc?`<span class="cb y">LLC (own truck)</span>`:`<span class="tk-none">No truck</span>`):`<span class="tk-none">No truck</span>`;
+      return `<tr><td><b>${E2(id)}</b>${u.outOfService?` <span class="cb x fhk">Out of service</span>`:""}</td><td>${tk}</td><td class="tk-src">${h?E2((src[h.setBy]||h.setBy||"")+" · "+when(h.setAt)):"Not set"}</td></tr>`; }).join("");
+    return `<details class="tk-hk"${localStorage.getItem("tkHk")==="1"?" open":""}><summary>Truck on each trailer <i>(updates itself from inspections, same as the Fleet App)</i></summary><table>${rows}</table></details>`; }
   function paint(){ const r=calc(); if(!r) return; const sec=document.getElementById("pg-inspect");
     if(sec){ let el=document.getElementById("tkAvail"); if(!el){ el=document.createElement("div"); el.id="tkAvail"; el.className="tk-card"; const h=sec.querySelector(".pg-head"); h?h.after(el):sec.prepend(el); }
       const h=html(r); if(el.__h!==h){ el.__h=h; el.innerHTML=h; } }
     const mini=document.querySelector('#dashP #pSum .pp-mini[data-pgo="inspect"]');
     if(mini){ let L=document.getElementById("tkDash"); if(!L){ L=document.createElement("div"); L.id="tkDash"; mini.appendChild(L); }
       const T=r.avail.filter(r.isTruck).length, R2=r.avail.length-T; const h=`<div class="tkd">🚚 Available now: <b>${T} trucks</b> · <b>${R2} trailers</b> · ${r.down.length} out of service</div>`; if(L.__h!==h){ L.__h=h; L.innerHTML=h; } } }
+  document.addEventListener("toggle",e=>{ if(e.target&&e.target.classList&&e.target.classList.contains("tk-hk")) try{ localStorage.setItem("tkHk",e.target.open?"1":"0"); }catch(x){} },true);
   async function tick(){ await load(); paint(); }
   setTimeout(tick,3000); setInterval(tick,30000);
 })();
@@ -13093,6 +13102,12 @@ html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not
 #tkAvail .cb.l{background:#eef4ff;border-color:#9db6e8;color:#0b2a5b!important;-webkit-text-fill-color:#0b2a5b!important}
 #tkAvail .cb.x{background:#b00400;border-color:#b00400;color:#fff!important;-webkit-text-fill-color:#fff!important}
 #tkAvail .tk-none{font-size:13px;color:#3f3f46}
+#tkAvail .tk-hk{margin-top:6px;border-top:1px solid #e7e4e4;padding-top:10px}
+#tkAvail .tk-hk summary{cursor:pointer;font-size:14px;font-weight:900;color:#191717}
+#tkAvail .tk-hk summary i{font-weight:600;font-style:normal;color:#3f3f46;font-size:12.5px}
+#tkAvail .tk-hk table{width:100%;border-collapse:collapse;margin-top:8px}
+#tkAvail .tk-hk td{padding:6px 8px;border-bottom:1px solid #efeded;font-size:13.5px;color:#191717}
+#tkAvail .tk-src{color:#3f3f46!important;font-size:12.5px!important}
 #tkDash .tkd{margin-top:8px;font-size:12px;font-weight:700;color:#f5f4f4}
 </style>
 <script id="yardJs">
