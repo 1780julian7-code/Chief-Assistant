@@ -94,9 +94,9 @@ export default async (req, context) => {
         if (j.fromLL && j.fromLL.lat) { t.a = [j.fromLL.lat, j.fromLL.lng]; t.exactA = true; } if (j.toLL && j.toLL.lat) { t.b = [j.toLL.lat, j.toLL.lng]; t.exact = true; } } }
     const st = strongStore(), cache = (await st.get("ot-hotels-cache", { type: "json" })) || {}; let changed = false, looked = 0; const errors = [];
     const mi = (a, b) => { const R = 3958.8, r = (d) => d * Math.PI / 180, dl = r(b[0] - a[0]), dn = r(b[1] - a[1]); const x = Math.sin(dl / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
-    for (const t of Object.values(trips)) { if (!t.b) continue; const ck = (t.exact ? "@" + t.b[0].toFixed(2) + "," + t.b[1].toFixed(2) : key(t.to)) + "|25";
+    for (const t of Object.values(trips)) { if (!t.b) continue; const ck = (t.exact ? "@" + t.b[0].toFixed(2) + "," + t.b[1].toFixed(2) : key(t.to)) + "|50";
       if (!cache[ck] || Date.now() - cache[ck].at > 14 * 864e5) { if (looked >= 3) continue; looked++;
-        try { const q = `[out:json][timeout:25];(node["tourism"~"^(hotel|motel)$"](around:40234,${t.b[0]},${t.b[1]});way["tourism"~"^(hotel|motel)$"](around:40234,${t.b[0]},${t.b[1]}););out center tags 80;`;
+        try { const q = `[out:json][timeout:25];(node["tourism"~"^(hotel|motel)$"](around:80467,${t.b[0]},${t.b[1]});way["tourism"~"^(hotel|motel)$"](around:80467,${t.b[0]},${t.b[1]}););out center tags 250;`;
           let r = null; for (const u of ["https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass-api.de/api/interpreter"]) {
             try { r = await fetch(u, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "CHIEF-dispatch/1.0 (Firehouse Movers)" }, body: "data=" + encodeURIComponent(q) }); if (r.ok) break; errors.push(u.split("/")[2] + " " + r.status); } catch (e) { errors.push(u.split("/")[2] + " failed"); } r = null; }
           if (!r) continue;
@@ -104,7 +104,7 @@ export default async (req, context) => {
             const addr = [g["addr:housenumber"] && g["addr:street"] ? g["addr:housenumber"] + " " + g["addr:street"] : g["addr:street"], g["addr:city"], g["addr:state"], g["addr:postcode"]].filter(Boolean).join(", ");
             return { name: g.name, kind: g.tourism, brand: g.brand || "", lat: la, lon: lo, address: addr, phone: g.phone || g["contact:phone"] || "", web: g.website || g["contact:website"] || "", stars: g.stars || "" }; }).filter(Boolean);
           cache[ck] = { at: Date.now(), center: t.b, hotels: L }; changed = true; } catch (e) { errors.push("hotel search: " + String(e.message || e).slice(0, 80)); } }
-      const c = cache[ck]; if (c) t.hotels = c.hotels.map((h) => ({ ...h, miles: Math.round(mi(t.b, [h.lat, h.lon]) * 10) / 10 })).filter((h) => h.miles <= 25.5).sort((x, y) => x.miles - y.miles).slice(0, 80); }
+      const c = cache[ck]; if (c) t.hotels = c.hotels.map((h) => ({ ...h, miles: Math.round(mi(t.b, [h.lat, h.lon]) * 10) / 10 })).filter((h) => h.miles <= 50.5).sort((x, y) => x.miles - y.miles).slice(0, 250); }
     if (changed) await st.setJSON("ot-hotels-cache", cache);
     return json({ trips: Object.values(trips).sort((a, b) => a.start.localeCompare(b.start)), errors });
   }

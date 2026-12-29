@@ -13186,7 +13186,7 @@ html.wht body #pg-certs .ce-card input[type=color]{filter:invert(1) hue-rotate(1
   const fleetBooked=t=>{ const f=(window.__FT||{})[t.base]; return f&&!f.deleted&&(f.hotel||((f.hotels||[])[0]))||null; };
   const picked=t=>((state.otHotelPick||{})[t.base])||null;
   const booked=t=>fleetBooked(t)||picked(t);
-  let sel=null, rad=15, pq="", adding=false;
+  let sel=null, rad=(()=>{ try{ const v=+localStorage.getItem("otRad"); return v>=1&&v<=50?v:15; }catch(e){ return 15; } })(), pq="", adding=false;
   const miles=(a,b)=>{ const R=3958.8,r=d=>d*Math.PI/180,dl=r(b[0]-a[0]),dn=r(b[1]-a[1]); const x=Math.sin(dl/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dn/2)**2; return Math.round(2*R*Math.asin(Math.sqrt(x))*10)/10; };
   const fmtM=m=>m==null?"":m>=60?Math.floor(m/60)+" h "+(m%60)+" min":m+" min";
   const dw=d=>{ try{ return new Date(d+"T12:00:00").toLocaleDateString("en-US",{weekday:"short"}); }catch(e){ return ""; } };
@@ -13217,8 +13217,10 @@ html.wht body #pg-certs .ce-card input[type=color]{filter:invert(1) hue-rotate(1
       <div class="otp-sh">YOUR HOTELS NEAR ${E(place.toUpperCase())} · ${saved.length}</div>
       ${saved.length?saved.map((h,i)=>hc(h,i,"s")).join(""):`<div class="otp-empty">No saved hotels within 50 miles of ${E(place)} yet. Tap ⭐ Save on a hotel below, or add one.</div>`}
       <div class="otp-sh">OTHER HOTELS NEAR ${E(place.toUpperCase())}</div>
-      <div class="otp-ctl">${[10,15,25].map(r=>`<button type="button" class="${rad===r?"on":""}" data-otrad="${r}">${r} mi</button>`).join("")}<input id="otPq" placeholder="🔍 Search…" value="${E(pq)}"></div>
-      ${!t.b?`<div class="otp-empty">Looking up where ${E(place)} is…</div>`:other.length?other.map((h,i)=>hc(h,(t.hotels||[]).indexOf(h),"o")).join(""):`<div class="otp-empty">${(t.hotels||[]).length?`No hotels within ${rad} miles${pq?" matching “"+E(pq)+"”":""}. Try 25 mi.`:`Looking for hotels within ${rad} miles of ${E(place)}… press ↻ Refresh in a minute.`}</div>`}
+      <div class="otp-ctl">${[5,10,15,25,50].map(r=>`<button type="button" class="${rad===r?"on":""}" data-otrad="${r}">${r} mi</button>`).join("")}<label class="otp-mi ${[5,10,15,25,50].includes(rad)?"":"on"}">Miles <input id="otMi" type="number" min="1" max="50" step="1" value="${rad}"></label></div>
+      <div class="otp-ctl"><input id="otPq" placeholder="🔍 Search…" value="${E(pq)}"></div>
+      <div class="otp-count">${other.length} hotel${other.length===1?"":"s"} within ${rad} mile${rad===1?"":"s"} of the delivery address</div>
+      ${!t.b?`<div class="otp-empty">Looking up where ${E(place)} is…</div>`:other.length?other.map((h,i)=>hc(h,(t.hotels||[]).indexOf(h),"o")).join(""):`<div class="otp-empty">${(t.hotels||[]).length?`No hotels within ${rad} miles${pq?" matching “"+E(pq)+"”":""}. Try a bigger distance.`:`Looking for hotels within ${rad} miles of ${E(place)}… press ↻ Refresh in a minute.`}</div>`}
       <a class="otp-gm" href="https://www.google.com/maps/search/hotels+near+${encodeURIComponent(t.toAddr||t.to)}" target="_blank" rel="noopener">🔍 Find more on Google Maps</a>
       ${adding?`<div class="otp-add"><input id="otaN" placeholder="Hotel name"><input id="otaA" placeholder="Address"><input id="otaP" placeholder="Phone"><input id="otaW" placeholder="Website (optional)"><input id="otaNote" placeholder="Note (rate, contact, parking for trailers…)">
         <div><button type="button" data-otaddsave>Save and pick for this trip</button> <button type="button" class="ghost" data-otaddx>Cancel</button></div></div>`
@@ -13269,7 +13271,7 @@ html.wht body #pg-certs .ce-card input[type=color]{filter:invert(1) hue-rotate(1
     const pb=e.target.closest("[data-otpick]"); if(pb){ sel=pb.dataset.otpick; tab="map"; try{ localStorage.setItem("otTab",tab); }catch(x){} show().then(focusSel); return; }
     const z=e.target.closest("[data-otsel]"); if(z){ sel=z.dataset.otsel; pq=""; adding=false; sideView(); focusSel(); return; }
     if(e.target.closest("[data-otback]")){ sel=null; adding=false; if(selLayer) selLayer.clearLayers(); sideView(); return; }
-    const rb=e.target.closest("[data-otrad]"); if(rb){ rad=+rb.dataset.otrad; sideView(); focusSel(); return; }
+    const rb=e.target.closest("[data-otrad]"); if(rb){ rad=+rb.dataset.otrad; try{ localStorage.setItem("otRad",rad); }catch(x){} sideView(); focusSel(); return; }
     const t=T(); if(!t) return;
     const ph=e.target.closest("[data-otph]"); if(ph){ const [src,i]=ph.dataset.otph.split(":"); const h=src==="s"?(state.savedHotels||[]).map(h=>({...h,miles:t.b&&h.lat?miles(t.b,[h.lat,h.lon]):null})).filter(h=>h.miles!=null&&h.miles<=50).sort((a,b)=>a.miles-b.miles)[+i]:(t.hotels||[])[+i]; if(h){ pickHotel(t,h); sideView(); } return; }
     const sv=e.target.closest("[data-otsave]"); if(sv){ const h=(t.hotels||[])[+sv.dataset.otsave]; if(h){ (state.savedHotels=state.savedHotels||[]).push({id:"h"+Date.now(),name:h.name,brand:h.brand||"",address:h.address||"",phone:h.phone||"",web:h.web||"",lat:h.lat,lon:h.lon,kind:h.kind||"hotel"}); save(); sideView(); try{ toast("⭐ Saved to your hotels"); }catch(x){} } return; }
@@ -13285,7 +13287,11 @@ html.wht body #pg-certs .ce-card input[type=color]{filter:invert(1) hue-rotate(1
   function focusSel(){ if(!map||!H) return; const t=(H.trips||[]).find(x=>x.base===sel); if(!t||!t.b) return; if(!selLayer) selLayer=L.layerGroup().addTo(map); selLayer.clearLayers();
     L.circle(t.b,{radius:rad*1609.34,color:"#dc2626",weight:2,fillOpacity:.06}).addTo(selLayer); L.circleMarker(t.b,{radius:8,color:"#fff",weight:3,fillColor:"#dc2626",fillOpacity:1}).addTo(selLayer).bindTooltip("Delivery"+(t.toAddr?": "+t.toAddr:""));
     setTimeout(()=>{ map.invalidateSize(); map.fitBounds(L.latLng(t.b[0],t.b[1]).toBounds(rad*1609.34*2.2)); },60); }
-  sec.addEventListener("input",e=>{ if(e.target.id==="otPq"){ pq=e.target.value; const pos=e.target.selectionStart; sideView(); const i=document.getElementById("otPq"); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(x){} } return; }
+  // type any distance (1 to 50 miles): the list and the red circle follow as you type
+  sec.addEventListener("change",e=>{ if(e.target.id==="otMi"){ const v=Math.round(+e.target.value); if(v>=1&&v<=50){ rad=v; try{ localStorage.setItem("otRad",rad); }catch(x){} } sideView(); focusSel(); } });
+  sec.addEventListener("keyup",e=>{ if(e.target.id==="otMi"&&e.key==="Enter") e.target.blur(); });
+  sec.addEventListener("input",e=>{ if(e.target.id==="otMi"){ const v=Math.round(+e.target.value); if(v>=1&&v<=50&&v!==rad){ rad=v; try{ localStorage.setItem("otRad",rad); }catch(x){} const pos=e.target.selectionStart; sideView(); focusSel(); const i=document.getElementById("otMi"); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(x){} } } return; }
+    if(e.target.id==="otPq"){ pq=e.target.value; const pos=e.target.selectionStart; sideView(); const i=document.getElementById("otPq"); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(x){} } return; }
     if(e.target.id==="otHq"){ q=e.target.value; const pos=e.target.selectionStart; hotelsView(); const i=document.getElementById("otHq"); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(x){} } } });
   let was=false; new MutationObserver(()=>{ const on=sec.classList.contains("on"); if(on&&!was) show(); was=on; }).observe(sec,{attributes:true,attributeFilter:["class"]});
   // opened straight on this page (e.g. after a refresh): draw the tab you were on, the map included
@@ -13294,6 +13300,8 @@ html.wht body #pg-certs .ce-card input[type=color]{filter:invert(1) hue-rotate(1
 })();
 </script>
 <style id="otTabsCss">
+#pg-outoftown .otp-mi{display:flex;align-items:center;gap:5px;border:1px solid #e7e4e4;background:#f6f4f4;border-radius:999px;padding:2px 4px 2px 10px;font-weight:800;color:#71717a;font-size:13px}#pg-outoftown .otp-mi.on{background:#fff;color:#191717;border-color:#c9c5c5}#pg-outoftown .otp-mi input{width:52px;border:0;background:transparent;font:800 13px Inter,system-ui,sans-serif;color:#191717;padding:4px}
+#pg-outoftown .otp-count{font-size:12.5px;color:#52525b;margin:0 0 8px}
 #pg-outoftown .ot-pickbtn{border:1px solid #fcd9a8;background:#fff;color:#b45309;border-radius:999px;padding:2px 10px;font-weight:800;cursor:pointer}
 #pg-outoftown .otp-back{border:0;background:none;color:#0b2a5b;font-weight:800;cursor:pointer;padding:0 0 8px}
 #pg-outoftown .otp-trip{background:#fff;border:1px solid #e7e4e4;border-left:5px solid #7c3aed;border-radius:16px;padding:14px 16px;color:#191717}

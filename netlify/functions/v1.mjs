@@ -106,7 +106,7 @@ export default async (req) => {
         const unload = J.filter((j) => j.toAddr && j.toAddr !== j.fromAddr).map((j) => ({ j, far: j.fromLL && j.toLL && j.fromLL.lat && j.toLL.lat ? Math.abs(j.fromLL.lat - j.toLL.lat) + Math.abs(j.fromLL.lng - j.toLL.lng) : -1 })).sort((x, y) => y.far - x.far)[0];
         const U = unload && unload.j, P = J.find((j) => j.fromAddr) || null;
         const dest = U && U.toLL && U.toLL.lat ? [U.toLL.lat, U.toLL.lng] : null;
-        const hc = dest ? (HC["@" + dest[0].toFixed(2) + "," + dest[1].toFixed(2) + "|25"] || HC["@" + dest[0].toFixed(2) + "," + dest[1].toFixed(2)]) : null;
+        const hc = dest ? (HC["@" + dest[0].toFixed(2) + "," + dest[1].toFixed(2) + "|50"] || HC["@" + dest[0].toFixed(2) + "," + dest[1].toFixed(2) + "|25"] || HC["@" + dest[0].toFixed(2) + "," + dest[1].toFixed(2)]) : null;
         const nearbyHotels = hc ? (hc.hotels || []).map((h) => ({ name: h.name, brand: h.brand || "", kind: h.kind, address: h.address || "", phone: h.phone || "", website: h.web || "", lat: h.lat, lng: h.lon, miles: mi(dest, [h.lat, h.lon]) }))
           .filter((h) => h.miles <= 25.5).sort((a, b) => a.miles - b.miles).slice(0, 80) : [];
         return { id: "T-" + base, jobNums: [...new Set(J.map((j) => j.smNum).filter(Boolean))], customer: first.customer || "",
