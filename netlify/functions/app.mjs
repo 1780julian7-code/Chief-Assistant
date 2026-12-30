@@ -122,7 +122,7 @@ export default async (req, context) => {
       let ok = false, err = "";
       for (const body of [{ p: { key, id: b.id, how, by, note } }, { key, id: b.id, how, by, note }]) {
         try { const r = await fetch(`${base}/rest/v1/rpc/fleet_todo_done`, { method: "POST", headers: { apikey: anon, Authorization: `Bearer ${anon}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
-          const t = await r.text(); if (r.ok) { ok = true; break; } err = t.slice(0, 200); } catch (e) { err = String(e.message || e); } }
+          const t = await r.text(); if (r.ok) { ok = true; break; } err += (err ? " || " : "") + t.slice(0, 700); } catch (e) { err = String(e.message || e); } }
       if (ok) { const T = (await st.get("dispatch-todos", { type: "json" })) || {}; if (T[b.id]) { T[b.id] = { ...T[b.id], closed: true, closedHow: how, closedBy: by, closeNote: note, closedAt: new Date().toISOString() }; await st.setJSON("dispatch-todos", T); } }
       return ok ? json({ ok: true }) : json({ error: "The Fleet App didn't take it: " + err }, 502); }
     if (b.op === "usual" && b.lead && b.trailer) { const U = (await st.get("usual-trailers", { type: "json" })) || {}; U[String(b.lead).slice(0, 60)] = { trailer: String(b.trailer).slice(0, 20), at: Date.now() }; await st.setJSON("usual-trailers", U); return json({ ok: true, usual: U }); }
