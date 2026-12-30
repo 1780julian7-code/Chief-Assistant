@@ -147,7 +147,8 @@ export async function runAlerts(now = new Date()) {
   try {
     const { changes } = await syncInspIssues({ maxAgeMs: 0 });
     const show = changes.filter((c) => c.kind !== "severity");
-    if (show.length) {
+    // Julian 12/30: "do not alert fleet inspections": problems still sync to the Inspections page, but no alert
+    if (show.length && process.env.FLEET_INSP_ALERTS === "1") {
       const ic = { new: "⚠", note: "📝", status: "🔄", oos: "⛔", fixed: "✅", reopened: "↩" };
       const line = (c) => `${ic[c.kind] || "•"} ${c.unit} · ${c.item}: ${c.text}${c.kind === "note" ? ` — “${String(c.to || "").slice(0, 140)}”` : c.kind === "fixed" && c.to ? ` — ${String(c.to).slice(0, 140)}` : c.kind === "status" ? ` (${c.from} → ${c.to})` : c.kind === "new" && c.to ? ` — ${String(c.to).slice(0, 120)}` : ""}`;
       jobs.push({ kind: "fleet-change", key: "inspchg:" + nowMs, title: show.length === 1 ? `${ic[show[0].kind] || "🔧"} Fleet App: ${show[0].unit} ${show[0].kind === "fixed" ? "fixed" : show[0].kind === "note" ? "note added" : "updated"}` : `🔧 ${show.length} Fleet App inspection updates`,

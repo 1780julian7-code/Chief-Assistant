@@ -9511,8 +9511,11 @@ html body #pg-inspect .ix-attn{animation:ixPulse 1.1s ease-in-out infinite!impor
   let items=[], showAck=false, busy=false;
   const acks=()=>{ const st=state.settings||(state.settings={}); return st.inspAck||(st.inspAck={}); };
   const today=()=>{ const d=new Date(); d.setHours(0,0,0,0); return d.getTime(); };
-  async function load(){ if(typeof PASS!=="undefined"&&!PASS) return; try{ const d=await api("/api/notifications"); const t0=today();
-      const seen=new Set(); items=(d.alerts||[]).filter(a=>a.at>=t0&&RX.test(a.title)).filter(a=>{ const k=a.title; if(seen.has(k)) return false; seen.add(k); return true; });
+  // straight from the Fleet App's events (inspection problems no longer send alerts, so they aren't in the alert log)
+  const LB={issues:"⚠ Inspection problems",unsafe:"🔴 Out of service",missed:"⚠ Missed inspections"};
+  async function load(){ if(typeof PASS!=="undefined"&&!PASS) return; try{ const [d,f]=await Promise.all([api("/api/notifications").catch(()=>({})),api("/api/fleet").catch(()=>({}))]); const t0=today();
+      const fromFleet=(f.events||[]).filter(e=>LB[e.event]).map(e=>{ const x=e.data||{}, at=Date.parse(x.at||e.at||e.t||"")||+e.t||0; return {id:x.id||("f"+at),at,title:LB[e.event]+(x.unit?" · "+x.unit:""),message:[x.title,x.body,x.message].filter(Boolean).join("\n")}; });
+      const seen=new Set(); items=[...fromFleet,...(d.alerts||[])].filter(a=>a.at>=t0&&RX.test(a.title)).sort((a,b)=>b.at-a.at).filter(a=>{ const k=a.title; if(seen.has(k)) return false; seen.add(k); return true; });
       paint(); }catch(e){} }
   const unitOf=a=>{ const m=String(a.title+" "+a.message).match(/\b(TRL|TRK)\s*\d+/i); return m?m[0].toUpperCase().replace(/\s+/," "):""; };
   function paint(){ if(busy) return; busy=true; obs.disconnect();

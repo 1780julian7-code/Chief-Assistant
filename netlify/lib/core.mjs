@@ -547,7 +547,7 @@ export const ALERT_CATS = [
   ["boldone", "Finished job missing BOL signatures", "A move is done but signatures are still missing", "ring"],
   ["bol", "Late or early BOL signatures", "Signatures done at the wrong time while the move is still going", "quiet"],
   ["texts", "Other ready-to-send texts", "Thank-you texts, tomorrow's reminders, BOL fix-it texts", "quiet"],
-  ["fleet", "Fleet App updates", "Inspection problems, repairs and notes (out of service always rings)", "quiet"],
+  ["fleet", "Fleet App updates", "Claims, crew requests and overdue equipment from the Fleet App (inspections don't alert; see Inspections)", "quiet"],
   ["oos", "Truck or trailer out of service", "A unit is marked out of service", "ring"],
   ["mine", "Your reminders & calendar", "Your call reminders, daily duties, events and emails to send", "ring"],
   ["confirm", "Customer confirmations", "A customer confirms their move", "quiet"],
