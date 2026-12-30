@@ -811,10 +811,15 @@ export function jobChanges(before, after) {
   const today = dateToLocal(new Date()).slice(0, 10), tm = dateToLocal(new Date(Date.now() + 864e5)).slice(0, 10);
   const days = new Set([today, tm]), dayName = (d) => (d === today ? "today" : d === tm ? "tomorrow" : d || "no date");
   const real = (j) => j && (j.customer || j.smNum);
-  const A = new Map((before.jobs || []).filter(real).map((j) => [j.id, j])), out = [], t = new Date().toISOString();
+  // only each job's current row counts (leftover copies from older SmartMoving reads would alert old crews and repeat steps)
+  const prev = currentJobRows((before.jobs || []).filter(real)), A = new Map(prev.map((j) => [j.id, j])), out = [], t = new Date().toISOString();
+  const kT = (j) => String(j.smNum || "").trim() + "|" + (j.date || "") + "|" + String(j.truck || "").toUpperCase().replace(/\s+/g, " ").trim(), kS = (j) => String(j.smNum || "").trim() + "|" + (j.date || "");
   const who = (j) => (j.customer || "Job") + (j.smNum ? " #" + j.smNum : "");
-  for (const j of (after.jobs || []).filter(real)) {
-    const o = A.get(j.id); A.delete(j.id);
+  const nowRows = currentJobRows((after.jobs || []).filter(real)), nowSm = new Set(nowRows.filter((j) => j.smNum).map((j) => String(j.smNum).trim()));
+  for (const j of nowRows) {
+    // the same job (same number, day and truck) under a newer row id is the same job, not "added"
+    let o = A.get(j.id); if (!o && j.smNum) o = prev.find((x) => A.has(x.id) && kT(x) === kT(j)) || prev.find((x) => A.has(x.id) && kS(x) === kS(j));
+    if (o) A.delete(o.id);
     const inNow = days.has(j.date), inBefore = o && days.has(o.date);
     if (!inNow && !inBefore) continue;
     const base = { t, id: j.id, smNum: j.smNum || "", customer: j.customer || "", date: j.date || "" };
@@ -834,7 +839,7 @@ export function jobChanges(before, after) {
       out.push({ ...base, kind: "eta", lead: names, here: true, text: `📍 ${names} texted ${j.customer || "the customer"}${j.smNum ? " #" + j.smNum : ""} at ${j.hereSms.at}: crew has arrived` }); }
     if (crewKey(o) !== crewKey(j)) out.push({ ...base, kind: "crew", crew: crewLine(j), was: crewLine(o), text: `👥 ${who(j)} crew: ${crewLine(j) || "none"}` });
   }
-  for (const o of A.values()) if (days.has(o.date)) out.push({ t, id: o.id, smNum: o.smNum || "", customer: o.customer || "", date: "", kind: "removed", from: o.date, text: `🗑 ${who(o)} removed from ${dayName(o.date)}` });
+  for (const o of A.values()) if (days.has(o.date) && !(o.smNum && nowSm.has(String(o.smNum).trim()))) out.push({ t, id: o.id, smNum: o.smNum || "", customer: o.customer || "", date: "", kind: "removed", from: o.date, text: `🗑 ${who(o)} removed from ${dayName(o.date)}` });
   return out;
 }
 export async function jobChangeFeed() { return (await getJSON("job-changes", [])) || []; }
