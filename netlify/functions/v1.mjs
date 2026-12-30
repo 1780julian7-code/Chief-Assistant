@@ -2,7 +2,7 @@
 import {
   json, CORS, COLS, isApiClient, loadState, updateState, buildItem, briefingText,
   jobFromPayload, classifyJob, ownerFor, confirmationEmail, localToDate, dateToLocal, uid, getJSON, setJSON,
-  fetchEquipment, equipmentLine, isFleetReader, fleetFeed, fetchIpads, ipadUpdateStatus, jobChangeFeed,
+  currentJobRows, fetchEquipment, equipmentLine, isFleetReader, fleetFeed, fetchIpads, ipadUpdateStatus, jobChangeFeed,
   storageMap, custConfData, confForJob, storageForJob, checkinsOf, podWhere, alertLog, forFleet, claimsData, claimJobs, crewHistory,
   driveData, driveForJob, cityState, OUT_OF_TOWN_MINS, isAppUser, strongStore,
 } from "../lib/core.mjs";
@@ -82,11 +82,11 @@ export default async (req) => {
       const code = (s, k) => (String(s || "").toUpperCase().match(new RegExp("\\b" + k + "\\s*0*(\\d+)", "g")) || []).map((x) => k + " " + x.replace(/\D/g, "").padStart(2, "0"));
       const city = (a, h) => cityState(a, h) || "";
       const groups = {};
-      for (const j of state.jobs || []) { if (!j || j.gone || !j.date || j.date < from || j.date > to || j.smCancelled || /cancel/i.test(String(j.stage || j.status || ""))) continue;
+      for (const j of currentJobRows(state.jobs || [])) { if (!j || j.gone || !j.date || j.date < from || j.date > to || j.smCancelled || /cancel/i.test(String(j.stage || j.status || ""))) continue;
         const dr = driveForJob(doc, j); if (!dr || dr.mins < OUT_OF_TOWN_MINS) continue;
         const base = String(j.smNum || j.id).split("-")[0]; (groups[base] = groups[base] || []).push({ j, dr }); }
       // a trip's other legs (same job number) that are local still belong to it
-      for (const j of state.jobs || []) { if (!j || j.gone || !j.date || j.date < from || j.date > to || j.smCancelled) continue; const base = String(j.smNum || "").split("-")[0];
+      for (const j of currentJobRows(state.jobs || [])) { if (!j || j.gone || !j.date || j.date < from || j.date > to || j.smCancelled) continue; const base = String(j.smNum || "").split("-")[0];
         if (groups[base] && !groups[base].some((x) => x.j.id === j.id)) groups[base].push({ j, dr: driveForJob(doc, j) }); }
       const trips = Object.entries(groups).map(([base, L]) => { L.sort((x, y) => String(x.j.date).localeCompare(String(y.j.date)) || String(x.j.smNum).localeCompare(String(y.j.smNum)));
         const seenJ = new Set(); L = L.filter((x) => { const k = (x.j.smNum || x.j.id) + "|" + x.j.date; if (seenJ.has(k)) return false; seenJ.add(k); return true; }); // one per job number and day
@@ -135,7 +135,7 @@ export default async (req) => {
     const feed = fleetFeed(state, day);
     // every job also carries its customer confirmation, its vaults / PODs and its latest crew check-in
     const [smap, conf] = await Promise.all([storageMap().catch(() => ({})), custConfData().catch(() => ({ days: {}, log: {} }))]);
-    const byId = new Map((state.jobs || []).map((j) => [j.id, j]));
+    const byId = new Map(currentJobRows(state.jobs || []).map((j) => [j.id, j]));
     const extra = (fj) => { const j = byId.get(fj.id) || { ...fj, date: day }; const ck = checkinsOf(j);
       return { confirmation: confForJob(conf, { ...j, date: j.date || day }), storage: storageForJob(smap, j), checkin: ck.slice(-1)[0] || null }; };
     feed.crews.forEach((c) => c.jobs.forEach((jb) => Object.assign(jb, extra(jb))));

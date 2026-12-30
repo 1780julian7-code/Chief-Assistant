@@ -886,8 +886,24 @@ export function unitCodes(s) {
 }
 const cityOf = (a) => { const p = String(a || "").split(",").map((x) => x.trim()).filter(Boolean); return p.length >= 2 ? p[p.length - 2].replace(/\d+/g, "").trim() || p[p.length - 1] : (p[0] || ""); };
 // Today's crews and jobs, shaped for the Fleet App. No customer phone numbers or emails.
+// The rows CHIEF itself shows for each job: when a job has copies from older SmartMoving board reads (old crews),
+// only the copies from the newest read count, and a crew you set by hand (🔒) always wins. Used for every feed to Peter.
+export function crewLockedJob(j) { const e = [...(j.log || [])].reverse().find((x) => /^(Crew (edited|removed|from SmartMoving|from Dispatch email)|Using SmartMoving's crew)/.test(x.m || "")); return !!e && /^Crew (edited|removed)/.test(e.m); }
+export function currentJobRows(jobs) {
+  const keep = [], g = new Map();
+  for (const j of jobs || []) { if (!j || j.gone) continue; if (!j.smNum || !j.date) { keep.push(j); continue; } const k = String(j.smNum).trim() + "|" + j.date; if (!g.has(k)) g.set(k, []); g.get(k).push(j); }
+  for (const a of g.values()) {
+    let rows = a;
+    if (a.length > 1) { const locked = a.filter(crewLockedJob);
+      if (locked.length) rows = locked;
+      else { const newest = Math.max(0, ...a.map((j) => +j.boardAt || 0)); if (newest) rows = a.filter((j) => newest - (+j.boardAt || 0) < 3 * 60e3); }
+      const byTruck = new Map(); for (const j of rows) { const t = String(j.truck || "").toUpperCase().replace(/\s+/g, " ").trim() || j.id; const o = byTruck.get(t); if (!o || (j.updatedAt || 0) > (o.updatedAt || 0)) byTruck.set(t, j); }
+      rows = [...byTruck.values()]; }
+    keep.push(...rows); }
+  return keep;
+}
 export function fleetFeed(state, day) {
-  const jobs = (state.jobs || []).filter((j) => j.date === day && (j.customer || j.smNum || j.lead || j.truck));
+  const jobs = currentJobRows((state.jobs || []).filter((j) => j.date === day)).filter((j) => j.customer || j.smNum || j.lead || j.truck);
   const crews = [];
   const crewFor = (lead, units, rec) => {
     const trailer = units.find((u) => u.startsWith("TRL")) || "", truck = units.find((u) => u.startsWith("TRK") || u.startsWith("BOX")) || "";
