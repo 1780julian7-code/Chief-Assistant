@@ -76,6 +76,19 @@ export default async (req) => {
       const PLAN = (await strongStore().get("ot-plan", { type: "json" })) || {}, FT = (await strongStore().get("fleet-trips", { type: "json" })) || {};
       const HC = (await strongStore().get("ot-hotels-cache", { type: "json" })) || {};
       const PK = ((await strongStore().get("ot-picks", { type: "json" })) || {}).picks || {};
+      const CL = (await strongStore().get("crew-locs", { type: "json" })) || {};
+      // where the crew is right now: live from the crew lead's phone (check-in link → Share my location), else estimated from SmartMoving status
+      const crewNow = (J, P, U) => { const rows = J.filter((j) => j.date === today); if (!rows.length) return null;
+        const j = rows.slice().sort((a, b) => (+b.boardAt || 0) - (+a.boardAt || 0))[0], lead = String(j.lead || "").split(" ")[0];
+        const live = rows.map((r) => CL[r.id]).filter(Boolean).sort((a, b) => b.t - a.t)[0];
+        if (live && Date.now() - live.t < 45 * 60e3) return { lead, mode: "live", lat: live.lat, lng: live.lng, accuracyM: live.acc || null, mph: live.speed, updatedAt: new Date(live.t).toISOString(), trail: (live.trail || []).map((x) => ({ lat: x[0], lng: x[1], at: new Date(x[2]).toISOString() })), status: j.stage || "" };
+        const sg = String(j.stage || "Scheduled"), tr = (j.track || []).slice().reverse(), at = (P && P.fromLL && P.fromLL.lat) ? { lat: P.fromLL.lat, lng: P.fromLL.lng } : null, to = (U && U.toLL && U.toLL.lat) ? { lat: U.toLL.lat, lng: U.toLL.lng } : null;
+        const base = { lead, mode: "estimated", status: sg };
+        if (/unload|done/i.test(sg)) return { ...base, ...(to || {}), where: /done/i.test(sg) ? "done at the delivery" : "unloading at the delivery" };
+        if (/in transit/i.test(sg)) { const st = (tr.find((x) => /in transit/i.test(x.s)) || {}).t || Date.now(); return { ...base, where: "driving to the delivery", leftAt: new Date(st).toISOString(), _st: st }; }
+        if (/arrived|loading|packing/i.test(sg)) return { ...base, ...(at || {}), where: sg.toLowerCase() + " at the pickup" };
+        if (/en route/i.test(sg)) return { ...base, ...(at || {}), where: "on the way to the pickup" };
+        return { ...base, ...(at || {}), where: "not started yet" }; };
       const mi = (a, b) => { const R = 3958.8, r = (d) => d * Math.PI / 180, dl = r(b[0] - a[0]), dn = r(b[1] - a[1]); const x = Math.sin(dl / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(dn / 2) ** 2; return Math.round(2 * R * Math.asin(Math.sqrt(x)) * 10) / 10; };
       const pt = (ll) => (ll && ll.lat ? { lat: ll.lat, lng: ll.lng } : null);
       const from = new Date(Date.parse(today + "T12:00:00Z") - 864e5).toISOString().slice(0, 10), to = new Date(Date.parse(today + "T12:00:00Z") + 21 * 864e5).toISOString().slice(0, 10);
@@ -114,17 +127,33 @@ export default async (req) => {
           from: city(first.from, first.fromCity), to: city(last.to, last.toCity), miles, driveMins: Math.max(0, ...L.map((x) => (x.dr && x.dr.mins) || 0)) || null,
           start, end, status: done ? "Done" : going ? "In progress" : end < today ? "Past" : "Upcoming",
           pickupAddress: (P && P.fromAddr) || "", deliveryAddress: (U && U.toAddr) || "", pickupPoint: pt(P && P.fromLL), deliveryPoint: pt(U && U.toLL), stops,
+          crewNow: crewNow(J, P, U),
           nearbyHotels, nearbyHotelsNote: dest ? (hc ? "hotels and motels within 25 miles of the delivery address, closest first (OpenStreetMap)" : "not looked up yet") : "no delivery address yet",
           lead: first.lead || "", crew, trucks, trailers, days, hotel: (FT[base] && FT[base].hotel) || (PK[base] ? { ...PK[base], source: "CHIEF" } : null), ...(FT[base] && Array.isArray(FT[base].hotels) && FT[base].hotels.length > 1 ? { hotels: FT[base].hotels } : {}),
           // CHIEF's plan-ahead checklist for each day of the trip (Out-of-Town Jobs page)
           checklist: J.map((j) => { const p = PLAN["ot:" + (j.smNum || j.id) + ":" + j.date] || {}; return { date: j.date, jobNum: j.smNum || "", fuelCard: !!p.fuel, kit: !!p.kit, crewTold: !!p.crew, customerConfirmed: !!p.cust, hotelBooked: !!p.hotel, note: p.note || "" }; }),
           notes: [crewNote, ...J.map((j) => (PLAN["ot:" + (j.smNum || j.id) + ":" + j.date] || {}).note).filter(Boolean)].filter(Boolean).join(" · ") }; })
         .filter((t) => t.status !== "Past").sort((a, b) => a.start.localeCompare(b.start) || a.id.localeCompare(b.id));
+      // the real driving route for each trip (highways and streets, from OpenStreetMap routing), kept 14 days
+      const rs = strongStore(), RT = (await rs.get("ot-routes", { type: "json" })) || {}; let fresh = 0, changed = false;
+      const along = (pts, f) => { const d = [0]; for (let i = 1; i < pts.length; i++) d.push(d[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], (pts[i][1] - pts[i - 1][1]) * Math.cos(pts[i][0] * Math.PI / 180)));
+        const g = d[d.length - 1] * Math.max(0, Math.min(1, f)); const i = d.findIndex((x) => x >= g); if (i <= 0) return pts[0]; const q = (g - d[i - 1]) / ((d[i] - d[i - 1]) || 1); return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * q, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * q]; };
+      for (const t of trips) { const a = t.pickupPoint, b = t.deliveryPoint; if (!a || !b) continue;
+        const k = [a.lat, a.lng, b.lat, b.lng].map((x) => (+x).toFixed(3)).join(","); let r = RT[k];
+        if ((!r || Date.now() - r.at > 14 * 864e5) && fresh < 4) { fresh++;
+          try { const d = await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&geometries=geojson`, { signal: AbortSignal.timeout(9000), headers: { "user-agent": "CHIEF dispatch (Firehouse Movers)" } }).then((x) => x.json());
+            const R = d && d.routes && d.routes[0]; if (R) { let pts = R.geometry.coordinates.map(([x, y]) => [+y.toFixed(5), +x.toFixed(5)]); if (pts.length > 400) { const n = Math.ceil(pts.length / 400); pts = pts.filter((p, i) => i % n === 0 || i === pts.length - 1); }
+              r = RT[k] = { pts, mi: Math.round(R.distance / 1609.34), min: Math.round(R.duration / 60), at: Date.now() }; changed = true; } } catch (e) {} }
+        if (r) t.route = { miles: r.mi, minutes: r.min, points: r.pts.map(([lat, lng]) => ({ lat, lng })), source: "OpenStreetMap (OSRM)" };
+        const c = t.crewNow; if (c && c._st) { const mins = (r && r.min) || t.driveMins || 240, f = (Date.now() - c._st) / (mins * 60e3);
+          c.progress = Math.min(0.97, Math.max(0, Math.round(f * 100) / 100)); c.eta = new Date(c._st + mins * 60e3).toISOString();
+          if (r) { const p = along(r.pts, c.progress); c.lat = p[0]; c.lng = p[1]; } delete c._st; } }
+      if (changed) { try { await rs.setJSON("ot-routes", RT); } catch (e) {} }
       // the same map CHIEF shows (Street or Satellite), free Esri tiles that work in Leaflet with no key
       const map = { street: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
         satellite: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
         satelliteLabels: ["https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}"],
-        attribution: "Esri, Maxar", hotelRadiusMiles: 25 };
+        attribution: "Esri, Maxar", hotelRadiusMiles: 25, howCHIEFShowsIt: "No routes until a trip is tapped; then only that trip's route (route.points), pickup, delivery, its hotels and its crew (crewNow)." };
       return json({ ok: true, source: "CHIEF", asOf, count: trips.length, map, trips });
     }
     // GET /api/v1/fleet/checkins?date=YYYY-MM-DD → crew check-ins (on track, going over, needs a truck, needs help, done by)
