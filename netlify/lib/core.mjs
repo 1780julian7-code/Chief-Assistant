@@ -555,6 +555,7 @@ export const ALERT_CATS = [
   ["vault", "Vault & POD moves", "Storage changes from the warehouse sheets", "quiet"],
   ["equip", "Equipment", "Equipment overdue or needing repair", "quiet"],
   ["templates", "SmartMoving template & schedule changes", "Dispatch schedule templates, the template for each day, the crew rows on the coming days' schedule, and email/text, document (BOL), sales and crew note templates", "ring"],
+  ["live", "Office computer stopped feeding CHIEF", "CHIEF Live stopped sending SmartMoving updates (computer off or asleep, Chrome closed) or SmartMoving signed out", "ring"],
   ["brief", "Morning & end-of-day briefs", "The morning brief and the end-of-day brief", "ring"],
   ["hourly", "Hourly briefs", "The hourly roundup of what came in", "quiet"],
   ["other", "Everything else", "Anything not listed above", "quiet"],
@@ -562,6 +563,7 @@ export const ALERT_CATS = [
 export function alertCat(kind, title) {
   const k = String(kind || ""), t = String(title || "");
   if (/test alert|^Tap to text/i.test(t)) return "always";
+  if (k === "live") return "live";
   if (/out of service/i.test(t)) return "oos";
   if (k === "brief") return /hourly/i.test(t) ? "hourly" : "brief";
   if (k === "claim") return "claim";

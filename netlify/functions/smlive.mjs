@@ -35,6 +35,12 @@ export default async (req, context) => {
   // alerts ntfy turned away ("too many") go out again on the next 30-second check instead of waiting 5 minutes
   { const rp = retryPushes().catch(() => {}); if (context && typeof context.waitUntil === "function") context.waitUntil(rp); }
   let b = {}; try { b = await req.json(); } catch (e) { return json({ error: "bad json" }, 400); }
+  // heartbeat: every post from the extension says the office computer is up; ping also says whether SmartMoving is signed in
+  try { const st = strongStore(), seen = (await st.get("smlive-seen", { type: "json" })) || {}; const now = Date.now();
+    const signedIn = b.ping ? b.ping.signedIn !== false : true; const prevOut = seen.signedIn === false;
+    const nx = { ...seen, t: now, signedIn, ver: (b.ping && b.ping.ver) || seen.ver || "", signedOutSince: signedIn ? 0 : (prevOut ? seen.signedOutSince || now : now) };
+    if (b.ping || now - (seen.t || 0) > 60e3 || seen.signedIn !== signedIn) await st.setJSON("smlive-seen", nx);
+    if (b.ping) return json({ ok: true }); } catch (e) {}
   // SmartMoving templates (email/SMS, documents/BOL, sales, crew notes): alert when one changes
   if (Array.isArray(b.templates) && b.templates.length) {
     const st = strongStore(), prev = await st.get("sm-templates", { type: "json" }), now = {};

@@ -143,6 +143,15 @@ export async function runAlerts(now = new Date()) {
     } catch (e) { /* try again next run */ }
   }
 
+  // the office computer (CHIEF Live extension) stopped sending SmartMoving updates, or SmartMoving signed out: one alert per outage, 6 AM–9 PM
+  try { const st = _ss(), seen = (await st.get("smlive-seen", { type: "json" })) || null, hm = dateToLocal(now).slice(11, 16);
+    if (seen && seen.t && hm >= "06:00" && hm <= "21:00") {
+      const quiet = nowMs - seen.t > 15 * 60e3, out = seen.signedIn === false && nowMs - (seen.signedOutSince || nowMs) > 3 * 60e3;
+      const id = quiet ? "quiet:" + seen.t : out ? "out:" + seen.signedOutSince : "";
+      if (id && seen.alerted !== id) { seen.alerted = id; await st.setJSON("smlive-seen", seen);
+        await notify({ kind: "live", once: "live:" + id, title: quiet ? "⚠ CHIEF stopped getting SmartMoving updates" : "⚠ SmartMoving is signed out on the office computer",
+          message: quiet ? `Nothing from the office computer since ${new Date(seen.t).toLocaleTimeString("en-US", { timeZone: "America/Chicago", hour: "numeric", minute: "2-digit" })}. It may be off, asleep (lid closed) or Chrome is closed. Job statuses and crews aren't updating until it's back.`
+            : "Sign back in to SmartMoving in Chrome on that computer. Job statuses and crews aren't updating until then." }); } } } catch (e) {}
   // Fleet App changes to truck/trailer problems: fixed, notes, status, out of service (one alert per check, each change once)
   try {
     const { changes } = await syncInspIssues({ maxAgeMs: 0 });
