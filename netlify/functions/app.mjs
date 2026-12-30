@@ -1,5 +1,5 @@
 // Endpoints used by the CHIEF web app itself (signed in with CHIEF_PASSWORD).
-import { json, isAppUser, isApiClient, loadState, updateState, mergeStates, dedupeCrew, CORS, fetchEquipment, fetchFleet, fleetEvents, jobChanges, announceJobChanges, rememberCrews, driveData, driveForJob, jobPoints, crewLegPairs, legBetween, dateToLocal, OUT_OF_TOWN_MINS, updateDriveTimes, strongStore, syncInspIssues, fleetPush, recordInspections, inspRace } from "../lib/core.mjs";
+import { dispatcherName, json, isAppUser, isApiClient, loadState, updateState, mergeStates, dedupeCrew, CORS, fetchEquipment, fetchFleet, fleetEvents, jobChanges, announceJobChanges, rememberCrews, driveData, driveForJob, jobPoints, crewLegPairs, legBetween, dateToLocal, OUT_OF_TOWN_MINS, updateDriveTimes, strongStore, syncInspIssues, fleetPush, recordInspections, inspRace } from "../lib/core.mjs";
 
 export default async (req, context) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
@@ -107,6 +107,26 @@ export default async (req, context) => {
       const c = cache[ck]; if (c) t.hotels = c.hotels.map((h) => ({ ...h, miles: Math.round(mi(t.b, [h.lat, h.lon]) * 10) / 10 })).filter((h) => h.miles <= 50.5).sort((x, y) => x.miles - y.miles).slice(0, 250); }
     if (changed) await st.setJSON("ot-hotels-cache", cache);
     return json({ trips: Object.values(trips).sort((a, b) => a.start.localeCompare(b.start)), errors });
+  }
+  // /api/todos → dispatch's daily-habit to-dos from Peter's Fleet App (webhook copies + a fresh pull), and closing one from CHIEF
+  if (path === "/api/todos") {
+    const st = strongStore();
+    if (req.method === "GET") { const T = (await st.get("dispatch-todos", { type: "json" })) || {}; let pulled = null, pullErr = "";
+      try { const d = await fetchFleet("todos", { status: "all" }, { maxAgeMs: 30000 }); pulled = Array.isArray(d) ? d : (d.todos || d.items || []); } catch (e) { pullErr = String(e.message || e); }
+      const map = { ...T }; for (const x of pulled || []) if (x && x.id) map[x.id] = { ...(map[x.id] || {}), ...x, closed: x.status === "closed" || !!x.closedAt };
+      const U = (await st.get("usual-trailers", { type: "json" })) || {};
+      return json({ ok: true, todos: Object.values(map), pulled: !!pulled, pullErr, usual: U }); }
+    const b = await req.json().catch(() => ({}));
+    if (b.op === "close" && b.id) { const how = b.how === "dismissed" ? "dismissed" : "done", by = String(b.by || dispatcherName()).slice(0, 60), note = String(b.note || "").slice(0, 300);
+      const base = (process.env.FLEET_URL || "https://qoyzbapraaeyngdoptbv.supabase.co").replace(/\/+$/, ""), anon = (process.env.FLEET_ANON || "").trim(), key = (process.env.FLEET_KEY || "").trim();
+      let ok = false, err = "";
+      for (const body of [{ p: { key, id: b.id, how, by, note } }, { key, id: b.id, how, by, note }]) {
+        try { const r = await fetch(`${base}/rest/v1/rpc/fleet_todo_done`, { method: "POST", headers: { apikey: anon, Authorization: `Bearer ${anon}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+          const t = await r.text(); if (r.ok) { ok = true; break; } err = t.slice(0, 200); } catch (e) { err = String(e.message || e); } }
+      if (ok) { const T = (await st.get("dispatch-todos", { type: "json" })) || {}; if (T[b.id]) { T[b.id] = { ...T[b.id], closed: true, closedHow: how, closedBy: by, closeNote: note, closedAt: new Date().toISOString() }; await st.setJSON("dispatch-todos", T); } }
+      return ok ? json({ ok: true }) : json({ error: "The Fleet App didn't take it: " + err }, 502); }
+    if (b.op === "usual" && b.lead && b.trailer) { const U = (await st.get("usual-trailers", { type: "json" })) || {}; U[String(b.lead).slice(0, 60)] = { trailer: String(b.trailer).slice(0, 20), at: Date.now() }; await st.setJSON("usual-trailers", U); return json({ ok: true, usual: U }); }
+    return json({ error: "op must be close or usual" }, 400);
   }
   // GET /api/crew-locs → where crews are, from crew leads who tapped "Share my location" on their check-in link (job id → spot)
   if (path === "/api/crew-locs" && req.method === "GET") { const L = (await strongStore().get("crew-locs", { type: "json" })) || {}; return json({ ok: true, locs: L }); }
@@ -251,7 +271,7 @@ export default async (req, context) => {
   return json({ error: "not found" }, 404);
 };
 
-export const config = { path: ["/api/state", "/api/ai", "/api/equipment", "/api/fleet", "/api/drive", "/api/otplan", "/api/insp", "/api/fleet-trips", "/api/ot-hotels", "/api/ot-picks", "/api/marketing", "/api/crew-locs"] };
+export const config = { path: ["/api/state", "/api/ai", "/api/equipment", "/api/fleet", "/api/drive", "/api/otplan", "/api/insp", "/api/fleet-trips", "/api/ot-hotels", "/api/ot-picks", "/api/marketing", "/api/crew-locs", "/api/todos"] };
 
 // "Marketing stop request: Tuesday, December 29 around 1:30 PM" email → the request's fields
 function parseMarketingEmail(t, received) {

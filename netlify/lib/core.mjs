@@ -824,7 +824,7 @@ export function jobChanges(before, after) {
     if (o) A.delete(o.id);
     const inNow = days.has(j.date), inBefore = o && days.has(o.date);
     if (!inNow && !inBefore) continue;
-    const base = { t, id: j.id, smNum: j.smNum || "", customer: j.customer || "", date: j.date || "" };
+    const base = { t, id: j.id, smNum: j.smNum || "", customer: j.customer || "", date: j.date || "", by: changedBy(j) };
     if (!o || (!inBefore && inNow)) { out.push({ ...base, kind: "added", text: `🆕 ${who(j)} added for ${dayName(j.date)}${crewLine(j) ? " · " + crewLine(j) : ""}` }); continue; }
     if (inBefore && !inNow) { out.push({ ...base, kind: "removed", from: o.date, text: `📅 ${who(j)} is off ${dayName(o.date)}${j.date ? " (now " + j.date + ")" : ""}` }); continue; }
     if (o.date !== j.date) out.push({ ...base, kind: "moved", from: o.date, text: `📅 ${who(j)} moved from ${dayName(o.date)} to ${dayName(j.date)}` });
@@ -869,7 +869,7 @@ export async function announceJobChanges(events, settings = {}) {
     try { await notify({ kind: "job", title, message: one ? one : mine.slice(0, 10).map((e) => e.text).join("\n") + (mine.length > 10 ? `\n+${mine.length - 10} more` : "") }); } catch (e) {}
   }
   const dates = [...new Set(events.flatMap((e) => [e.date, e.from]).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d || "")))].sort();
-  await fleetPush("jobs.changed", { ...(dates.length === 1 ? { date: dates[0] } : {}), dates, events });
+  await fleetPush("jobs.changed", { ...(dates.length === 1 ? { date: dates[0] } : {}), dates, events: events.map((e) => ({ ...e, by: e.by || "SmartMoving" })) });
 }
 
 /* ---------- CHIEF → Fleet App (read-only feed for Peter's app) ---------- */
@@ -909,6 +909,10 @@ export function currentJobRows(jobs) {
     keep.push(...rows); }
   return keep;
 }
+// who last changed a job's crew or trailer: the dispatcher (an edit made in CHIEF) or SmartMoving (an import)
+export const dispatcherName = () => process.env.DISPATCHER_NAME || "Julian Hernandez";
+export function changedBy(j) { const e = [...(j.log || [])].reverse().find((x) => /^(Crew |Using SmartMoving|Trailer )/.test(x.m || ""));
+  if (!e) return "SmartMoving"; return /^(Crew (edited|removed)|Trailer from)/.test(e.m) ? (e.by || dispatcherName()) : "SmartMoving"; }
 export function fleetFeed(state, day) {
   const jobs = currentJobRows((state.jobs || []).filter((j) => j.date === day)).filter((j) => j.customer || j.smNum || j.lead || j.truck);
   const crews = [];
@@ -936,6 +940,8 @@ export function fleetFeed(state, day) {
       const all = pairs.filter((q) => q.lead || q.units.length).map((q, k) => ({ trailer: q.units.find((u) => u.startsWith("TRL")) || null, truck: q.units.find((u) => u.startsWith("TRK") || u.startsWith("BOX")) || null, lead: q.lead || "", part: k + 1 }));
       c.jobs.push({
         id: j.id, smNum: j.smNum || "", customer: j.customer || "", arrive: j.arrive || j.time || "",
+        checkinSentAt: (() => { const a = Array.isArray(j.ckSent) ? j.ckSent : []; const t = a.length ? a[a.length - 1].t : 0; return t ? new Date(t).toISOString() : null; })(),
+        changedBy: changedBy(j), changedAt: j.edited ? new Date(j.edited).toISOString() : null,
         trucks: Math.max(all.length, +j.trucks || 1), multiTruck: Math.max(all.length, +j.trucks || 1) > 1, part: i + 1, truckList: all,
         from: cityOf(j.from), to: cityOf(j.to), status: j.stage || "Scheduled", done,
         onTheWayText: j.arrSms ? { at: j.arrSms.at || "", eta: j.arrSms.eta || "" } : null,
