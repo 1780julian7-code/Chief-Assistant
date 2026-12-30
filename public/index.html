@@ -5733,6 +5733,12 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
   const say=m=>{ try{ toast(m); }catch(e){} };
   const newId=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
   const jobs=()=>{ if(!Array.isArray(state.jobs)) state.jobs=[]; return state.jobs; };
+  // what the screens show: when a job has copies from older SmartMoving board reads (old crews), only the copies from the newest
+  // read count, and a crew you set by hand (🔒) always wins. Nothing is deleted; the old copies are just not shown (same rule as Peter's feed).
+  const shownJobs=list=>{ const keep=[], g=new Map(); for(const j of list||[]){ if(!j||j.gone){ continue; } if(!j.smNum||!j.date){ keep.push(j); continue; } const k=String(j.smNum).trim()+"|"+j.date; if(!g.has(k)) g.set(k,[]); g.get(k).push(j); }
+    for(const a of g.values()){ let rows=a; if(a.length>1){ const lk=a.filter(x=>crewLocked(x)); if(lk.length) rows=lk; else { const nb=Math.max(0,...a.map(x=>+x.boardAt||0)); if(nb) rows=a.filter(x=>nb-(+x.boardAt||0)<180000); }
+      const bt=new Map(); rows.forEach(x=>{ const t=String(x.truck||"").toUpperCase().replace(/\s+/g," ").trim()||x.id, o=bt.get(t); if(!o||(x.updatedAt||0)>(o.updatedAt||0)) bt.set(t,x); }); rows=[...bt.values()]; }
+      keep.push(...rows); } return keep; };
   const STATUS={new:{l:"Not confirmed",k:"#fbbf24"},vm:{l:"Left voicemail",k:"#f59e0b"},text:{l:"Texted",k:"#f59e0b"},confirmed:{l:"Confirmed",k:"#22c55e"},issue:{l:"Needs attention",k:"#ef4444"}};
   const COLS=[{id:"todo",t:"TO CONFIRM",k:"#fbbf24",has:s=>["new","vm","text"].includes(s)},{id:"confirmed",t:"CONFIRMED",k:"#22c55e",has:s=>s==="confirmed"},{id:"issue",t:"NEEDS ATTENTION",k:"#ef4444",has:s=>s==="issue"}];
   const ORD={1:"1st move · 7–8am",2:"2nd move · ready by 9am",3:"3rd move · heads-up call"};
@@ -5979,7 +5985,7 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
   }
   function paint(){
     let fixed=dedupe(); jobs().forEach(j=>{ if(normalize(j)) fixed=true; }); if(fixed) try{ save(); }catch(e){}
-    const all=jobs(), t=today(), tm=tomorrow();
+    const all=shownJobs(jobs()), t=today(), tm=tomorrow();
     const real=all.filter(j=>j.customer||j.smNum), tdy=real.filter(j=>j.date===t), tmw=real.filter(j=>j.date===tm);
     const toConfirm=tmw.filter(j=>j.status!=="confirmed").length, upcoming=real.filter(j=>(j.date||"")>=t);
     const noCrew=upcoming.filter(j=>!j.lead).length, issues=upcoming.filter(j=>j.status==="issue").length;
@@ -6211,7 +6217,7 @@ body.pro #bubbles .bubble.jb-tile{--acc:#ef4444}
     draw(); bg.classList.add("on"); setTimeout(()=>{ const i=box.querySelector(isNew?'[data-t="0"][data-k="truck"]':"#cjAddM"); if(i) i.focus(); },50);
   }
   function paintCrews(){ if(!$("jbCrew")) return;
-    const all=jobs(), t=today(), tm=tomorrow();
+    const all=shownJobs(jobs()), t=today(), tm=tomorrow();
     if(!crewDay){ const h=new Date().getHours(); crewDay=h>=15?tm:t; }
     // a "unit" is one job (both trucks of a 2-truck job count as one) or one Dispatch crew card; units with the same trucks and leads share a crew row
     const crewsOn=k=>{ const ob=(window.__boardSeen||{})[k], day=all.filter(j=>j.date===k && !(ob && j.smNum && !ob.has(j.smNum) && !j.manualAdd)), seen=new Set(), units=[];
