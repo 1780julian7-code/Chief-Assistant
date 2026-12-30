@@ -120,7 +120,8 @@ export default async (req, context) => {
     if (b.op === "close" && b.id) { const how = b.how === "dismissed" ? "dismissed" : "done", by = String(b.by || dispatcherName()).slice(0, 60), note = String(b.note || "").slice(0, 300);
       const base = (process.env.FLEET_URL || "https://qoyzbapraaeyngdoptbv.supabase.co").replace(/\/+$/, ""), anon = (process.env.FLEET_ANON || "").trim(), key = (process.env.FLEET_KEY || "").trim();
       let ok = false, err = "";
-      for (const body of [{ p: { key, id: b.id, how, by, note } }, { key, id: b.id, how, by, note }]) {
+      const tid = /^\d+$/.test(String(b.id)) ? Number(b.id) : b.id; // the Fleet App wants the to-do id as a number
+      for (const body of [{ p: { key, id: tid, how, by, note } }]) {
         try { const r = await fetch(`${base}/rest/v1/rpc/fleet_todo_done`, { method: "POST", headers: { apikey: anon, Authorization: `Bearer ${anon}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
           const t = await r.text(); if (r.ok) { ok = true; break; } err += (err ? " || " : "") + t.slice(0, 700); } catch (e) { err = String(e.message || e); } }
       if (ok) { const T = (await st.get("dispatch-todos", { type: "json" })) || {}; if (T[b.id]) { T[b.id] = { ...T[b.id], closed: true, closedHow: how, closedBy: by, closeNote: note, closedAt: new Date().toISOString() }; await st.setJSON("dispatch-todos", T); } }
