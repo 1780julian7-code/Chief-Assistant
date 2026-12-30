@@ -13390,13 +13390,11 @@ html.wht body #pg-certs .ce-card input[type=color]{filter:invert(1) hue-rotate(1
       L.control.layers({"🗺 Street":street,"🛰 Satellite":sat},null,{collapsed:false,position:"topright"}).addTo(map);
       map.on("baselayerchange",e=>{ try{ localStorage.setItem("otMapMode",e.layer===sat?"sat":"street"); }catch(x){} }); layer=L.layerGroup().addTo(map); map.setView([32.8,-97.0],6); }
     setTimeout(()=>map.invalidateSize(),50); layer.clearLayers(); const B=[];
-    (H.trips||[]).forEach(t=>{ if(t.a&&t.b){ const straight=L.polyline([t.a,t.b],{color:"#7c3aed",weight:3,dashArray:"8 8",opacity:.6}).addTo(layer); B.push(t.a,t.b); L.circleMarker(t.a,{radius:5,color:"#7c3aed",fillColor:"#7c3aed",fillOpacity:1}).addTo(layer);
-        // the real driving route (highways and streets) in place of the straight line
-        route(t).then(r=>{ if(!r||!layer.hasLayer(straight)) return; layer.removeLayer(straight); L.polyline(r.pts,{color:"#7c3aed",weight:4,opacity:.85}).addTo(layer).bindTooltip(`${E(t.customer)} · ${r.mi} mi · ${fmtM(r.min)} drive`); crews(); }).catch(()=>{}); }
-      if(t.b){ L.marker(t.b,{icon:L.divIcon({className:"ot-lab",html:`<span>${E(String(t.customer).split(" ")[0])} <b>${dl(t.end)}</b></span>`,iconSize:null})}).addTo(layer).bindPopup(`<b>${E(t.customer)}</b><br>${t.fromAddr?"<b>Pickup:</b> "+E(t.fromAddr)+"<br><b>Delivery:</b> "+E(t.toAddr):E(t.from)+" → "+E(t.to)}<br>${dl(t.start)}${t.end!==t.start?" – "+dl(t.end):""}${t.lead?" · "+E(t.lead):""}`);
-        L.circle(t.b,{radius:32187,color:"#7c3aed",weight:1,fillOpacity:.04}).addTo(layer); }
-      (t.hotels||[]).forEach(h=>{ L.marker([h.lat,h.lon],{icon:L.divIcon({className:"ot-hpin",html:"🛏",iconSize:[26,26]})}).addTo(layer).bindPopup(`<b>${E(h.name)}</b><br>${E(h.address||"")}<br>${h.miles} mi from ${E(t.to)}${h.phone?`<br><a href="tel:${E(tel(h.phone))}">${E(h.phone)}</a>`:""}<br><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.name+" "+(h.address||t.to))}" target="_blank" rel="noopener">Open in Google Maps</a>`); B.push([h.lat,h.lon]); }); });
-    if(B.length) map.fitBounds(B,{padding:[30,30]});
+    // overview: one label per job at its delivery, no routes. Tap a job (here or in the list) to see only that job's route.
+    (H.trips||[]).forEach(t=>{ const p=t.b||t.a; if(!p) return; B.push(p); if(t.a) B.push(t.a);
+      L.marker(p,{icon:L.divIcon({className:"ot-lab"+(sel===t.base?" on":""),html:`<span>${E(String(t.customer).split(" ")[0])} <b>${dl(t.end)}</b></span>`,iconSize:null})}).addTo(layer)
+        .on("click",()=>{ sel=t.base; pq=""; adding=false; sideView(); focusSel(); }); });
+    if(sel&&(H.trips||[]).some(t=>t.base===sel)) focusSel(); else { if(selLayer) selLayer.clearLayers(); if(B.length) map.fitBounds(B,{padding:[30,30]}); }
     crews(); sideView(); }
   // ---- real routes (OpenStreetMap routing), kept for a week on this device ----
   const RC={}; const rkey=t=>t.a.map(x=>(+x).toFixed(3)).join(",")+">"+t.b.map(x=>(+x).toFixed(3)).join(",");
@@ -13424,7 +13422,7 @@ html.wht body #pg-certs .ce-card input[type=color]{filter:invert(1) hue-rotate(1
     if(/en route/i.test(sg)) return {j,lead,pos:t.a,est:true,text:"🚚 On the way to the pickup"};
     return {j,lead,pos:t.a,est:true,text:"🕕 Not started yet"}; }
   function crews(){ if(!map||!H) return; if(!crewLayer) crewLayer=L.layerGroup().addTo(map); crewLayer.clearLayers();
-    (H.trips||[]).forEach(t=>{ const c=crewInfo(t); CW[t.base]=c; if(!c||!c.pos) return;
+    (H.trips||[]).forEach(t=>{ const c=crewInfo(t); CW[t.base]=c; if(!c||!c.pos||(sel&&sel!==t.base)) return;
       if(c.trail&&c.trail.length>1) L.polyline(c.trail,{color:"#16a34a",weight:4,opacity:.8}).addTo(crewLayer);
       L.marker(c.pos,{zIndexOffset:1000,icon:L.divIcon({className:"ot-crew"+(c.live?" live":""),html:`<span>🚚 ${E(c.lead)}${c.live?` <i>${c.ago<1?"now":c.ago+"m"}</i>`:c.est?" <i>est.</i>":""}</span>`,iconSize:null})}).addTo(crewLayer)
         .bindPopup(`<b>${E(c.lead)}'s crew</b> · ${E(t.customer)}<br>${E(c.text)}${c.live?`<br>Last update ${c.ago<1?"just now":c.ago+" min ago"} from the crew lead's phone`:`<br><small>Estimated from SmartMoving status. For live tracking, text the crew lead the check-in link and have them tap “Share my location”.</small>`}`); }); }
@@ -13437,7 +13435,7 @@ html.wht body #pg-certs .ce-card input[type=color]{filter:invert(1) hue-rotate(1
     const T=()=>sel&&H&&(H.trips||[]).find(t=>t.base===sel);
     const pb=e.target.closest("[data-otpick]"); if(pb){ sel=pb.dataset.otpick; tab="map"; try{ localStorage.setItem("otTab",tab); }catch(x){} show().then(focusSel); return; }
     const z=e.target.closest("[data-otsel]"); if(z){ sel=z.dataset.otsel; pq=""; adding=false; sideView(); focusSel(); return; }
-    if(e.target.closest("[data-otback]")){ sel=null; adding=false; if(selLayer) selLayer.clearLayers(); sideView(); return; }
+    if(e.target.closest("[data-otback]")){ sel=null; adding=false; if(selLayer) selLayer.clearLayers(); sideView(); if(map){ layer.eachLayer(m=>{ const el=m.getElement&&m.getElement(); if(el) el.classList.remove("dim"); }); const B=(H.trips||[]).flatMap(t=>[t.a,t.b].filter(Boolean)); if(B.length) map.fitBounds(B,{padding:[30,30]}); } return; }
     const rb=e.target.closest("[data-otrad]"); if(rb){ rad=+rb.dataset.otrad; try{ localStorage.setItem("otRad",rad); }catch(x){} sideView(); focusSel(); return; }
     const t=T(); if(!t) return;
     const ph=e.target.closest("[data-otph]"); if(ph){ const [src,i]=ph.dataset.otph.split(":"); const h=src==="s"?(OTP.saved||[]).map(h=>({...h,miles:t.b&&h.lat?miles(t.b,[h.lat,h.lon]):null})).filter(h=>h.miles!=null&&h.miles<=50).sort((a,b)=>a.miles-b.miles)[+i]:(t.hotels||[])[+i]; if(h) pickHotel(t,h); return; }
@@ -13452,8 +13450,16 @@ html.wht body #pg-certs .ce-card input[type=color]{filter:invert(1) hue-rotate(1
     const oc=e.target.closest("[data-otcard]"); if(oc){ tab="trips"; try{ localStorage.setItem("otTab",tab); }catch(x){} show().then(()=>{ const c=[...sec.querySelectorAll(".ot-card")].find(c=>{ const n=c.querySelector(".ot-name small"); return n&&n.textContent.replace(/\D/g,"").startsWith(oc.dataset.otcard); }); if(c){ c.scrollIntoView({behavior:"smooth",block:"center"}); c.style.outline="3px solid #7c3aed"; setTimeout(()=>c.style.outline="",2500); } }); return; } });
   let selLayer=null;
   function focusSel(){ if(!map||!H) return; const t=(H.trips||[]).find(x=>x.base===sel); if(!t||!t.b) return; if(!selLayer) selLayer=L.layerGroup().addTo(map); selLayer.clearLayers();
+    const mine=sel; layer.eachLayer(m=>{ const el=m.getElement&&m.getElement(); if(el&&el.classList.contains("ot-lab")) el.classList.toggle("dim",true); });
+    // this job only: its real route, pickup, delivery, the hotel circle and its hotels
+    if(t.a) L.circleMarker(t.a,{radius:8,color:"#fff",weight:3,fillColor:"#0b2a5b",fillOpacity:1}).addTo(selLayer).bindTooltip("Pickup"+(t.fromAddr?": "+t.fromAddr:""));
     L.circle(t.b,{radius:rad*1609.34,color:"#dc2626",weight:2,fillOpacity:.06}).addTo(selLayer); L.circleMarker(t.b,{radius:8,color:"#fff",weight:3,fillColor:"#dc2626",fillOpacity:1}).addTo(selLayer).bindTooltip("Delivery"+(t.toAddr?": "+t.toAddr:""));
-    setTimeout(()=>{ map.invalidateSize(); map.fitBounds(L.latLng(t.b[0],t.b[1]).toBounds(rad*1609.34*2.2)); },60); }
+    (t.hotels||[]).filter(h=>h.miles<=rad).forEach(h=>{ L.marker([h.lat,h.lon],{icon:L.divIcon({className:"ot-hpin",html:"🛏",iconSize:[26,26]})}).addTo(selLayer).bindPopup(`<b>${E(h.name)}</b><br>${E(h.address||"")}<br>${h.miles} mi from the delivery${h.phone?`<br><a href="tel:${E(tel(h.phone))}">${E(h.phone)}</a>`:""}<br><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.name+" "+(h.address||t.to))}" target="_blank" rel="noopener">Open in Google Maps</a>`); });
+    const fit=pts=>setTimeout(()=>{ map.invalidateSize(); map.fitBounds(pts,{padding:[40,40]}); },60);
+    if(!t.a){ fit(L.latLng(t.b[0],t.b[1]).toBounds(rad*1609.34*2.2)); return; }
+    const straight=L.polyline([t.a,t.b],{color:"#7c3aed",weight:3,dashArray:"8 8",opacity:.6}).addTo(selLayer); fit([t.a,t.b]);
+    route(t).then(r=>{ if(!r||sel!==mine||!selLayer.hasLayer(straight)) return; selLayer.removeLayer(straight);
+      L.polyline(r.pts,{color:"#7c3aed",weight:5,opacity:.9}).addTo(selLayer).bindTooltip(`${E(t.customer)} · ${r.mi} mi · ${fmtM(r.min)} drive`,{sticky:true}); fit(r.pts); crews(); }).catch(()=>{}); }
   // type any distance (1 to 50 miles): the list and the red circle follow as you type
   sec.addEventListener("change",e=>{ if(e.target.id==="otMi"){ const v=Math.round(+e.target.value); if(v>=1&&v<=50){ rad=v; try{ localStorage.setItem("otRad",rad); }catch(x){} } sideView(); focusSel(); } });
   sec.addEventListener("keyup",e=>{ if(e.target.id==="otMi"&&e.key==="Enter") e.target.blur(); });
@@ -13467,6 +13473,7 @@ html.wht body #pg-certs .ce-card input[type=color]{filter:invert(1) hue-rotate(1
 })();
 </script>
 <style id="otTabsCss">
+.ot-lab{cursor:pointer}.ot-lab.dim{opacity:.45}
 .ot-crew span{display:inline-block;white-space:nowrap;background:#0b2a5b;color:#fff;border:2px solid #fff;border-radius:999px;padding:3px 9px;font:800 12px Inter,system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.35);transform:translate(-50%,-50%)}
 .ot-crew.live span{background:#16a34a}.ot-crew i{font-style:normal;opacity:.8;font-weight:700}
 #pg-outoftown .ot-crewnow{display:grid;gap:6px;margin-bottom:10px}#pg-outoftown .ot-crewnow div{background:#eef6ff;border:1px solid #cfe0ff;border-radius:12px;padding:8px 10px;font-size:13px;color:#0b2a5b;cursor:pointer}
