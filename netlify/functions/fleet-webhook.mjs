@@ -65,7 +65,8 @@ export default async (req, context) => {
   if (/^(problem|repair|issue|defect)\./i.test(ev.event || "")) {
     let r = null; try { r = await recordInspChange(ev.data || {}, ev.event); } catch (e) {}
     // one alert per note / per fix, with who wrote it and what they said
-    if (r) { const it = r.it, site = process.env.URL || "";
+    // no phone alerts for fleet notes and fixes (they still show on the Inspections page)
+    if (r && process.env.FLEET_NOTE_ALERTS === "1") { const it = r.it, site = process.env.URL || "";
       try { await inBackground(context, () => notify({ once: `fleetprob:${r.kind}:${it.id || it.key}:${String(r.text).slice(0, 60)}`, kind: "fleet-change",
         title: r.kind === "fixed" ? `✅ Fixed: ${it.unit} · ${it.item}` : `📝 Fleet note: ${it.unit} · ${it.item}`,
         message: [r.by ? (r.kind === "fixed" ? "Fixed by " : "From ") + r.by : "", r.text ? "“" + r.text + "”" : "", r.kind === "fixed" && it.note ? "Was reported as: " + it.note : ""].filter(Boolean).join("\n"),
@@ -73,7 +74,10 @@ export default async (req, context) => {
     if (/^problem\.(note|resolved)$/i.test(ev.event || "")) return json({ ok: true, saved: true });
   }
   // phone alert for the ones that need someone now (every finished inspection is saved but not pushed)
-  if (ALERT[ev.event]) {
+  // truck and trailer problems from inspections (issues, out of service, missed inspections) don't alert: they're saved and shown on
+  // the Inspections page. Claims, crew requests and overdue equipment still alert.
+  const QUIET = new Set(["issues", "unsafe", "missed"]);
+  if (ALERT[ev.event] && !QUIET.has(ev.event)) {
     const d = ev.data || {};
     const isClaim = /claim/i.test(ev.event), site = process.env.URL || "";
     const msg = isClaim ? [[d.customer, d.jobNum || d.job ? "#" + (d.jobNum || d.job) : ""].filter(Boolean).join(" · "), [d.reportedBy || d.by, d.crew && [].concat(d.crew).join(", ")].filter(Boolean).join(" · "), d.description || d.body || d.message, d.items && [].concat(d.items).map((i) => typeof i === "string" ? i : [i.item, i.damage].filter(Boolean).join(" — ")).join("; ")].filter(Boolean).join("\n")
