@@ -108,6 +108,8 @@ export default async (req, context) => {
     if (changed) await st.setJSON("ot-hotels-cache", cache);
     return json({ trips: Object.values(trips).sort((a, b) => a.start.localeCompare(b.start)), errors });
   }
+  // GET /api/crew-locs → where crews are, from crew leads who tapped "Share my location" on their check-in link (job id → spot)
+  if (path === "/api/crew-locs" && req.method === "GET") { const L = (await strongStore().get("crew-locs", { type: "json" })) || {}; return json({ ok: true, locs: L }); }
   // /api/ot-picks → hotels picked for out-of-town trips and your saved hotels (kept on the server, shared with Peter's feed)
   if (path === "/api/ot-picks") {
     const st = strongStore(), D = (await st.get("ot-picks", { type: "json" })) || { picks: {}, saved: [] };
@@ -249,7 +251,7 @@ export default async (req, context) => {
   return json({ error: "not found" }, 404);
 };
 
-export const config = { path: ["/api/state", "/api/ai", "/api/equipment", "/api/fleet", "/api/drive", "/api/otplan", "/api/insp", "/api/fleet-trips", "/api/ot-hotels", "/api/ot-picks", "/api/marketing"] };
+export const config = { path: ["/api/state", "/api/ai", "/api/equipment", "/api/fleet", "/api/drive", "/api/otplan", "/api/insp", "/api/fleet-trips", "/api/ot-hotels", "/api/ot-picks", "/api/marketing", "/api/crew-locs"] };
 
 // "Marketing stop request: Tuesday, December 29 around 1:30 PM" email → the request's fields
 function parseMarketingEmail(t, received) {

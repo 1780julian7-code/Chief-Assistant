@@ -13315,7 +13315,7 @@ html.wht body #pg-certs .ce-card input[type=color]{filter:invert(1) hue-rotate(1
   const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const dl=d=>{ try{ return new Date(d+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric"}); }catch(e){ return d; } };
   const tel=p=>String(p||"").replace(/[^\d+]/g,"");
-  async function load(force){ if(!force&&H&&Date.now()-at<5*60e3) return; try{ [H]=await Promise.all([api("/api/ot-hotels"),otp()]); at=Date.now(); }catch(e){ H=H||{trips:[],errors:[String(e.message||e)]}; } }
+  async function load(force){ if(!force&&H&&Date.now()-at<5*60e3) return; try{ [H]=await Promise.all([api("/api/ot-hotels"),otp(),loadLocs()]); at=Date.now(); }catch(e){ H=H||{trips:[],errors:[String(e.message||e)]}; } }
   const fleetBooked=t=>{ const f=(window.__FT||{})[t.base]; return f&&!f.deleted&&(f.hotel||((f.hotels||[])[0]))||null; };
   let OTP={picks:{},saved:[]}; const otp=async(body)=>{ try{ OTP=await api("/api/ot-picks",body?{method:"POST",body}:undefined)||OTP; }catch(e){ try{ toast("Couldn't save: "+(e.message||"offline")); }catch(x){} } return OTP; };
   const picked=t=>(OTP.picks||{})[t.base]||null;
@@ -13390,15 +13390,48 @@ html.wht body #pg-certs .ce-card input[type=color]{filter:invert(1) hue-rotate(1
       L.control.layers({"🗺 Street":street,"🛰 Satellite":sat},null,{collapsed:false,position:"topright"}).addTo(map);
       map.on("baselayerchange",e=>{ try{ localStorage.setItem("otMapMode",e.layer===sat?"sat":"street"); }catch(x){} }); layer=L.layerGroup().addTo(map); map.setView([32.8,-97.0],6); }
     setTimeout(()=>map.invalidateSize(),50); layer.clearLayers(); const B=[];
-    (H.trips||[]).forEach(t=>{ if(t.a&&t.b){ L.polyline([t.a,t.b],{color:"#7c3aed",weight:3,dashArray:"8 8"}).addTo(layer); B.push(t.a,t.b); L.circleMarker(t.a,{radius:5,color:"#7c3aed",fillColor:"#7c3aed",fillOpacity:1}).addTo(layer); }
+    (H.trips||[]).forEach(t=>{ if(t.a&&t.b){ const straight=L.polyline([t.a,t.b],{color:"#7c3aed",weight:3,dashArray:"8 8",opacity:.6}).addTo(layer); B.push(t.a,t.b); L.circleMarker(t.a,{radius:5,color:"#7c3aed",fillColor:"#7c3aed",fillOpacity:1}).addTo(layer);
+        // the real driving route (highways and streets) in place of the straight line
+        route(t).then(r=>{ if(!r||!layer.hasLayer(straight)) return; layer.removeLayer(straight); L.polyline(r.pts,{color:"#7c3aed",weight:4,opacity:.85}).addTo(layer).bindTooltip(`${E(t.customer)} · ${r.mi} mi · ${fmtM(r.min)} drive`); crews(); }).catch(()=>{}); }
       if(t.b){ L.marker(t.b,{icon:L.divIcon({className:"ot-lab",html:`<span>${E(String(t.customer).split(" ")[0])} <b>${dl(t.end)}</b></span>`,iconSize:null})}).addTo(layer).bindPopup(`<b>${E(t.customer)}</b><br>${t.fromAddr?"<b>Pickup:</b> "+E(t.fromAddr)+"<br><b>Delivery:</b> "+E(t.toAddr):E(t.from)+" → "+E(t.to)}<br>${dl(t.start)}${t.end!==t.start?" – "+dl(t.end):""}${t.lead?" · "+E(t.lead):""}`);
         L.circle(t.b,{radius:32187,color:"#7c3aed",weight:1,fillOpacity:.04}).addTo(layer); }
       (t.hotels||[]).forEach(h=>{ L.marker([h.lat,h.lon],{icon:L.divIcon({className:"ot-hpin",html:"🛏",iconSize:[26,26]})}).addTo(layer).bindPopup(`<b>${E(h.name)}</b><br>${E(h.address||"")}<br>${h.miles} mi from ${E(t.to)}${h.phone?`<br><a href="tel:${E(tel(h.phone))}">${E(h.phone)}</a>`:""}<br><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.name+" "+(h.address||t.to))}" target="_blank" rel="noopener">Open in Google Maps</a>`); B.push([h.lat,h.lon]); }); });
     if(B.length) map.fitBounds(B,{padding:[30,30]});
-    sideView(); }
+    crews(); sideView(); }
+  // ---- real routes (OpenStreetMap routing), kept for a week on this device ----
+  const RC={}; const rkey=t=>t.a.map(x=>(+x).toFixed(3)).join(",")+">"+t.b.map(x=>(+x).toFixed(3)).join(",");
+  async function route(t){ if(!t||!t.a||!t.b) return null; const k=rkey(t); if(RC[k]) return RC[k];
+    try{ const c=JSON.parse(localStorage.getItem("otR:"+k)||"null"); if(c&&c.pts&&Date.now()-c.at<7*864e5) return RC[k]=c; }catch(e){}
+    const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${t.a[1]},${t.a[0]};${t.b[1]},${t.b[0]}?overview=full&geometries=geojson`).then(x=>x.json());
+    const R=r&&r.routes&&r.routes[0]; if(!R) return null; let pts=R.geometry.coordinates.map(([x,y])=>[+y.toFixed(5),+x.toFixed(5)]);
+    if(pts.length>700){ const n=Math.ceil(pts.length/700); pts=pts.filter((p,i)=>i%n===0||i===pts.length-1); }
+    const o={pts,mi:Math.round(R.distance/1609.34),min:Math.round(R.duration/60),at:Date.now()}; try{ localStorage.setItem("otR:"+k,JSON.stringify(o)); }catch(e){} return RC[k]=o; }
+  const along=(pts,f)=>{ if(!pts||!pts.length) return null; const d=[0]; for(let i=1;i<pts.length;i++) d.push(d[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],(pts[i][1]-pts[i-1][1])*Math.cos(pts[i][0]*Math.PI/180)));
+    const goal=d[d.length-1]*Math.max(0,Math.min(1,f)); let i=d.findIndex(x=>x>=goal); if(i<=0) return pts[0]; const s0=(goal-d[i-1])/((d[i]-d[i-1])||1); return [pts[i-1][0]+(pts[i][0]-pts[i-1][0])*s0,pts[i-1][1]+(pts[i][1]-pts[i-1][1])*s0]; };
+  // ---- where each crew is: live from the crew lead's phone (check-in link → "Share my location"), or estimated from SmartMoving ----
+  let LOCS={}, crewLayer=null; const CW={};
+  async function loadLocs(){ try{ LOCS=(await api("/api/crew-locs")).locs||{}; }catch(e){} }
+  function crewInfo(t){ const td=new Date().toLocaleDateString("en-CA",{timeZone:"America/Chicago"}); if(!(t.start<=td&&t.end>=td)) return null;
+    const rows=(state.jobs||[]).filter(j=>j.smNum&&!j.gone&&j.date===td&&String(j.smNum).split("-")[0]===t.base); if(!rows.length) return null;
+    const j=rows.slice().sort((a,b)=>(+b.boardAt||0)-(+a.boardAt||0))[0], lead=String(j.lead||"Crew").split(" ")[0];
+    const live=rows.map(r=>LOCS[r.id]&&Object.assign({id:r.id},LOCS[r.id])).filter(Boolean).sort((a,b)=>b.t-a.t)[0];
+    if(live&&Date.now()-live.t<45*60e3) return {j,lead,live:true,pos:[live.lat,live.lng],trail:(live.trail||[]).map(p=>[p[0],p[1]]),ago:Math.round((Date.now()-live.t)/60e3),speed:live.speed,text:`📡 Live${live.speed?" · "+live.speed+" mph":""}`};
+    const sg=String(j.stage||"Scheduled"), tr=(j.track||[]).slice().reverse(), r=RC[rkey(t)];
+    if(/unload|done/i.test(sg)) return {j,lead,pos:t.b,text:/done/i.test(sg)?"✅ Done at the delivery":"📦 Unloading at the delivery"};
+    if(/in transit/i.test(sg)){ const st=(tr.find(x=>/in transit/i.test(x.s))||{}).t||Date.now(), mins=(r&&r.min)||t.mins||240, f=(Date.now()-st)/(mins*60e3);
+      const eta=new Date(st+mins*60e3).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}); return {j,lead,pos:r?along(r.pts,Math.min(f,.97)):null,est:true,text:`🚚 Driving · about ${Math.min(97,Math.round(f*100))}% there · ETA ${eta} (est.)`}; }
+    if(/arrived|loading|packing/i.test(sg)) return {j,lead,pos:t.a,text:`📦 ${sg} at the pickup`};
+    if(/en route/i.test(sg)) return {j,lead,pos:t.a,est:true,text:"🚚 On the way to the pickup"};
+    return {j,lead,pos:t.a,est:true,text:"🕕 Not started yet"}; }
+  function crews(){ if(!map||!H) return; if(!crewLayer) crewLayer=L.layerGroup().addTo(map); crewLayer.clearLayers();
+    (H.trips||[]).forEach(t=>{ const c=crewInfo(t); CW[t.base]=c; if(!c||!c.pos) return;
+      if(c.trail&&c.trail.length>1) L.polyline(c.trail,{color:"#16a34a",weight:4,opacity:.8}).addTo(crewLayer);
+      L.marker(c.pos,{zIndexOffset:1000,icon:L.divIcon({className:"ot-crew"+(c.live?" live":""),html:`<span>🚚 ${E(c.lead)}${c.live?` <i>${c.ago<1?"now":c.ago+"m"}</i>`:c.est?" <i>est.</i>":""}</span>`,iconSize:null})}).addTo(crewLayer)
+        .bindPopup(`<b>${E(c.lead)}'s crew</b> · ${E(t.customer)}<br>${E(c.text)}${c.live?`<br>Last update ${c.ago<1?"just now":c.ago+" min ago"} from the crew lead's phone`:`<br><small>Estimated from SmartMoving status. For live tracking, text the crew lead the check-in link and have them tap “Share my location”.</small>`}`); }); }
+  setInterval(async()=>{ if(map&&sec.classList.contains("on")&&tab==="map"){ await loadLocs(); crews(); sideView(); } },60000);
   function sideView(){ const side=sec.querySelector(".ot-mside"); if(!side||!H) return; const st=sel&&(H.trips||[]).find(t=>t.base===sel);
     if(st){ side.innerHTML=panel(st); return; }
-    side.innerHTML=`<div class="ot-mh">TRIPS · tap one to see its hotels</div>`+(H.trips||[]).map((t,i)=>`<div class="ot-mt" data-otz="${i}" data-otsel="${E(t.base)}"><b>${E(t.customer)}</b><span class="ot-st">Upcoming</span><div>${E(t.from.replace(/,.*$/,""))} → <b>${E(t.to.replace(/,.*$/,""))}</b></div><small>${dl(t.start)}${t.end!==t.start?" – "+dl(t.end):""}${t.lead?" · "+E(t.lead):""}</small>${booked(t)?`<div class="ot-ok">🛏 ${E(booked(t).name||"Hotel booked")}</div>`:`<div class="ot-need">🛏 Needs a hotel · ${(t.hotels||[]).length} nearby</div>`}</div>`).join(""); }
+    side.innerHTML=`<div class="ot-mh">TRIPS · tap one to see its hotels</div>${Object.values(CW).some(c=>c&&c.pos)?`<div class="ot-crewnow">${(H.trips||[]).filter(t=>CW[t.base]&&CW[t.base].pos).map(t=>`<div data-otsel="${E(t.base)}">🚚 <b>${E(CW[t.base].lead)}</b> · ${E(t.customer)}<br><small>${E(CW[t.base].text)}</small></div>`).join("")}</div>`:""}`+(H.trips||[]).map((t,i)=>`<div class="ot-mt" data-otz="${i}" data-otsel="${E(t.base)}"><b>${E(t.customer)}</b><span class="ot-st">Upcoming</span><div>${E(t.from.replace(/,.*$/,""))} → <b>${E(t.to.replace(/,.*$/,""))}</b></div><small>${dl(t.start)}${t.end!==t.start?" – "+dl(t.end):""}${t.lead?" · "+E(t.lead):""}</small>${booked(t)?`<div class="ot-ok">🛏 ${E(booked(t).name||"Hotel booked")}</div>`:`<div class="ot-need">🛏 Needs a hotel · ${(t.hotels||[]).length} nearby</div>`}</div>`).join(""); }
   async function show(force){ await load(force); bar(); if(tab==="hotels") hotelsView(); if(tab==="map") mapView(); }
   sec.addEventListener("click",e=>{ const b=e.target.closest("[data-ott]"); if(b){ if(b.dataset.ott==="refresh"){ at=0; show(true); return; } tab=b.dataset.ott; try{ localStorage.setItem("otTab",tab); }catch(x){} show(); return; }
     const T=()=>sel&&H&&(H.trips||[]).find(t=>t.base===sel);
@@ -13434,6 +13467,9 @@ html.wht body #pg-certs .ce-card input[type=color]{filter:invert(1) hue-rotate(1
 })();
 </script>
 <style id="otTabsCss">
+.ot-crew span{display:inline-block;white-space:nowrap;background:#0b2a5b;color:#fff;border:2px solid #fff;border-radius:999px;padding:3px 9px;font:800 12px Inter,system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.35);transform:translate(-50%,-50%)}
+.ot-crew.live span{background:#16a34a}.ot-crew i{font-style:normal;opacity:.8;font-weight:700}
+#pg-outoftown .ot-crewnow{display:grid;gap:6px;margin-bottom:10px}#pg-outoftown .ot-crewnow div{background:#eef6ff;border:1px solid #cfe0ff;border-radius:12px;padding:8px 10px;font-size:13px;color:#0b2a5b;cursor:pointer}
 #pg-outoftown .otp-mi{display:flex;align-items:center;gap:5px;border:1px solid #e7e4e4;background:#f6f4f4;border-radius:999px;padding:2px 4px 2px 10px;font-weight:800;color:#71717a;font-size:13px}#pg-outoftown .otp-mi.on{background:#fff;color:#191717;border-color:#c9c5c5}#pg-outoftown .otp-mi input{width:52px;border:0;background:transparent;font:800 13px Inter,system-ui,sans-serif;color:#191717;padding:4px}
 #pg-outoftown .otp-count{font-size:12.5px;color:#52525b;margin:0 0 8px}
 #pg-outoftown .ot-pickbtn{border:1px solid #fcd9a8;background:#fff;color:#b45309;border-radius:999px;padding:2px 10px;font-weight:800;cursor:pointer}

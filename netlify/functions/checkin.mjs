@@ -3,7 +3,7 @@
 //   GET  /api/checkin?j=<id>&k=<key>    → the job, for the check-in page
 //   POST /api/checkin {j,k,status,...}  → saves the answer on the job and alerts your phone
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { json, CORS, isAppUser, loadState, updateState, notify, inBackground } from "../lib/core.mjs";
+import { json, CORS, isAppUser, loadState, updateState, notify, inBackground, strongStore } from "../lib/core.mjs";
 
 const secret = () => process.env.CHIEF_API_KEY || process.env.CHIEF_PASSWORD || "";
 const keyFor = (id) => createHmac("sha256", secret()).update("checkin|" + id).digest("hex").slice(0, 24);
@@ -56,6 +56,18 @@ export default async (req, context) => {
     return json({ job: { smNum: j.smNum || "", customer: cust[0] ? cust[0] + (cust[1] ? " " + cust[1][0] + "." : "") : "", date: j.date || "", arrive: j.arrive || j.time || "", hours: j.hours || "", type: j.type || "", trucks: trucksOf(j).map((t) => ({ truck: t.truck, lead: shortName(t.lead) })), crew: crewNames(j), status: j.stage || "", last: (j.checkins || []).slice(-1)[0] || null } });
   }
 
+  // the crew lead tapped "Share my location": the phone sends where the truck is every couple of minutes while the page is open.
+  // Kept apart from the jobs (its own store), latest spot plus a short trail, for the Out-of-Town map.
+  if (req.method === "POST" && body.loc) {
+    const lat = +body.loc.lat, lng = +body.loc.lng, acc = Math.round(+body.loc.acc || 0);
+    if (!(lat > -90 && lat < 90 && lng > -180 && lng < 180)) return json({ error: "bad location" }, 400);
+    const st = strongStore(), L = (await st.get("crew-locs", { type: "json" })) || {}, now = Date.now();
+    for (const k of Object.keys(L)) if (now - (L[k].t || 0) > 2 * 864e5) delete L[k];
+    const o = L[id] || { trail: [] }; o.lat = lat; o.lng = lng; o.acc = acc; o.t = now; o.who = s(body.who, 40) || o.who || "";
+    o.speed = body.loc.speed != null ? Math.round(+body.loc.speed * 2.237) : null; // m/s → mph
+    o.trail = [...(o.trail || []), [Math.round(lat * 1e5) / 1e5, Math.round(lng * 1e5) / 1e5, now]].slice(-120); L[id] = o;
+    await st.setJSON("crew-locs", L); return json({ ok: true, t: now });
+  }
   // the crew opened the link: that proves the text got to them. Tell dispatch once per text sent.
   if (req.method === "POST" && body.open) {
     let who = s(body.who, 40); let info = null;
