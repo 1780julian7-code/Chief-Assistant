@@ -1023,8 +1023,10 @@ function dedupeCrew(state){ const list=Array.isArray(state&&state.crew)?state.cr
   const tk=c=>nd(String(c.name).replace(/\(.*?\)/g,"")).split(" ").filter(t=>t.length>1), ph=c=>String(c.phone||"").replace(/\D/g,"").slice(-10);
   const better=(a,b)=>(!!ph(a)-!!ph(b))||((/\(/.test(b.name))-(/\(/.test(a.name)))||((tk(a).length>1)-(tk(b).length>1))||(tk(b).length-tk(a).length)||(score(a)-score(b));
   const rest=[...keep.values()];
+  // Normalize each person once rather than repeating the same regex work for every pair.
+  const tokens=rest.map(tk), phones=rest.map(ph);
   for(let i=0;i<rest.length;i++) for(let j=i+1;j<rest.length;j++){ const a=rest[i], b=rest[j]; if(into.has(a.id)||into.has(b.id)) continue;
-    const A=tk(a), B=tk(b), sub=(x,y)=>x.length>=2&&x.every(t=>y.includes(t)), pa=ph(a), pb=ph(b);
+    const A=tokens[i], B=tokens[j], sub=(x,y)=>x.length>=2&&x.every(t=>y.includes(t)), pa=phones[i], pb=phones[j];
     if(!((pa.length===10&&pa===pb)||((sub(A,B)||sub(B,A))&&(!pa||!pb||pa===pb)))) continue;
     const [w,l]=better(a,b)>=0?[a,b]:[b,a]; into.set(l.id,w); w.aka=[...new Set([...(w.aka||[]),l.name])];
     if(!w.short&&tk(l).length===1) w.short=l.name; }

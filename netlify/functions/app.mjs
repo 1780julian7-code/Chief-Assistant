@@ -13,7 +13,9 @@ export default async (req, context) => {
   if (path === "/api/state") {
     if (req.method === "GET") {
       let { state } = await loadState();
-      if (dedupeCrew(JSON.parse(JSON.stringify(state)))) ({ state } = await updateState((cur) => { dedupeCrew(cur); }));
+      // Probe only the fields dedupeCrew can mutate; avoid cloning every job and document on each read.
+      const crewProbe = { crew: (state.crew || []).map((c) => c && { ...c }), tombstones: { ...state.tombstones } };
+      if (dedupeCrew(crewProbe)) ({ state } = await updateState((cur) => { dedupeCrew(cur); }));
       return json({ state, rev: state.rev || 0, ai: !!process.env.ANTHROPIC_API_KEY, push: !!(process.env.NTFY_TOPIC || process.env.TWILIO_ACCOUNT_SID) });
     }
     if (req.method === "PUT") {
