@@ -538,8 +538,9 @@ export function inBackground(context, work) {
 // ===== Alert categories & your settings (Settings › Notifications & alerts) =====
 // mode per category: "ring" = phone alert now · "quiet" = Alerts page + hourly brief only · "off" = Alerts page only
 export const ALERT_CATS = [
-  ["job", "Job status changes", "Crew en route, crew done, jobs added, cancelled or rescheduled", "ring"],
+  ["job", "Crew left & crew done", "A crew heads out (en route) and a crew is done", "ring"],
   ["eta", "Crew ETA texts to customers", "The on-the-way text with the ETA (and the arrived text) SmartMoving sends the customer when the crew taps En Route", "ring"],
+  ["jobother", "Job changes", "Jobs cancelled, rescheduled, added or removed, and crew or truck changes", "quiet"],
   ["jobstep", "Job steps in between", "Arrived, loading and unloading (so you don't get unloading and then done for the same job)", "off"],
   ["help", "Crew needs help", "A crew asking for help or another truck in a check-in", "ring"],
   ["claim", "New claims", "A new damage claim comes in", "ring"],
@@ -570,13 +571,16 @@ export function alertCat(kind, title) {
   if (k === "bol-done") return "boldone";
   if (k === "bol") return "bol";
   if (k === "jobstep") return "jobstep";
+  if (k === "jobother") return "jobother";
   if (k === "templates") return "templates";
   if (k === "eta") return "eta";
   if (/needs help|another truck|extra truck|⚠ Check-in|🚨/i.test(t)) return "help";
   if (/^(Reminder|Daily duty|Coming up|Tomorrow -|Time to send an email)\b/i.test(t)) return "mine";
   if ((k === "agent-fleet" && /not inspected/i.test(t)) || (k === "agent-dispatch" && /not en route/i.test(t))) return "insp";
   if (/^agent-/.test(k) && /ready for your OK/i.test(t)) return "texts";
-  if (k === "job" || k === "status" || /cancelled|rescheduled|off SmartMoving's board|out-of-town/i.test(t) || (!k && /\b(en route|arrived|loading|unloading|is done|done with|finished|job status|job update)\b/i.test(t))) return "job";
+  // cancels, reschedules, off the board, job changes and out-of-town crew updates: logged quietly, not "crew left / done"
+  if (/cancelled|rescheduled|off SmartMoving's board|SmartMoving job changes|out-of-town crew update/i.test(t)) return "jobother";
+  if (k === "job" || k === "status" || /out-of-town/i.test(t) || (!k && /\b(en route|arrived|loading|unloading|is done|done with|finished|job status|job update)\b/i.test(t))) return "job";
   if (/^fleet/.test(k) || k === "agent-fleet") return "fleet";
   if (k === "review" || /review/i.test(t)) return "reviews";
   if (k === "vault" || k === "pod") return "vault";
@@ -858,7 +862,10 @@ export async function announceJobChanges(events, settings = {}) {
   const fresh = events.filter((e) => { const k = akey(e); if (seen[k]) return false; seen[k] = now; return true; });
   try { await setJSON("job-alerted", seen); } catch (e) {}
   const all = fresh.filter((e) => want(e.kind)), step = (e) => e.kind === "status" && /^(Arrived|Loading|Unloading|At Origin|At Destination|In Transit)$/i.test(String(e.status || "").trim());
-  const etas = all.filter((e) => e.kind === "eta"), steps = all.filter(step), mine = all.filter((e) => !step(e) && e.kind !== "eta");
+  // ring only "crew left" (en route) and "crew done"; cancels, reschedules, added jobs and crew changes are logged quietly (Julian 12/31)
+  const ringy = (e) => e.kind === "status" && /^(en ?route|on the way|done|completed|closed)$/i.test(String(e.status || "").trim());
+  const etas = all.filter((e) => e.kind === "eta"), steps = all.filter(step), mine = all.filter((e) => !step(e) && e.kind !== "eta" && ringy(e)), others = all.filter((e) => !step(e) && e.kind !== "eta" && !ringy(e));
+  if (others.length && process.env.NTFY_TOPIC) { try { await notify({ kind: "jobother", title: others.length === 1 ? ({ crew: "Crew change", cancelled: "Job cancelled", rescheduled: "Job rescheduled", added: "Job added", removed: "Job removed" }[others[0].kind] || "Job change") : `${others.length} job changes`, message: others.slice(0, 10).map((e) => e.text).join("\n") + (others.length > 10 ? `\n+${others.length - 10} more` : "") }); } catch (e) {} }
   if (etas.length && process.env.NTFY_TOPIC) { try { await notify({ kind: "eta", title: etas.length === 1 ? (etas[0].here ? `📍 ${etas[0].lead} arrived` : `📱 ${etas[0].lead} on the way${etas[0].eta ? " · ETA " + etas[0].eta : ""}`) : `📱 ${etas.length} customer texts`, message: etas.slice(0, 10).map((e) => e.text).join("\n") }); } catch (e) {} }
   if (steps.length && process.env.NTFY_TOPIC) { try { await notify({ kind: "jobstep", title: steps.length === 1 ? "Job step" : `${steps.length} job steps`, message: steps.slice(0, 10).map((e) => e.text).join("\n") }); } catch (e) {} }
   if (mine.length && process.env.NTFY_TOPIC) {
