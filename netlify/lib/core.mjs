@@ -545,6 +545,7 @@ export const ALERT_CATS = [
   ["jobother", "Job changes", "Jobs cancelled, rescheduled, added or removed, and crew or truck changes", "quiet"],
   ["jobstep", "Job steps in between", "Arrived, loading and unloading (so you don't get unloading and then done for the same job)", "off"],
   ["help", "Crew needs help", "A crew asking for help or another truck in a check-in", "ring"],
+  ["checkin", "Crew check-in replies", "A crew answered your check-in text (on track, over the estimate, finish time)", "ring"],
   ["claim", "New claims", "A new damage claim comes in", "ring"],
   ["insp", "Crews not inspected / not en route", "Ready-to-send texts for crews that haven't inspected (Firehouse 6:30 AM, LLC 7:30 AM on) or left yet", "ring"],
   ["boldone", "Finished job missing BOL signatures", "A move is done but signatures are still missing", "ring"],
@@ -577,6 +578,7 @@ export function alertCat(kind, title) {
   if (k === "templates") return "templates";
   if (k === "eta") return "eta";
   if (/needs help|another truck|extra truck|⚠ Check-in|🚨/i.test(t)) return "help";
+  if (/^Check-in:/i.test(t)) return "checkin";
   if (/^(Reminder|Daily duty|Coming up|Tomorrow -|Time to send an email)\b/i.test(t)) return "mine";
   if ((k === "agent-fleet" && /not inspected/i.test(t)) || (k === "agent-dispatch" && /not en route/i.test(t))) return "insp";
   if (/^agent-/.test(k) && /ready for your OK/i.test(t)) return "texts";
