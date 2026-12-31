@@ -24,3 +24,8 @@ crons = ["*/5 * * * *"]
 
 [observability]
 enabled = true
+
+# Branch previews use an empty staging database, never the production CHIEF data.
+[[previews.d1_databases]]
+binding = "DB"
+database_id = "6077eb44-e6ca-4a11-99e0-b5124b446b35"
