@@ -863,9 +863,9 @@ export async function announceJobChanges(events, settings = {}) {
   const akey = (e) => [e.date, e.smNum || e.id, e.kind, e.kind === "status" ? String(e.status || "").toLowerCase() : e.kind === "eta" ? (e.here ? "here" : "eta") : e.text].join("|");
   const fresh = events.filter((e) => { const k = akey(e); if (seen[k]) return false; seen[k] = now; return true; });
   try { await setJSON("job-alerted", seen); } catch (e) {}
-  const all = fresh.filter((e) => want(e.kind)), step = (e) => e.kind === "status" && /^(Arrived|Loading|Unloading|At Origin|At Destination|In Transit)$/i.test(String(e.status || "").trim());
+  const all = fresh.filter((e) => want(e.kind)), step = (e) => e.kind === "status" && /^(Arrived|Packing|Loading|Finished Loading|Unloading|At Origin|At Destination|In Transit)$/i.test(String(e.status || "").trim());
   // ring only "crew left" (en route) and "crew done"; cancels, reschedules, added jobs and crew changes are logged quietly (Julian 12/31)
-  const ringy = (e) => e.kind === "status" && /^(en ?route|on the way|done|completed|closed)$/i.test(String(e.status || "").trim());
+  const ringy = (e) => e.kind === "status"; // every status change rings (en route, packing, done…); steps go out as "job steps"
   const etas = all.filter((e) => e.kind === "eta"), steps = all.filter(step), mine = all.filter((e) => !step(e) && e.kind !== "eta" && ringy(e)), others = all.filter((e) => !step(e) && e.kind !== "eta" && !ringy(e));
   if (others.length && process.env.NTFY_TOPIC) { try { await notify({ kind: "jobother", title: others.length === 1 ? ({ crew: "Crew change", cancelled: "Job cancelled", rescheduled: "Job rescheduled", added: "Job added", removed: "Job removed" }[others[0].kind] || "Job change") : `${others.length} job changes`, message: others.slice(0, 10).map((e) => e.text).join("\n") + (others.length > 10 ? `\n+${others.length - 10} more` : "") }); } catch (e) {} }
   if (etas.length && process.env.NTFY_TOPIC) { try { await notify({ kind: "eta", title: etas.length === 1 ? (etas[0].here ? `📍 ${etas[0].lead} arrived` : `📱 ${etas[0].lead} on the way${etas[0].eta ? " · ETA " + etas[0].eta : ""}`) : `📱 ${etas.length} customer texts`, message: etas.slice(0, 10).map((e) => e.text).join("\n") }); } catch (e) {} }
