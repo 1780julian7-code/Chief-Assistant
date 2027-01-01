@@ -853,6 +853,35 @@ export function jobChanges(before, after) {
   return out;
 }
 export async function jobChangeFeed() { return (await getJSON("job-changes", [])) || []; }
+// A save can be cut off (Cloudflare's CPU limit) after the job's status is stored but before its alert goes out.
+// The 5-minute check calls this: any of today's jobs whose current status was never announced is announced then.
+// Waits 2 minutes so it never races the save itself; skips statuses older than 6 hours.
+export function missedStatusChanges(state, seen = {}, nowMs = Date.now()) {
+  const today = dateToLocal(new Date(nowMs)).slice(0, 10), before = [], after = [];
+  for (const j of currentJobRows((state.jobs || []).filter((x) => x && x.date === today && (x.customer || x.smNum) && !x.smCancelled))) {
+    if (!j.stage || j.stage === "Scheduled") continue;
+    const step = [...(j.track || [])].reverse().find((x) => x && x.s === j.stage), age = step && step.t ? nowMs - step.t : -1;
+    if (age < 2 * 60e3 || age > 6 * 36e5) continue;
+    if (seen[[j.date, j.smNum || j.id, "status", String(j.stage).toLowerCase()].join("|")]) continue;
+    const prior = (j.track || []).filter((x) => x && x.s && x.s !== j.stage).slice(-1)[0];
+    after.push(j); before.push({ ...j, stage: prior ? prior.s : "Scheduled" });
+  }
+  return after.length ? jobChanges({ jobs: before }, { jobs: after }).filter((e) => e.kind === "status") : [];
+}
+export async function announceMissedStatus(state, nowMs = Date.now()) {
+  const ev = missedStatusChanges(state, (await getJSON("job-alerted", {})) || {}, nowMs);
+  if (ev.length) await announceJobChanges(ev, state.settings || {});
+  return ev.length;
+}
+// The office computer can keep checking in while no job status arrives (a stale SmartMoving page). Returns the jobs
+// still under way when nothing about any job's status has come in for 2 hours, or null.
+export const STATUS_STALE_MS = 2 * 36e5;
+export function staleStatus(state, seen = {}, nowMs = Date.now()) {
+  const today = dateToLocal(new Date(nowMs)).slice(0, 10), rows = currentJobRows((state.jobs || []).filter((j) => j && j.date === today && j.smNum && !j.smCancelled));
+  const open = rows.filter((j) => j.stage && !/^(Scheduled|Booked|Done)$/i.test(j.stage)); if (!open.length) return null;
+  const last = Math.max((seen && seen.jobsAt) || 0, ...rows.flatMap((j) => (j.track || []).map((x) => (x && x.t) || 0)));
+  return last && nowMs - last > STATUS_STALE_MS ? { last, open } : null;
+}
 // Phone alert (ntfy), the change feed Peter's app reads, and a push to FLEET_PUSH_URL if Peter sets one up.
 export async function announceJobChanges(events, settings = {}) {
   if (!events.length) return;

@@ -39,7 +39,9 @@ export default async (req, context) => {
   try { const st = strongStore(), seen = (await st.get("smlive-seen", { type: "json" })) || {}; const now = Date.now();
     const signedIn = b.ping ? b.ping.signedIn !== false : true; const prevOut = seen.signedIn === false;
     const nx = { ...seen, t: now, signedIn, ver: (b.ping && b.ping.ver) || seen.ver || "", signedOutSince: signedIn ? 0 : (prevOut ? seen.signedOutSince || now : now) };
-    if (b.ping || now - (seen.t || 0) > 60e3 || seen.signedIn !== signedIn) await st.setJSON("smlive-seen", nx);
+    // when job statuses themselves last came in (a ping alone doesn't mean statuses are flowing)
+    const gotJobs = Array.isArray(b.jobs) && b.jobs.some((x) => x && x.status); if (gotJobs) nx.jobsAt = now;
+    if (b.ping || now - (seen.t || 0) > 60e3 || seen.signedIn !== signedIn || (gotJobs && now - (seen.jobsAt || 0) > 5 * 60e3)) await st.setJSON("smlive-seen", nx);
     if (b.ping) return json({ ok: true }); } catch (e) {}
   // SmartMoving templates (email/SMS, documents/BOL, sales, crew notes): alert when one changes
   if (Array.isArray(b.templates) && b.templates.length) {

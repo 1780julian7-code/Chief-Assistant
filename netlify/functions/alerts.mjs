@@ -1,6 +1,6 @@
 // Runs every 5 minutes on Netlify. Pushes due reminders, daily duties, upcoming events and emails-to-send
 // to your phone (ntfy and/or Twilio SMS), even when the CHIEF page is closed.
-import { syncInspIssues, loadState, getJSON, setJSON, notify, localToDate, dateToLocal, fmtTime, fetchEquipment, equipSnap, equipChanges, fuelCardsDoc, fuelCardMoves, fcNorm, updateDriveTimes, driveForJob, fmtDrive, OUT_OF_TOWN_MINS, crewKindOfJob, strongStore } from "../lib/core.mjs";
+import { announceMissedStatus, staleStatus, syncInspIssues, loadState, getJSON, setJSON, notify, localToDate, dateToLocal, fmtTime, fetchEquipment, equipSnap, equipChanges, fuelCardsDoc, fuelCardMoves, fcNorm, updateDriveTimes, driveForJob, fmtDrive, OUT_OF_TOWN_MINS, crewKindOfJob, strongStore } from "../lib/core.mjs";
 
 import { runAgents } from "../lib/agents.mjs";
 import { retryPushes, strongStore as _ss } from "../lib/core.mjs";
@@ -10,6 +10,8 @@ const isWholeCrew = (n) => /^(the\s+)?(crew|whole crew|all|everyone|team|all cre
 export async function runAlerts(now = new Date()) {
   if (!process.env.NTFY_TOPIC && !process.env.TWILIO_ACCOUNT_SID) return { skipped: "no NTFY_TOPIC or Twilio settings" };
   const { state } = await loadState();
+  // first, before anything heavy: statuses that were saved but whose alert never went out
+  try { const n = await announceMissedStatus(state, now.getTime()); if (n) console.log("CHIEF alerts: caught up " + n + " missed job status alert(s)"); } catch (e) {}
   const log = await getJSON("pushlog", {});
   const logBefore = JSON.stringify(log);
   const addr = state.settings.address || "Sir";
@@ -152,6 +154,12 @@ export async function runAlerts(now = new Date()) {
         await notify({ kind: "live", once: "live:" + id, title: quiet ? "⚠ CHIEF stopped getting SmartMoving updates" : "⚠ SmartMoving is signed out on the office computer",
           message: quiet ? `Nothing from the office computer since ${new Date(seen.t).toLocaleTimeString("en-US", { timeZone: "America/Chicago", hour: "numeric", minute: "2-digit" })}. It may be off, asleep (lid closed) or Chrome is closed. Job statuses and crews aren't updating until it's back.`
             : "Sign back in to SmartMoving in Chrome on that computer. Job statuses and crews aren't updating until then." }); } } } catch (e) {}
+  // the office computer is checking in but no job status has come in for 2 hours while crews are out: one alert per quiet stretch, 6 AM-11 PM
+  try { const seen = (await _ss().get("smlive-seen", { type: "json" })) || null, hm = dateToLocal(now).slice(11, 16);
+    if (seen && seen.t && nowMs - seen.t <= 15 * 60e3 && seen.signedIn !== false && hm >= "06:00" && hm <= "23:00") {
+      const s = staleStatus(state, seen, nowMs);
+      if (s) await notify({ kind: "live", once: "stale:" + s.last, title: "⚠ Job statuses may be out of date",
+        message: `No job status from SmartMoving since ${new Date(s.last).toLocaleTimeString("en-US", { timeZone: "America/Chicago", hour: "numeric", minute: "2-digit" })}. Still open in CHIEF: ${s.open.slice(0, 5).map((j) => `${j.customer || "Job"} (${String(j.lead || j.truck || "crew").split(" ")[0]}, ${j.stage})`).join("; ")}. If a crew is already finished, refresh SmartMoving's Dispatch → Monitoring page on the office computer.` }); } } catch (e) {}
   // Fleet App changes to truck/trailer problems: fixed, notes, status, out of service (one alert per check, each change once)
   try {
     const { changes } = await syncInspIssues({ maxAgeMs: 0 });
