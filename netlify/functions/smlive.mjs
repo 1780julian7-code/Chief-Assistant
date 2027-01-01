@@ -78,7 +78,7 @@ export default async (req, context) => {
     await st.setJSON("sm-templates", { at: Date.now(), items: now });
     if (!Array.isArray(b.jobs) && !Array.isArray(b.week) && !b.sms) return json({ ok: true, templates: Object.keys(now).length });
   }
-  const week = Array.isArray(b.week) ? b.week.slice(0, 10) : [];
+  const week = Array.isArray(b.week) ? b.week.slice(0, 25) : []; // the extension reads today + 3 weeks
   const newId = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-6);
   const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
   const day = String(b.date || ""), list = Array.isArray(b.jobs) ? b.jobs.slice(0, 200) : [], sms = b.sms && typeof b.sms === "object" ? b.sms : {};
@@ -115,6 +115,16 @@ export default async (req, context) => {
       if (dd) { j.toAddr = dd.a; j.to = dd.a; j.toLL = dd.lat ? { lat: dd.lat, lng: dd.lng } : null; delete j.toFromDay; }
       else { if (j.to === o.a || j.toAddr === o.a) { j.to = r.to || j.toCity || ""; } j.toAddr = ""; j.toLL = null; }
       return true; };
+    // a SmartMoving job that's no longer on its day (moved with no new day yet, or taken off): after two reads in a row that
+    // loaded fine (d.ok) and don't have it, it comes off that day in CHIEF (kept, not deleted: date cleared, offBoard noted).
+    // A day that failed to load is never sent, so it can't clear anything. Jobs added by hand (not from SmartMoving) are left alone.
+    for (const d of week) { if (!d || d.ok !== true || !/^\d{4}-\d{2}-\d{2}$/.test(d.date || "") || d.date < today()) continue;
+      const have = new Set((d.rows || []).map((r) => nk(r.smNum))), now = Date.now();
+      for (const j of cur.jobs || []) { if (!j || j.gone || j.date !== d.date || !j.smNum || (j.source && j.source !== "SmartMoving")) continue;
+        if (have.has(nk(j.smNum))) { if (j.wkMiss) { delete j.wkMiss; delete j.wkMissAt; } continue; }
+        if (!j.wkMiss || now - (j.wkMissAt || 0) > 6 * 3600e3) { j.wkMiss = 1; j.wkMissAt = now; n++; continue; }
+        if (now - j.wkMissAt < 8 * 60e3) continue; // the second miss has to be a separate read
+        j.offBoard = { from: j.date, at: now }; (j.log = j.log || []).push({ t: now, m: "Not on SmartMoving's " + j.date + " schedule anymore" }); j.date = ""; delete j.wkMiss; delete j.wkMissAt; j.edited = now; j.updatedAt = now; n++; } }
     for (const d of week) { if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date || "")) continue;
       for (const r of (d.rows || []).slice(0, 150)) { if (!r || !r.smNum) continue;
         const all = cur.jobs || (cur.jobs = []); let j = all.find((x) => nk(x.smNum) === nk(r.smNum) && !x.gone);
