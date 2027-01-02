@@ -1,7 +1,7 @@
 // SmartMoving → CHIEF, straight from the CHIEF Live Chrome extension (no CHIEF tab needed).
 // GET  /api/smlive        (signed in to CHIEF) → the extension's private token
 // POST /api/smlive        header x-live-token → { date, jobs:[{num,status,at}], sms:{ "151675-1":[{at,text}] } }
-import { json, CORS, isAppUser, loadState, updateState, jobChanges, announceJobChanges, strongStore, retryPushes, notify } from "../lib/core.mjs";
+import { json, CORS, isAppUser, loadState, updateState, jobChanges, announceJobChanges, strongStore, retryPushes, notify, crewLockedJob } from "../lib/core.mjs";
 
 const KEY = "smlive-token";
 function smStage(raw) { const t = String(raw || "").trim(); if (!t) return "";
@@ -127,7 +127,10 @@ export default async (req, context) => {
         j.offBoard = { from: j.date, at: now }; (j.log = j.log || []).push({ t: now, m: "Not on SmartMoving's " + j.date + " schedule anymore" }); j.date = ""; delete j.wkMiss; delete j.wkMissAt; j.edited = now; j.updatedAt = now; n++; } }
     for (const d of week) { if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date || "")) continue;
       for (const r of (d.rows || []).slice(0, 150)) { if (!r || !r.smNum) continue;
-        const all = cur.jobs || (cur.jobs = []); let j = all.find((x) => nk(x.smNum) === nk(r.smNum) && !x.gone);
+        const all = cur.jobs || (cur.jobs = []);
+        // the copy CHIEF shows for this job: same day first, a crew set by hand (🔒) first, then the newest SmartMoving read
+        const cands = all.filter((x) => nk(x.smNum) === nk(r.smNum) && !x.gone).sort((a, b) => ((b.date === d.date) - (a.date === d.date)) || (crewLockedJob(b) - crewLockedJob(a)) || ((+b.boardAt || 0) - (+a.boardAt || 0)));
+        let j = cands[0];
         if (!j) { const now = Date.now(); j = { id: newId(), added: now, source: "SmartMoving", status: "new", check: {}, log: [{ t: now, m: "Added from SmartMoving's schedule for " + d.date }], phone: "", email: "",
             smNum: r.smNum, customer: r.customer || "", date: d.date, time: r.time || "", arrive: r.arrive || "", from: r.from || "", to: r.to || "", fromCity: r.fromCity || "", toCity: r.toCity || "",
             type: r.type || "Move", hours: r.hours || "", trucks: String(r.trucks || 1), truck: r.truck || "", truck2: "", lead: r.lead || "", lead2: "", movers: r.movers || [], notes: r.notes || "",
@@ -138,7 +141,19 @@ export default async (req, context) => {
         if (j.date !== d.date && !(j.date && j.date < today())) { (j.log = j.log || []).push({ t: Date.now(), m: "SmartMoving moved it from " + (j.date || "no day") + " to " + d.date }); j.date = d.date; if (j.offBoard) delete j.offBoard; ch = true; }
         set("customer", r.customer); if (!j.time) set("time", r.time); if (!j.arrive) set("arrive", r.arrive);
         if (!j.from) set("from", r.from); if (!j.to) set("to", r.to);
-        if (!j.truck && !j.lead) { set("truck", r.truck); set("lead", r.lead); }
+        // crews and trucks follow SmartMoving's board (every truck on the row), unless you set that crew by hand in CHIEF (🔒)
+        const C = Array.isArray(r.crews) ? r.crews.filter((c) => c && c.truck) : [];
+        if (C.length && !crewLockedJob(j)) {
+          const first = (s) => String(s || "").toLowerCase().replace(/^(a&h|amg|stj|jnm)\s+/i, "").split(/\s+/)[0];
+          const keepName = (smLead, had) => (had && smLead && first(had) === first(smLead)) ? had : (smLead || had || ""); // keep CHIEF's full name when it's the same person
+          const cur2 = [[j.truck, j.lead], [j.truck2, j.lead2], ...((j.more || []).map((m) => [m && m.truck, m && m.lead]))].filter((x) => x[0]);
+          const want = C.map((c, i) => [c.truck, keepName(c.lead, (cur2.find((x) => String(x[0]).toUpperCase() === c.truck) || cur2[i] || [])[1])]);
+          const sig = (L) => L.map((x) => String(x[0] || "").toUpperCase() + ":" + first(x[1])).join("|");
+          if (sig(cur2) !== sig(want)) {
+            j.truck = want[0][0]; j.lead = want[0][1]; j.truck2 = want[1] ? want[1][0] : ""; j.lead2 = want[1] ? want[1][1] : ""; j.more = want.slice(2).map((x) => ({ truck: x[0], lead: x[1] })); j.trucks = String(want.length);
+            (j.log = j.log || []).push({ t: Date.now(), m: "Crew from SmartMoving: " + want.map((x) => x[0] + " " + x[1]).join(" & ") }); ch = true; }
+          if (!j.boardAt || Date.now() - j.boardAt > 60e3) { j.boardAt = Date.now(); ch = true; } // this copy is the current one
+        } else if (!j.truck && !j.lead) { set("truck", r.truck); set("lead", r.lead); }
         if (!(j.movers || []).length && (r.movers || []).length) { j.movers = r.movers; ch = true; }
         if (j.smCancelled && !(d.cancelled || []).includes(r.smNum)) { delete j.smCancelled; ch = true; }
         if (ch) { j.edited = Date.now(); j.updatedAt = Date.now(); n++; } }
