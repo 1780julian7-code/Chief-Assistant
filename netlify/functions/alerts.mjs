@@ -147,7 +147,7 @@ export async function runAlerts(now = new Date()) {
 
   // 3:00 PM: the crew check-ins are lined up in CHIEF (Phone Link needs one tap per crew), tell Julian's phone once
   try { const hm2 = dateToLocal(now).slice(11, 16), day = dateToLocal(now).slice(0, 10);
-    if (hm2 >= "15:00" && hm2 < "15:15") { const st0 = await loadState(); const working = new Set((st0.jobs || []).filter((j) => j && !j.gone && j.date === day && j.smNum && !/done/i.test(j.stage || "") && j.lead).map((j) => String(j.lead).split(" ")[0].toLowerCase()));
+    if (hm2 >= "15:00" && hm2 < "15:15") { const working = new Set((state.jobs || []).filter((j) => j && !j.gone && j.date === day && j.smNum && !/done/i.test(j.stage || "") && j.lead).map((j) => String(j.lead).split(" ")[0].toLowerCase()));
       if (working.size) await notify({ kind: "checkin", once: "ck3:" + day, title: "🕒 3 PM crew check-ins are ready", message: `${working.size} crew lead${working.size === 1 ? "" : "s"} still working. Open CHIEF on the computer with Phone Link and tap Start: each text opens ready to send.` }); } } catch (e) {}
   // the office computer (CHIEF Live extension) stopped sending SmartMoving updates, or SmartMoving signed out: one alert per outage, 6 AM–9 PM
   try { const st = _ss(), seen = (await st.get("smlive-seen", { type: "json" })) || null, hm = dateToLocal(now).slice(11, 16);
