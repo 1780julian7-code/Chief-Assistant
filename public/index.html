@@ -13200,6 +13200,40 @@ html:not(#r1):not(#r2):not(#r3):not(#r4):not(#r5):not(#r6):not(#r7):not(#r8):not
 html.wht body #pg-certs .ce-card input[type=color]{filter:invert(1) hue-rotate(180deg)!important}
 #pg-certs .ce-col input{width:44px!important;height:34px!important;padding:2px!important;border-radius:8px;flex:none}
 </style>
+<script id="ck3Js">
+// 3:00 PM crew check-ins: CHIEF writes each working crew lead a check-in text with their own link and lines them up in Phone Link.
+// Phone Link has no way for a web page to press Send, so it's one tap per crew (Send in Phone Link, then "Next"). Answers come back
+// on the check-in link and alert your phone. Time is a setting (Settings key ckTime, default 15:00; ckAuto false turns it off).
+(()=>{ const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const onPhone=/Android|iPhone|iPad|iPod/.test(navigator.userAgent);
+  const td=()=>new Date().toLocaleDateString("en-CA",{timeZone:"America/Chicago"}), hm=()=>new Date().toLocaleTimeString("en-GB",{timeZone:"America/Chicago",hour:"2-digit",minute:"2-digit"});
+  const first=n=>String(n||"").replace(/^\*/,"").replace(/^(A&H|AMG|JNM|STJ)\s+/i,"").trim().split(/\s+/)[0]||"";
+  const phoneOf=n=>{ const f=first(n).toLowerCase(); if(!f) return ""; const c=(state.crew||[]).find(c=>first(c.name).toLowerCase()===f&&c.phone)||(state.crew||[]).find(c=>String(c.short||"").toLowerCase()===f&&c.phone); return c?c.phone:""; };
+  const locked=j=>{ const e=[...(j.log||[])].reverse().find(x=>/^(Crew (edited|removed|from SmartMoving|from Dispatch email)|Using SmartMoving's crew)/.test(x.m||"")); return !!e&&/^Crew (edited|removed)/.test(e.m); };
+  function current(){ const T=td(), g=new Map(); for(const j of state.jobs||[]){ if(!j||j.gone||j.date!==T||!j.smNum) continue; const k=j.smNum; (g.get(k)||g.set(k,[]).get(k)).push(j); }
+    const rows=[]; for(const a of g.values()){ const lk=a.filter(locked); let r=lk.length?lk:a; const nb=Math.max(0,...r.map(x=>+x.boardAt||0)); if(nb) r=r.filter(x=>nb-(+x.boardAt||0)<180000); rows.push(r.sort((x,y)=>(y.updatedAt||0)-(x.updatedAt||0))[0]); }
+    // one text per crew lead: their job that's going on now (started and not done), else the next one that isn't done
+    const by=new Map(); const rank=j=>{ const s=String(j.stage||""); return /done/i.test(s)?9:/unload|transit|loading|packing|arrived/i.test(s)?0:/en route/i.test(s)?1:2; };
+    rows.forEach(j=>[[j.lead,j.truck],[j.lead2,j.truck2],...((j.more||[]).map(m=>[m&&m.lead,m&&m.truck]))].forEach(([ld,tr])=>{ if(!ld) return; const k=first(ld).toLowerCase(); const o=by.get(k); if(rank(j)===9) { if(!o) by.set(k,{lead:ld,truck:tr,job:null,doneAll:true}); return; } if(!o||!o.job||rank(j)<rank(o.job)) by.set(k,{lead:ld,truck:tr,job:j}); }));
+    return [...by.values()].filter(x=>x.job).map(x=>({...x,phone:phoneOf(x.lead)})); }
+  const msg=(c,link)=>`Hi ${first(c.lead)}, it's dispatch checking in. How's the job for ${c.job.customer||"#"+c.job.smNum} going? Tap to let me know if you're on track, running over, need a truck, or your finish time: ${link}`;
+  let bar=null, Q=[], done=0;
+  function drawBar(){ if(!bar){ bar=document.createElement("div"); bar.id="ck3Bar"; document.body.appendChild(bar); }
+    if(!Q.length){ bar.innerHTML=`<span>✓ ${done} check-in${done===1?"":"s"} opened in Phone Link. Answers will alert your phone.</span><button data-ck3x>Close</button>`; return; }
+    const n=Q[0]; bar.innerHTML=`<span>🕒 3 PM check-ins: ${done?`press <b>Send</b> in Phone Link, then`:`${Q.length} crew lead${Q.length===1?"":"s"} ready`}</span><button data-ck3n>${done?"Next":"Start"}: ${E(first(n.lead))}${n.phone?"":" (no number)"} · ${E(n.job.customer||"#"+n.job.smNum)}</button>${Q.length>1?`<span class="ck3m">${Q.length-1} more after</span>`:""}<button data-ck3s>Skip</button><button data-ck3x>Stop</button>`; }
+  async function sendNext(){ const c=Q.shift(); if(!c) return drawBar(); if(!c.phone){ toast(`No phone number for ${first(c.lead)} in CHIEF`); return drawBar(); }
+    let link=""; try{ link=(await api("/api/checkin-link?j="+encodeURIComponent(c.job.id))).url+"&p="+encodeURIComponent(first(c.lead)); }catch(e){ toast("Couldn't make the check-in link"); Q.unshift(c); return drawBar(); }
+    const body=msg(c,link); window.chiefPhoneLink([{phone:c.phone,name:c.lead}],body);
+    const j=c.job; (j.ckSent=j.ckSent||[]).push({t:Date.now(),to:[first(c.lead)],link:true,auto:"3pm"}); j.ckSent=j.ckSent.slice(-20); (j.log=j.log||[]).push({t:Date.now(),m:"3 PM check-in to "+first(c.lead)+" (Phone Link)"}); j.edited=Date.now(); save(); done++; drawBar(); }
+  document.addEventListener("click",e=>{ if(!e.target.closest("#ck3Bar")) return; if(e.target.closest("[data-ck3x]")){ bar.remove(); bar=null; Q=[]; return; } if(e.target.closest("[data-ck3s]")){ Q.shift(); drawBar(); return; } if(e.target.closest("[data-ck3n]")) sendNext(); });
+  window.chiefCk3=()=>{ Q=current(); done=0; if(!Q.length){ toast("No crews working right now"); return; } drawBar(); }; // also: run it any time from the console or a button
+  function tick(){ try{ const st=state.settings||{}; if(onPhone||st.ckAuto===false||typeof PASS==="undefined"||!PASS) return; const at=st.ckTime||"15:00", now=hm();
+      if(now<at||now>"18:00"||bar) return; if(!claimOnce("ck3:"+td())) return; Q=current(); done=0; if(Q.length){ drawBar(); try{ (window.chiefSay||window.say||(()=>{}))("Three o'clock check-ins are ready for "+Q.length+" crews."); }catch(x){} } }catch(e){} }
+  setInterval(tick,30000); setTimeout(tick,8000);
+})();
+</script>
+<style id="ck3Css">#ck3Bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99998;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#0b2a5b;color:#fff;border-radius:16px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);font:600 14px Inter,system-ui,sans-serif;max-width:calc(100vw - 24px)}
+#ck3Bar button{border:0;border-radius:999px;padding:8px 14px;font-weight:800;cursor:pointer;background:#fff;color:#0b2a5b}#ck3Bar [data-ck3n]{background:#e10600;color:#fff}#ck3Bar .ck3m{opacity:.8;font-size:12.5px}</style>
 <script id="todoJs">
 // Dispatch To-Dos from Peter's Fleet App (dispatch.todo webhooks + a pull). Trailer and preschedule to-dos get a one-tap Apply that puts
 // the trailer the crew actually inspected on the CHIEF job (locked, so SmartMoving doesn't flip it back); the Fleet App closes them by itself

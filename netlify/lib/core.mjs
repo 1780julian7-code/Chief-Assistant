@@ -578,7 +578,7 @@ export function alertCat(kind, title) {
   if (k === "templates") return "templates";
   if (k === "eta") return "eta";
   if (/needs help|another truck|extra truck|⚠ Check-in|🚨/i.test(t)) return "help";
-  if (/^Check-in:/i.test(t)) return "checkin";
+  if (/^Check-in:/i.test(t) || k === "checkin") return "checkin";
   if (/^(Reminder|Daily duty|Coming up|Tomorrow -|Time to send an email)\b/i.test(t)) return "mine";
   if ((k === "agent-fleet" && /not inspected/i.test(t)) || (k === "agent-dispatch" && /not en route/i.test(t))) return "insp";
   if (/^agent-/.test(k) && /ready for your OK/i.test(t)) return "texts";
